@@ -1,0 +1,20 @@
+[Unit]
+Description=Augur AI Agent
+After=network.target
+
+[Service]
+Type=simple
+User=augur
+Group=augur
+WorkingDirectory=/srv/augur/app
+EnvironmentFile=/srv/augur/config/augur.env
+ExecStart=/srv/augur/runtime/bin/node /srv/augur/app/apps/agent/dist/server.mjs
+Restart=always
+RestartSec=3
+StandardOutput=append:/srv/augur/logs/agent.log
+StandardError=append:/srv/augur/logs/agent.log
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
