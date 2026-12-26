@@ -158,28 +158,6 @@ html[data-theme='dark'] .home-hero {
   isolation: isolate;
 }
 
-html[data-theme='dark'] .home-hero::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  pointer-events: none;
-  background:
-    linear-gradient(90deg, rgba(4, 8, 17, 0.985) 0%, rgba(4, 8, 17, 0.95) 28%, rgba(4, 8, 17, 0.66) 47%, rgba(4, 8, 17, 0.18) 66%, rgba(4, 8, 17, 0.34) 100%),
-    url('/images/xuanqiong-hero.webp') right center / cover no-repeat;
-}
-
-html[data-theme='dark'] .home-hero::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse at 70% 46%, rgba(226, 91, 63, 0.12), transparent 34%),
-    linear-gradient(180deg, rgba(4, 8, 17, 0.7) 0%, transparent 14%, transparent 70%, rgba(5, 9, 18, 0.97) 100%);
-}
-
 html[data-theme='dark'] .home-hero > .container {
   position: relative;
   z-index: 1;
@@ -190,10 +168,6 @@ html[data-theme='dark'] .home-hero-grid {
   min-height: 540px;
 }
 
-html[data-theme='dark'] .home-hero-visual {
-  visibility: hidden;
-  pointer-events: none;
-}
 
 html[data-theme='dark'] .home-hero .mansion-ribbon {
   background: linear-gradient(90deg, rgba(8, 14, 28, 0.78), rgba(18, 27, 48, 0.56), rgba(8, 14, 28, 0.78));
@@ -430,15 +404,6 @@ html[data-theme='dark'] select.input:focus {
     min-height: 0;
   }
 
-  html[data-theme='dark'] .home-hero-visual {
-    display: none;
-  }
-
-  html[data-theme='dark'] .home-hero::before {
-    background:
-      linear-gradient(180deg, rgba(4, 8, 17, 0.7) 0%, rgba(4, 8, 17, 0.9) 44%, rgba(4, 8, 17, 0.97) 100%),
-      url('/images/xuanqiong-hero.webp') 74% 0% / auto 440px no-repeat;
-  }
 
   html[data-theme='dark'] .home-title {
     font-size: clamp(50px, 12.4vw, 82px);
@@ -481,11 +446,6 @@ html[data-theme='dark'] select.input:focus {
     letter-spacing: 0.1em;
   }
 
-  html[data-theme='dark'] .home-hero::before {
-    background:
-      linear-gradient(180deg, rgba(4, 8, 17, 0.72) 0%, rgba(4, 8, 17, 0.9) 42%, rgba(4, 8, 17, 0.98) 84%),
-      url('/images/xuanqiong-hero.webp') 78% 0% / auto 340px no-repeat;
-  }
 
   html[data-theme='dark'] .home-hero .mansion-ribbon {
     background: rgba(8, 14, 28, 0.74);
@@ -496,170 +456,6 @@ html[data-theme='dark'] select.input:focus {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html[data-theme='dark'] .home-hero::before,
-  html[data-theme='dark'] .home-hero::after {
-    transition: none;
-  }
-}
-
-/* ==========================================================================
-   玄穹观星台 · 3D 星盘、视差星尘与交互景深（v0.2.1 深化）
-   ========================================================================== */
-
-html[data-theme='dark'] .home-hero {
-  background: #040811;
-}
-
-/* 主视觉现在由 HeroCosmos 组件分层渲染（可倾斜 / 可视差），移除旧的静态伪元素背景 */
-html[data-theme='dark'] .home-hero::before,
-html[data-theme='dark'] .home-hero::after {
-  display: none;
-  content: none;
-}
-
-.hero-cosmos {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.hero-cosmos__scene {
-  position: absolute;
-  inset: -2.4%;
-  transform: perspective(1300px) rotateX(var(--hero-rx, 0deg)) rotateY(var(--hero-ry, 0deg));
-  transform-style: preserve-3d;
-  transition: transform 0.45s cubic-bezier(0.2, 0.75, 0.2, 1);
-  will-change: transform;
-}
-
-.hero-cosmos__art {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background: #040811;
-  transform: translate3d(var(--hero-shift-x, 0px), var(--hero-shift-y, 0px), 0) scale(1.035);
-  transition: transform 0.45s cubic-bezier(0.2, 0.75, 0.2, 1);
-  will-change: transform;
-}
-
-.hero-cosmos__picture {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.hero-cosmos__img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: right center;
-  user-select: none;
-  pointer-events: none;
-}
-
-.hero-cosmos__halo {
-  position: absolute;
-  left: 59%;
-  top: 43%;
-  width: min(48vw, 700px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  transform: translate(-50%, -50%) translate3d(var(--hero-orbit-x, 0px), var(--hero-orbit-y, 0px), 0);
-  background: radial-gradient(circle, rgba(226, 91, 63, 0.34) 0%, rgba(216, 179, 107, 0.16) 20%, rgba(98, 194, 174, 0.07) 40%, transparent 68%);
-  filter: blur(18px);
-  mix-blend-mode: screen;
-  animation: hero-halo-breathe 7s ease-in-out infinite alternate;
-  transition: transform 0.5s ease-out;
-}
-
-.hero-cosmos__orbit {
-  position: absolute;
-  left: 59%;
-  top: 43%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  pointer-events: none;
-  mix-blend-mode: screen;
-  opacity: 0.55;
-  border: 1px solid rgba(240, 211, 154, 0.26);
-  box-shadow: 0 0 22px rgba(216, 179, 107, 0.12), inset 0 0 28px rgba(226, 91, 63, 0.08);
-  transform: translate(-50%, -50%) rotateX(68deg) rotateZ(0deg);
-}
-
-.hero-cosmos__orbit::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: -4px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #f5dca9;
-  box-shadow: 0 0 14px 3px rgba(240, 211, 154, 0.6);
-}
-
-.hero-cosmos__orbit--a {
-  width: min(43vw, 630px);
-  animation: hero-orbit-spin 44s linear infinite;
-}
-
-.hero-cosmos__orbit--b {
-  width: min(34vw, 500px);
-  border-style: dashed;
-  border-color: rgba(216, 179, 107, 0.3);
-  animation: hero-orbit-spin 30s linear infinite reverse;
-  animation-delay: -8s;
-}
-
-.hero-cosmos__orbit--c {
-  width: min(39vw, 570px);
-  border-color: rgba(98, 194, 174, 0.24);
-  box-shadow: 0 0 20px rgba(98, 194, 174, 0.1), inset 0 0 26px rgba(216, 179, 107, 0.06);
-  animation: hero-orbit-spin-y 56s linear infinite;
-  animation-delay: -16s;
-}
-
-.hero-cosmos__dust {
-  position: absolute;
-  border-radius: 50%;
-  opacity: 0.55;
-  transform: translate3d(var(--hero-dust-x, 0px), var(--hero-dust-y, 0px), 0);
-  transition: transform 0.6s ease-out;
-  animation: hero-dust-twinkle 9s ease-in-out infinite alternate;
-  pointer-events: none;
-}
-
-.hero-cosmos__veil {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(90deg, rgba(4, 8, 17, 0.985) 0%, rgba(4, 8, 17, 0.95) 28%, rgba(4, 8, 17, 0.64) 47%, rgba(4, 8, 17, 0.16) 66%, rgba(4, 8, 17, 0.34) 100%),
-    linear-gradient(180deg, rgba(4, 8, 17, 0.7) 0%, transparent 14%, transparent 70%, rgba(5, 9, 18, 0.97) 100%);
-}
-
-@keyframes hero-halo-breathe {
-  from { opacity: 0.62; filter: blur(16px); }
-  to { opacity: 1; filter: blur(22px); }
-}
-
-@keyframes hero-orbit-spin {
-  from { transform: translate(-50%, -50%) rotateX(68deg) rotateZ(0deg); }
-  to { transform: translate(-50%, -50%) rotateX(68deg) rotateZ(360deg); }
-}
-
-@keyframes hero-orbit-spin-y {
-  from { transform: translate(-50%, -50%) rotateY(64deg) rotateZ(12deg); }
-  to { transform: translate(-50%, -50%) rotateY(64deg) rotateZ(372deg); }
-}
-
-@keyframes hero-dust-twinkle {
-  0%, 100% { opacity: 0.28; }
-  50% { opacity: 0.9; }
-}
 
 /* ── 首屏文案入场：逐层浮起，避免静态截图感 ─────────────── */
 @keyframes hero-copy-rise {
@@ -765,64 +561,10 @@ html[data-theme='dark'] .celestial-backdrop .astrolabe-backdrop {
   transition: transform 0.35s ease-out;
 }
 
-/* ── 平板与手机：保留星盘层次但收束 3D 轨道与星尘 ───────── */
-@media (max-width: 980px) {
-  .hero-cosmos__scene {
-    inset: 0;
-    transform: none;
-    transition: none;
-  }
-
-  .hero-cosmos__art {
-    inset: 0 0 auto 0;
-    height: 430px;
-    background: transparent;
-    transform: none;
-    transition: none;
-  }
-
-  .hero-cosmos__img {
-    object-position: 78% center;
-  }
-
-  .hero-cosmos__orbit {
-    display: none;
-  }
-
-  .hero-cosmos__halo {
-    left: 72%;
-    top: 13%;
-    width: 340px;
-    filter: blur(22px);
-    opacity: 0.6;
-  }
-
-  .hero-cosmos__veil {
-    background: linear-gradient(180deg, rgba(4, 8, 17, 0.68) 0%, rgba(4, 8, 17, 0.88) 42%, rgba(4, 8, 17, 0.98) 84%);
-  }
-}
-
-@media (max-width: 720px) {
-  .hero-cosmos__art {
-    height: 340px;
-  }
-
-  .hero-cosmos__img {
-    object-position: 78% center;
-  }
-
-  .hero-cosmos__dust {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   html[data-theme='dark'] .home-hero .mansion-ribbon,
   html[data-theme='dark'] .home-hero-copy > *,
   html[data-theme='dark'] .home-hero .stat-strip,
-  .hero-cosmos__halo,
-  .hero-cosmos__orbit,
-  .hero-cosmos__dust,
   html[data-theme='dark'] .stat-value {
     animation: none !important;
   }
@@ -842,18 +584,48 @@ html[data-theme='dark'] .celestial-backdrop .astrolabe-backdrop {
   }
 }
 
-
 /* ==========================================================================
-   玄穹观星台 · 真实 WebGL 浑天仪 3D 场景（v0.3.0）
+   玄穹观星台 · 唯一主视觉（v0.3.1：去掉旧海报与旧 CSS 星轨，只保留真实 3D 场景）
    ========================================================================== */
 
-.hero-cosmos3d {
+.hero-cosmos {
   position: absolute;
   inset: 0;
   z-index: 0;
   overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 46% 52% at 68% 44%, rgba(178, 66, 38, 0.16), transparent 62%),
+    radial-gradient(ellipse 52% 58% at 61% 68%, rgba(26, 104, 112, 0.22), transparent 68%),
+    radial-gradient(ellipse 60% 50% at 78% 14%, rgba(40, 62, 128, 0.24), transparent 72%),
+    linear-gradient(180deg, #040915 0%, #061223 48%, #081523 76%, #050a13 100%);
+}
+
+.hero-cosmos::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1.4px 1.4px at 18% 22%, rgba(255, 240, 210, 0.7), transparent 100%),
+    radial-gradient(1.2px 1.2px at 36% 12%, rgba(216, 179, 107, 0.55), transparent 100%),
+    radial-gradient(1.6px 1.6px at 57% 18%, rgba(255, 246, 224, 0.6), transparent 100%),
+    radial-gradient(1.2px 1.2px at 74% 9%, rgba(207, 228, 255, 0.55), transparent 100%),
+    radial-gradient(1.3px 1.3px at 86% 34%, rgba(255, 240, 210, 0.5), transparent 100%),
+    radial-gradient(1.1px 1.1px at 48% 8%, rgba(240, 211, 154, 0.5), transparent 100%),
+    radial-gradient(1.5px 1.5px at 66% 27%, rgba(255, 240, 210, 0.45), transparent 100%),
+    radial-gradient(1.1px 1.1px at 92% 16%, rgba(216, 179, 107, 0.45), transparent 100%);
+  opacity: 0.85;
+}
+
+.hero-cosmos3d {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
   opacity: 0;
-  transition: opacity 1.1s ease;
+  transition: opacity 0.65s ease;
   pointer-events: none;
 }
 
@@ -867,53 +639,52 @@ html[data-theme='dark'] .celestial-backdrop .astrolabe-backdrop {
   height: 100%;
 }
 
-.hero-cosmos__art {
-  transition: opacity 1s ease;
+/* 仅用于不支持 WebGL / 减少动态偏好时的回退：图片由新 3D 场景实拍生成，不再是旧版概念海报 */
+.hero-cosmos__fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  overflow: hidden;
+  background: #040811;
 }
 
-html[data-theme='dark'] .hero-cosmos.is-3d-ready .hero-cosmos__veil {
+.hero-cosmos__fallback-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+  user-select: none;
+  pointer-events: none;
+}
+
+.hero-cosmos__veil {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
   background:
     linear-gradient(90deg, rgba(4, 8, 17, 0.97) 0%, rgba(4, 8, 17, 0.92) 28%, rgba(4, 8, 17, 0.56) 45%, rgba(4, 8, 17, 0.1) 64%, rgba(4, 8, 17, 0.18) 100%),
     linear-gradient(180deg, rgba(4, 8, 17, 0.5) 0%, transparent 15%, transparent 74%, rgba(5, 9, 18, 0.88) 100%);
 }
 
-html[data-theme='dark'] .hero-cosmos.is-3d-ready .hero-cosmos__art {
-  opacity: 0;
-}
-
-html[data-theme='dark'] .hero-cosmos.is-3d-ready .hero-cosmos__orbit,
-html[data-theme='dark'] .hero-cosmos.is-3d-ready .hero-cosmos__halo {
-  opacity: 0;
-  transition: opacity 0.8s ease;
-}
-
-.hero-cosmos__scene {
-  z-index: 1;
-}
-
-.hero-cosmos__veil {
-  z-index: 2;
-}
-
 @media (max-width: 980px) {
-  .hero-cosmos3d {
-    /* 移动端保留完整的 3D 场景构图，只收束画质与帧率 */
-    opacity: 0;
+  .hero-cosmos__fallback {
+    inset: 0 0 auto 0;
+    height: 440px;
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 66%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, #000 66%, transparent 100%);
   }
-  .hero-cosmos3d.is-ready {
-    opacity: 1;
+
+  .hero-cosmos__fallback-img {
+    object-position: 68% center;
   }
-  .hero-cosmos__art {
-    opacity: 0.9;
+
+  .hero-cosmos__veil {
+    background: linear-gradient(180deg, rgba(4, 8, 17, 0.44) 0%, rgba(4, 8, 17, 0.24) 30%, rgba(4, 8, 17, 0.72) 66%, rgba(4, 8, 17, 0.97) 100%);
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-cosmos3d {
-    display: none;
-  }
-}
-
 
 @media (max-width: 720px) {
   .hero-cosmos3d {
@@ -924,7 +695,25 @@ html[data-theme='dark'] .hero-cosmos.is-3d-ready .hero-cosmos__halo {
     mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
   }
 
-  html[data-theme='dark'] .hero-cosmos.is-3d-ready .hero-cosmos__veil {
+  .hero-cosmos__fallback {
+    top: -32px;
+    bottom: auto;
+    height: 470px;
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
+  }
+
+  .hero-cosmos__fallback-img {
+    object-position: 64% center;
+  }
+
+  .hero-cosmos__veil {
     background: linear-gradient(180deg, rgba(4, 8, 17, 0.42) 0%, rgba(4, 8, 17, 0.2) 26%, rgba(4, 8, 17, 0.4) 58%, rgba(4, 8, 17, 0.96) 100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-cosmos3d {
+    transition: none;
   }
 }
