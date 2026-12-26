@@ -203,7 +203,7 @@ describe('是非题必须正面回答（v0.3.2）', () => {
   it('「要不要」问题回指真实对象，不再回“要不要动这件事”', async () => {
     const m = await answerOf('meihua', '我要不要换到上海工作', 'career')
     const text = duanOf(m)
-    expect(text).toContain('上海')
+    expect(text).toContain('换到上海工作')
     expect(text).not.toContain('要不要动「这件事」')
     expect(text).toMatch(/偏可做|可以做|先缓一缓|暂不建议/)
   })
