@@ -89,3 +89,33 @@ describe('具名实体抽取', () => {
     expect(r.named).toContain('股权')
   })
 })
+
+describe('是非题（能不能 / 会不会）与对象回指', () => {
+  it('裸「能不能 / 会不会」识别为 predict，并抽出对象短语', () => {
+    const exam = readQuestion('明天考试能不能过')
+    expect(exam.kind).toBe('predict')
+    expect(exam.target).toContain('考试')
+
+    const job = readQuestion('我能不能当上项目经理')
+    expect(job.kind).toBe('predict')
+    expect(job.target).toContain('当上项目经理')
+
+    const rise = readQuestion('明年会不会升职')
+    expect(rise.kind).toBe('predict')
+    expect(rise.target).toContain('升职')
+  })
+
+  it('「能不能胜任」仍归为自我评估', () => {
+    expect(readQuestion('我能不能胜任这份工作').kind).toBe('self-eval')
+  })
+
+  it('要不要 / 怎么做 也抽出对象短语，不再只剩「这件事」', () => {
+    const a = readQuestion('我要不要换到上海工作')
+    expect(a.kind).toBe('whether')
+    expect(a.target).toContain('换到上海工作')
+
+    const b = readQuestion('怎么跟老板谈加薪')
+    expect(b.kind).toBe('how')
+    expect(b.target).toContain('跟老板谈加薪')
+  })
+})
