@@ -222,3 +222,41 @@ describe('是非题必须正面回答（v0.3.2）', () => {
     expect(duanOf(m)).toContain('先顺的是')
   })
 })
+
+describe('未填生辰时不能拿通用句冒充会诊（v0.3.3）', () => {
+  it('子平 / 紫微缺盘时回指问题并说明缺生辰，不抽无关断语', async () => {
+    for (const masterId of ['ziping', 'ziwei'] as const) {
+      const m = await ask({
+        question: '明天考试能不能过',
+        domain: 'study',
+        masterIds: [masterId, 'meihua'],
+        askedAt: 1_700_000_000_000,
+      })
+      const a = m.answers.find((x) => x.masterId === masterId)!
+      const duan = a.sections.find((s) => s.key === 'duan')!.lines.join('\n')
+      expect(duan, `${masterId} 没回指问题`).toContain('明天考试能不能过')
+      expect(duan, `${masterId} 没说明缺生辰`).toContain('未填写出生信息')
+      expect(duan, `${masterId} 仍在抽无关断语`).not.toContain('三年前其实就知道答案')
+      expect(duan).not.toContain('你现在犹豫的事')
+      expect(a.statementIds).toEqual([])
+    }
+  })
+
+  it('同一场里梅花仍给出是非题倾向，另一位也不再答非所问', async () => {
+    const m = await ask({
+      question: '明天考试能不能过',
+      domain: 'study',
+      masterIds: ['ziping', 'meihua'],
+      askedAt: 1_700_000_000_000,
+    })
+    const mh = m.answers.find((x) => x.masterId === 'meihua')!
+    const duan = mh.sections.find((s) => s.key === 'duan')!.lines.join('\n')
+    expect(duan).toMatch(/偏顺|偏可成|偏耗|偏阻/)
+    expect(duan).not.toContain('这类问题没有标准答案')
+
+    const bz = m.answers.find((x) => x.masterId === 'ziping')!
+    const bzText = bz.sections.find((s) => s.key === 'duan')!.lines.join('\n')
+    expect(bzText).toContain('明天考试能不能过')
+    expect(bzText).toMatch(/未填写出生信息/)
+  })
+})
