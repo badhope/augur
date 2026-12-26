@@ -456,7 +456,7 @@ export function echoQuestion(q: QuestionReading): ReadingLine | null {
     const quoted = what.includes('能不能') || what.includes('会不会') || what.includes('能否') ? rawBrief : `「${what}」能不能成`
     return {
       basis: '你问的是结果',
-      text: `你问的是${quoted}。先给倾向，再讲条件；倾向只是偏向，不是包票。`,
+      text: `你问的是${quoted}。下面按盘面给倾向与条件；倾向只是偏向，不是包票。`,
     }
   }
   // 自我评估

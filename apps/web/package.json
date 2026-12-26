@@ -1,6 +1,6 @@
 {
   "name": "@augur/web",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "private": true,
   "description": "Augur Nuxt 4 全栈 Web 端：SSR 页面、Nitro API、Better Auth 账号与本地典籍检索",
   "keywords": [
@@ -22,9 +22,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@augur/core": "0.3.2",
-    "@augur/db": "0.3.2",
-    "@augur/shared": "0.3.2",
+    "@augur/core": "0.3.3",
+    "@augur/db": "0.3.3",
+    "@augur/shared": "0.3.3",
     "better-auth": "^1.7.31",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",

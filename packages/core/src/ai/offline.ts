@@ -5,7 +5,7 @@ import type { Situation } from '../engine/features'
 import { hashSeed } from '../engine/match'
 import { resonate } from '../engine/resonance'
 import { readQuestion } from '../engine/understand'
-import { readBazi, readMeihua, readZiwei, type ReadingLine } from '../engine/voices'
+import { citationFor, echoQuestion, readBazi, readMeihua, readZiwei, type ReadingLine } from '../engine/voices'
 import { adviceFor } from '../engine/advice'
 import type { BaziChart } from '../core/bazi'
 import type { Cast } from '../core/meihua'
@@ -139,6 +139,44 @@ function factsForMaster(master: Master, facts: ChartFact[]): ChartFact[] {
   return facts.filter((fact) => fact.kind === master.kernel)
 }
 
+/**
+ * 未提供排盘所需信息时的本门回应。
+ *
+ * 之前缺少八字/紫微盘面时直接退回共享断语池，抽出的三句与用户问题无关，
+ * 会让整份报告看起来「答非所问」。现在不假装看盘，也不拿通用句凑数：
+ * 先回指用户的问题，再说明本门缺什么信息，最后只给这一门的方法论提醒。
+ */
+function noChartVoice(master: Master, q: ReturnType<typeof readQuestion>): ReadingLine[] {
+  const out: ReadingLine[] = []
+  const echo = echoQuestion(q)
+  if (echo) out.push(echo)
+  if (master.kernel === 'bazi') {
+    out.push({
+      basis: '未排盘说明',
+      text: '未填写出生信息，子平无法排四柱；这里不假装看盘，也不会编造日主与十神。',
+    })
+    out.push({
+      basis: '子平方法论',
+      text: '按子平的方法，只能先看长期结构：你手里稳定的条件（能力、资源、关系、时间）和外部环境给的题是否同向。要具体盘面，需补充出生日期与时刻。',
+    })
+  } else if (master.kernel === 'ziwei') {
+    out.push({
+      basis: '未排盘说明',
+      text: '未填写出生信息，紫微无法安十二宫；这里不假装排盘，也不会编造星曜与四化。',
+    })
+    out.push({
+      basis: '紫微方法论',
+      text: '按紫微的方法，只能先看长期主题：这件事落在位置、关系、资源、身心还是迁移，你正处在哪个阶段。要具体宫位，需补充出生日期与时刻。',
+    })
+  } else {
+    out.push({
+      basis: '未排盘说明',
+      text: '这次盘面没有排出来，这里不假装出盘，也不拿通用句代替回答。',
+    })
+  }
+  return out
+}
+
 export function localAnswer(
   master: Master,
   request: AskRequest,
@@ -170,6 +208,17 @@ export function localAnswer(
     voice.push(...readZiwei(options.charts.ziwei, q))
   }
 
+  /*
+   * 真实会诊流程一定传入 charts；此门缺盘时（典型是未填生辰却抽到八字/紫微），
+   * 用本门缺盘说明 + 方法论回应，不再退回收共享断语池乱抽三句。
+   * 不传 options.charts 的旧直接调用（测试/离线片段）仍保留原共享池退路。
+   */
+  let noChartCitation: ReturnType<typeof citationFor> = null
+  if (options.charts && voice.length === 0) {
+    voice.push(...noChartVoice(master, q))
+    noChartCitation = citationFor(master.kernel)
+  }
+
   // 读象不足时用共享池补位；读象已经够 3 条就不再掺通用句
   const needFallback = voice.length < 3
   const selected = needFallback ? selectedStatements(master, request, facts, now, seen) : []
@@ -181,9 +230,12 @@ export function localAnswer(
     ...fallbackLines,
   ]
 
-  const staticQuotes = selected
-    .filter((item) => item.st.source?.kind === 'canon' && item.st.source.quote)
-    .map((item) => `> 《${item.st.source!.book}》${item.st.source!.loc ?? ''}：「${item.st.source!.quote}」`)
+  const staticQuotes = [
+    ...selected
+      .filter((item) => item.st.source?.kind === 'canon' && item.st.source.quote)
+      .map((item) => `> 《${item.st.source!.book}》${item.st.source!.loc ?? ''}：「${item.st.source!.quote}」`),
+    ...(noChartCitation ? [`> 《${noChartCitation.book}》${noChartCitation.loc}：「${noChartCitation.quote}」`] : []),
+  ]
   const localQuotes = passages.slice(0, 3).map((passage) => `> 《${passage.book}》${passage.loc}：「${passage.text}」`)
   /*
    * 引文只列本次真正用到的原文：
@@ -197,7 +249,8 @@ export function localAnswer(
 
   // 断言绑定本场第一条断语：两位大师的断言因此天然不同，应验簿里可分辨、可复盘。
   // 断语本身已带句末标点，拼进模板前去掉，避免出现「……。」，记录」这种标点叠加。
-  const anchor = (selected[0]?.st.text ?? '这次的问题').replace(/[。！？!?，,、；;：:\s]+$/, '')
+  const anchorRaw = selected[0]?.st.text ?? q.target ?? q.raw ?? '这次的问题'
+  const anchor = (anchorRaw.length > 26 ? `${anchorRaw.slice(0, 26)}…` : anchorRaw).replace(/[。！？!?，,、；;：:\s]+$/, '') || '这次的问题'
   // 断言期限必须与断言内容匹配。
   // 之前一律设成"一年后"，但正文写的是"记录你这周实际采取的一个动作" ——
   // 用户点"应验"会被拒（未到期），核心闭环第一次使用就是死路。
