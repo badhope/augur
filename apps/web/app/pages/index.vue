@@ -257,35 +257,6 @@ const bookSeals = ['三', '滴', '紫', '梅']
             </div>
           </div>
 
-          <div class="home-hero-visual">
-            <div class="hero-orbit-deco" aria-hidden="true"></div>
-            <div class="hero-seal-wrap">
-              <OrbitalSeal />
-              <span class="hero-quote">观象 · 定盘 · 会诊 · 校准</span>
-            </div>
-
-            <div class="floating-note note-a">
-              <span class="floating-note-icon"><AugurIcon name="compass" /></span>
-              <div>
-                <strong>排盘事实</strong>
-                <span>四柱 · 十二宫 · 卦象</span>
-              </div>
-            </div>
-            <div class="floating-note note-b">
-              <span class="floating-note-icon jade"><AugurIcon name="chat" /></span>
-              <div>
-                <strong>两师会诊</strong>
-                <span>独立视角，不互相串词</span>
-              </div>
-            </div>
-            <div class="floating-note note-c">
-              <span class="floating-note-icon gold"><AugurIcon name="book" /></span>
-              <div>
-                <strong>古籍可查</strong>
-                <span>每条引文回到原文</span>
-              </div>
-            </div>
-          </div>
         </div>
 
         <div class="stat-strip">

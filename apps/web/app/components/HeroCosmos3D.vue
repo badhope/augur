@@ -18,11 +18,17 @@ let spinGroups: Array<{ group: THREE.Group; speed: number }> = []
 let eclipseOrb: THREE.Mesh | null = null
 let eclipseMat: THREE.ShaderMaterial | null = null
 let eclipseGlow: THREE.Sprite | null = null
+let eclipseCorona: THREE.Sprite[] = []
+let spinCoronaSpeeds: number[] = []
 let eclipseLight: THREE.PointLight | null = null
 let starField: THREE.Points | null = null
 let orbitDust: THREE.Points | null = null
 let mistSprites: THREE.Sprite[] = []
 let pavilionLights: THREE.Sprite[] = []
+let cloudSprites: THREE.Sprite[] = []
+let energyRibbons: THREE.Group | null = null
+let energyRibbonMats: Array<{ mat: THREE.MeshBasicMaterial; base: number; phase: number }> = []
+let galaxySprite: THREE.Sprite | null = null
 let heroEl: HTMLElement | null = null
 let resizeObserver: ResizeObserver | null = null
 let intersectionObserver: IntersectionObserver | null = null
@@ -87,6 +93,338 @@ function makeStarTexture() {
     g.addColorStop(1, 'rgba(0,0,0,0)')
     ctx.fillStyle = g
     ctx.fillRect(0, 0, 64, 64)
+  })
+}
+
+/** 古铜环带底纹：铜锈、磨亮划痕、暗雕线与铆钉 */
+function makeBronzeTexture() {
+  return canvasTexture(1024, 128, (ctx) => {
+    const g = ctx.createLinearGradient(0, 0, 0, 128)
+    g.addColorStop(0, '#6f4e2c')
+    g.addColorStop(0.16, '#8b6639')
+    g.addColorStop(0.34, '#5a4024')
+    g.addColorStop(0.52, '#7d5a32')
+    g.addColorStop(0.72, '#4f381f')
+    g.addColorStop(0.88, '#87623a')
+    g.addColorStop(1, '#543b21')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, 1024, 128)
+    const rand = mulberry32(73)
+    // 铜绿与暗斑
+    for (let i = 0; i < 90; i += 1) {
+      const x = rand() * 1024
+      const y = rand() * 128
+      const rx = 8 + rand() * 46
+      const ry = 3 + rand() * 13
+      const green = rand() > 0.45
+      const rg = ctx.createRadialGradient(x, y, 0, x, y, rx)
+      rg.addColorStop(0, green ? 'rgba(64,112,96,0.17)' : 'rgba(20,12,6,0.22)')
+      rg.addColorStop(1, 'rgba(0,0,0,0)')
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.scale(1, ry / rx)
+      ctx.fillStyle = rg
+      ctx.beginPath()
+      ctx.arc(0, 0, rx, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
+    // 横向打磨纹
+    for (let i = 0; i < 190; i += 1) {
+      const y = rand() * 128
+      const x1 = rand() * 1024
+      const len = 20 + rand() * 220
+      const bright = rand() > 0.46
+      ctx.strokeStyle = bright ? `rgba(244,212,150,${0.05 + rand() * 0.16})` : `rgba(24,14,6,${0.08 + rand() * 0.18})`
+      ctx.lineWidth = 0.6 + rand() * 1.4
+      ctx.beginPath()
+      ctx.moveTo(x1, y)
+      ctx.lineTo(x1 + len, y + (rand() - 0.5) * 2.4)
+      ctx.stroke()
+    }
+    // 卷云暗纹（沿环带上下缘）
+    ctx.strokeStyle = 'rgba(28,17,8,0.42)'
+    ctx.lineWidth = 2
+    for (const yy of [10, 118]) {
+      ctx.beginPath()
+      ctx.moveTo(0, yy)
+      ctx.lineTo(1024, yy)
+      ctx.stroke()
+    }
+    for (let x = 16; x < 1024; x += 32) {
+      ctx.strokeStyle = 'rgba(240,204,138,0.18)'
+      ctx.lineWidth = 1.4
+      ctx.beginPath()
+      ctx.arc(x, 18, 4.6, 0.15 * Math.PI, 0.9 * Math.PI)
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.arc(x + 12, 110, 4.6, 1.15 * Math.PI, 1.9 * Math.PI)
+      ctx.stroke()
+    }
+    // 金色铆钉
+    for (let x = 32; x < 1024; x += 64) {
+      const r = 3.3
+      const rg = ctx.createRadialGradient(x - 1, 61, 0, x, 64, r)
+      rg.addColorStop(0, 'rgba(255,232,180,0.85)')
+      rg.addColorStop(0.55, 'rgba(190,142,72,0.75)')
+      rg.addColorStop(1, 'rgba(34,20,8,0.9)')
+      ctx.fillStyle = rg
+      ctx.beginPath()
+      ctx.arc(x, 64, r, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  })
+}
+
+function makeMetalBump() {
+  const tex = canvasTexture(256, 64, (ctx) => {
+    const img = ctx.createImageData(256, 64)
+    const rand = mulberry32(909)
+    for (let y = 0; y < 64; y += 1) {
+      for (let x = 0; x < 256; x += 1) {
+        const i = (y * 256 + x) * 4
+        const streak = Math.sin(y * 0.7 + Math.sin(x * 0.08) * 2) * 14
+        const v = Math.max(0, Math.min(255, 128 + streak + (rand() - 0.5) * 52))
+        img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v; img.data[i + 3] = 255
+      }
+    }
+    ctx.putImageData(img, 0, 0)
+  })
+  tex.colorSpace = THREE.NoColorSpace
+  return tex
+}
+
+/** 观星台青石：错缝石砖、凿痕、青苔与金线 */
+function makeStoneTexture() {
+  return canvasTexture(512, 256, (ctx) => {
+    const rand = mulberry32(211)
+    ctx.fillStyle = '#24333f'
+    ctx.fillRect(0, 0, 512, 256)
+    const rows = 4
+    const rowH = 256 / rows
+    for (let r = 0; r < rows; r += 1) {
+      const offset = r % 2 === 0 ? 0 : 44
+      for (let x = -128 + offset; x < 512; x += 128) {
+        const shade = 0.84 + rand() * 0.36
+        const c = Math.round(36 * shade)
+        ctx.fillStyle = `rgb(${c}, ${Math.round(c * 1.34)}, ${Math.round(c * 1.58)})`
+        ctx.fillRect(x + 2, r * rowH + 2, 124, rowH - 4)
+      }
+    }
+    // 凿痕
+    for (let i = 0; i < 380; i += 1) {
+      const x = rand() * 512
+      const y = rand() * 256
+      const len = 4 + rand() * 20
+      ctx.strokeStyle = rand() > 0.5 ? 'rgba(170,198,210,0.08)' : 'rgba(4,8,12,0.22)'
+      ctx.lineWidth = 0.8 + rand() * 1.2
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.lineTo(x + len, y + (rand() - 0.5) * 3)
+      ctx.stroke()
+    }
+    // 石缝
+    ctx.strokeStyle = 'rgba(6, 12, 18, 0.72)'
+    ctx.lineWidth = 3
+    for (let r = 0; r <= rows; r += 1) {
+      ctx.beginPath()
+      ctx.moveTo(0, r * rowH)
+      ctx.lineTo(512, r * rowH)
+      ctx.stroke()
+    }
+    for (let r = 0; r < rows; r += 1) {
+      const offset = r % 2 === 0 ? 0 : 44
+      for (let x = offset; x < 512; x += 128) {
+        ctx.beginPath()
+        ctx.moveTo(x, r * rowH)
+        ctx.lineTo(x, (r + 1) * rowH)
+        ctx.stroke()
+      }
+    }
+    // 青苔/水渍
+    for (let i = 0; i < 26; i += 1) {
+      const x = rand() * 512
+      const y = rand() * 256
+      const rad = 16 + rand() * 40
+      const rg = ctx.createRadialGradient(x, y, 0, x, y, rad)
+      rg.addColorStop(0, 'rgba(38, 84, 74, 0.2)')
+      rg.addColorStop(1, 'rgba(0,0,0,0)')
+      ctx.fillStyle = rg
+      ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2)
+    }
+  })
+}
+
+/** 云带：多团柔雾叠加，用于山腰流动云海 */
+function makeCloudTexture() {
+  return canvasTexture(512, 256, (ctx) => {
+    const rand = mulberry32(41)
+    ctx.clearRect(0, 0, 512, 256)
+    for (let i = 0; i < 34; i += 1) {
+      const x = 40 + rand() * 432
+      const y = 90 + rand() * 90
+      const rx = 40 + rand() * 90
+      const ry = 18 + rand() * 42
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rx)
+      const warm = rand() > 0.72
+      g.addColorStop(0, warm ? 'rgba(255, 198, 150, 0.22)' : 'rgba(165, 214, 224, 0.26)')
+      g.addColorStop(0.55, 'rgba(110, 168, 186, 0.11)')
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)')
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.scale(1, ry / rx)
+      ctx.translate(-x, -y)
+      ctx.fillStyle = g
+      ctx.beginPath()
+      ctx.arc(x, y, rx, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
+  })
+}
+
+/** 日食日冕射线：金色/朱砂放射光 */
+function makeCoronaTexture() {
+  return canvasTexture(512, 512, (ctx) => {
+    ctx.clearRect(0, 0, 512, 512)
+    ctx.translate(256, 256)
+    const rand = mulberry32(57)
+    for (let i = 0; i < 72; i += 1) {
+      const angle = (i / 72) * Math.PI * 2 + (rand() - 0.5) * 0.08
+      const len = 120 + rand() * 116
+      const width = 1 + rand() * 3.4
+      const g = ctx.createLinearGradient(56, 0, len, 0)
+      const alpha = 0.12 + rand() * 0.2
+      g.addColorStop(0, 'rgba(255, 160, 90, 0.0)')
+      g.addColorStop(0.18, `rgba(255, 158, 82, ${alpha})`)
+      g.addColorStop(0.6, `rgba(232, 84, 42, ${alpha * 0.65})`)
+      g.addColorStop(1, 'rgba(190, 46, 26, 0)')
+      ctx.save()
+      ctx.rotate(angle)
+      ctx.strokeStyle = g
+      ctx.lineWidth = width
+      ctx.beginPath()
+      ctx.moveTo(56, 0)
+      ctx.lineTo(len, 0)
+      ctx.stroke()
+      ctx.restore()
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    const core = ctx.createRadialGradient(256, 256, 20, 256, 256, 120)
+    core.addColorStop(0, 'rgba(255, 170, 100, 0.26)')
+    core.addColorStop(0.5, 'rgba(238, 100, 58, 0.12)')
+    core.addColorStop(1, 'rgba(200, 60, 36, 0)')
+    ctx.fillStyle = core
+    ctx.fillRect(0, 0, 512, 512)
+  })
+}
+
+/** 铜环铭文：二十八宿、十二地支/八卦、道德经句，做成古铜刻字贴图 */
+function makeInscriptionTexture(text: string) {
+  return canvasTexture(2048, 128, (ctx) => {
+    ctx.clearRect(0, 0, 2048, 128)
+    // 上下缘刻度线
+    ctx.strokeStyle = 'rgba(240, 210, 150, 0.46)'
+    ctx.lineWidth = 2
+    for (const y of [9, 119]) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(2048, y); ctx.stroke()
+    }
+    for (let i = 0; i < 128; i += 1) {
+      const x = (i / 128) * 2048
+      ctx.beginPath(); ctx.moveTo(x, 9); ctx.lineTo(x, i % 8 === 0 ? 24 : 17); ctx.stroke()
+      ctx.beginPath(); ctx.moveTo(x, 119); ctx.lineTo(x, i % 8 === 0 ? 104 : 111); ctx.stroke()
+    }
+    const chars = Array.from(text)
+    const cell = 2048 / chars.length
+    const size = Math.min(92, cell * 1.28)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = `600 ${size}px "Noto Serif CJK SC", "Augur Kai", "Songti SC", "STSong", "SimSun", serif`
+    const grad = ctx.createLinearGradient(0, 22, 0, 106)
+    grad.addColorStop(0, '#f8e4bb')
+    grad.addColorStop(0.5, '#e8c07b')
+    grad.addColorStop(1, '#b08142')
+    for (let i = 0; i < chars.length; i += 1) {
+      const x = (i + 0.5) * cell
+      const y = 64
+      // 环带周长约是环高的 32 倍，贴图 16:1 会被横向拉伸约 2 倍；字形预先横向压窄以保持端正
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.scale(0.5, 1)
+      ctx.fillStyle = 'rgba(16, 9, 4, 0.82)'
+      ctx.fillText(chars[i]!, 2.2, 2.4)
+      ctx.fillStyle = grad
+      ctx.fillText(chars[i]!, 0, 0)
+      ctx.restore()
+      if (i < chars.length - 1) {
+        ctx.save()
+        ctx.translate((i + 1) * cell, 64)
+        ctx.rotate(Math.PI / 4)
+        ctx.fillStyle = 'rgba(226, 91, 63, 0.44)'
+        ctx.fillRect(-3.2, -3.2, 6.4, 6.4)
+        ctx.restore()
+      }
+    }
+  })
+}
+
+/** 旋涡星系：概念图右上角星云旋臂 */
+function makeGalaxyTexture() {
+  return canvasTexture(512, 512, (ctx) => {
+    ctx.clearRect(0, 0, 512, 512)
+    ctx.save()
+    ctx.translate(256, 256)
+    const rand = mulberry32(881)
+    // 核球
+    const core = ctx.createRadialGradient(0, 0, 0, 0, 0, 96)
+    core.addColorStop(0, 'rgba(255, 240, 214, 0.85)')
+    core.addColorStop(0.28, 'rgba(255, 194, 142, 0.42)')
+    core.addColorStop(0.62, 'rgba(128, 112, 190, 0.16)')
+    core.addColorStop(1, 'rgba(0, 0, 0, 0)')
+    ctx.fillStyle = core
+    ctx.beginPath(); ctx.arc(0, 0, 96, 0, Math.PI * 2); ctx.fill()
+    // 弥散旋臂（大量低透明度柔团叠加，避免颗粒成环）
+    for (let arm = 0; arm < 2; arm += 1) {
+      for (let i = 0; i < 420; i += 1) {
+        const t = i / 420
+        const angle = arm * Math.PI + t * 4.9 + (rand() - 0.5) * 0.42
+        const r = 8 + t * 204
+        const spread = 10 + t * 26
+        const x = Math.cos(angle) * r + (rand() - 0.5) * spread
+        const y = Math.sin(angle) * r * 0.88 + (rand() - 0.5) * spread
+        const rad = 6 + rand() * 14 * (0.7 + t * 0.5)
+        const g = ctx.createRadialGradient(x, y, 0, x, y, rad)
+        const warm = t < 0.24
+        g.addColorStop(0, warm ? 'rgba(255, 220, 176, 0.16)' : 'rgba(154, 182, 255, 0.12)')
+        g.addColorStop(0.5, warm ? 'rgba(224, 150, 110, 0.06)' : 'rgba(100, 124, 214, 0.055)')
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)')
+        ctx.fillStyle = g
+        ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill()
+      }
+      // 旋臂上的亮星与星团
+      for (let i = 0; i < 90; i += 1) {
+        const t = 0.12 + (i / 90) * 0.88
+        const angle = arm * Math.PI + t * 4.9 + (rand() - 0.5) * 0.25
+        const r = 8 + t * 204
+        const x = Math.cos(angle) * r + (rand() - 0.5) * 16
+        const y = Math.sin(angle) * r * 0.88 + (rand() - 0.5) * 16
+        const rad = 1.2 + rand() * 2.2
+        const g = ctx.createRadialGradient(x, y, 0, x, y, rad * 3)
+        g.addColorStop(0, 'rgba(255, 242, 218, 0.65)')
+        g.addColorStop(0.4, 'rgba(170, 196, 255, 0.28)')
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)')
+        ctx.fillStyle = g
+        ctx.beginPath(); ctx.arc(x, y, rad * 3, 0, Math.PI * 2); ctx.fill()
+      }
+    }
+    // 细星
+    for (let i = 0; i < 60; i += 1) {
+      const a = rand() * Math.PI * 2
+      const r = 12 + rand() * 210
+      ctx.fillStyle = `rgba(230, 238, 255, ${0.18 + rand() * 0.3})`
+      ctx.fillRect(Math.cos(a) * r, Math.sin(a) * r, 1.5, 1.5)
+    }
+    ctx.restore()
   })
 }
 
@@ -207,26 +545,37 @@ function makeYinYangTexture() {
 }
 
 function createMaterials() {
-  const stone = new THREE.MeshStandardMaterial({ color: 0x25323d, roughness: 0.86, metalness: 0.12 })
-  const stoneDark = new THREE.MeshStandardMaterial({ color: 0x0d141a, roughness: 0.95, metalness: 0.05 })
+  const bronzeTex = makeBronzeTexture()
+  const metalBump = makeMetalBump()
+  const stoneTex = makeStoneTexture()
+  const stone = new THREE.MeshStandardMaterial({ color: 0xffffff, map: stoneTex, roughness: 0.86, metalness: 0.12 })
+  const stoneDark = new THREE.MeshStandardMaterial({ color: 0x9ca9b1, map: stoneTex, roughness: 0.95, metalness: 0.06 })
   const bronze = new THREE.MeshStandardMaterial({
-    color: 0x6a4a29,
-    roughness: 0.46,
-    metalness: 0.84,
+    color: 0xbda382,
+    map: bronzeTex,
+    bumpMap: metalBump,
+    bumpScale: 0.045,
+    roughness: 0.5,
+    metalness: 0.86,
     emissive: 0x120904,
-    emissiveIntensity: 0.28,
+    emissiveIntensity: 0.2,
     side: THREE.DoubleSide,
   })
   const bronzeDark = new THREE.MeshStandardMaterial({
-    color: 0x4d3620,
-    roughness: 0.48,
-    metalness: 0.88,
+    color: 0x8f7b64,
+    map: bronzeTex,
+    bumpMap: metalBump,
+    bumpScale: 0.04,
+    roughness: 0.52,
+    metalness: 0.9,
     emissive: 0x120904,
-    emissiveIntensity: 0.35,
+    emissiveIntensity: 0.24,
     side: THREE.DoubleSide,
   })
   const gold = new THREE.MeshStandardMaterial({
-    color: 0xc39a5c,
+    color: 0xa57a42,
+    bumpMap: metalBump,
+    bumpScale: 0.018,
     roughness: 0.34,
     metalness: 0.9,
     emissive: 0x241607,
@@ -238,9 +587,8 @@ function createMaterials() {
   const lantern = new THREE.MeshBasicMaterial({ color: 0xff8a55 })
   const rock = new THREE.MeshStandardMaterial({ color: 0x070d13, roughness: 1, metalness: 0 })
   for (const m of [stone, stoneDark, bronze, bronzeDark, gold, roof, wood, lantern, rock]) track(m)
-  return { stone, stoneDark, bronze, bronzeDark, gold, roof, wood, lantern, rock }
+  return { stone, stoneDark, bronze, bronzeDark, gold, roof, wood, lantern, rock, bronzeTex }
 }
-
 function buildRing(
   radius: number,
   width: number,
@@ -273,7 +621,7 @@ function buildRing(
       new THREE.MeshBasicMaterial({
         map: glyphMap,
         transparent: true,
-        opacity: 0.5,
+        opacity: 0.78,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
@@ -306,7 +654,7 @@ function buildRing(
   return orient
 }
 
-function buildPlatform(materials: ReturnType<typeof createMaterials>) {
+function buildPlatform(materials: ReturnType<typeof createMaterials>, lanternGlowTex: THREE.Texture) {
   const group = new THREE.Group()
 
   // 三层圆台
@@ -326,6 +674,10 @@ function buildPlatform(materials: ReturnType<typeof createMaterials>) {
     trim.position.y = tier.y + tier.h / 2
     trim.material = materials.bronzeDark
     group.add(trim)
+    const belt = new THREE.Mesh(track(new THREE.TorusGeometry(tier.rBottom * 0.992, 0.018, 6, 96)), materials.gold)
+    belt.rotation.x = Math.PI / 2
+    belt.position.y = tier.y - tier.h * 0.2
+    group.add(belt)
   }
 
   // 台面同心刻环
@@ -355,6 +707,15 @@ function buildPlatform(materials: ReturnType<typeof createMaterials>) {
     const cap = new THREE.Mesh(capGeo, materials.bronzeDark)
     cap.position.set(x, 0.53, z)
     group.add(cap)
+    if (i % 5 === 0) {
+      const postGlow = new THREE.Sprite(
+        track(new THREE.SpriteMaterial({ map: lanternGlowTex, color: 0xffa268, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending })),
+      )
+      postGlow.position.set(x, 0.56, z)
+      postGlow.scale.setScalar(0.46)
+      group.add(postGlow)
+      pavilionLights.push(postGlow)
+    }
   }
   // 弧形栏杆分段
   for (const side of [-1, 1]) {
@@ -442,9 +803,16 @@ function buildPlatform(materials: ReturnType<typeof createMaterials>) {
     const pole = new THREE.Mesh(track(new THREE.CylinderGeometry(0.035, 0.05, 0.72, 8)), materials.bronzeDark)
     pole.position.set(x, 0.44, z)
     group.add(pole)
-    const lamp = new THREE.Mesh(track(new THREE.SphereGeometry(0.11, 12, 10)), materials.lantern)
+    const lamp = new THREE.Mesh(track(new THREE.SphereGeometry(0.075, 12, 10)), materials.lantern)
     lamp.position.set(x, 0.84, z)
     group.add(lamp)
+    const lampGlow = new THREE.Sprite(
+      track(new THREE.SpriteMaterial({ map: lanternGlowTex, color: 0xff8d5a, transparent: true, opacity: 0.62, depthWrite: false, blending: THREE.AdditiveBlending })),
+    )
+    lampGlow.position.set(x, 0.85, z)
+    lampGlow.scale.setScalar(0.62)
+    group.add(lampGlow)
+    pavilionLights.push(lampGlow)
     const light = new THREE.PointLight(0xff8b4d, 3.2, 3.2, 2)
     light.position.set(x, 0.92, z)
     group.add(light)
@@ -516,8 +884,31 @@ function buildPavilion(materials: ReturnType<typeof createMaterials>, lanternGlo
   spireTip.position.y = 2.38
   pavilion.add(spireTip)
 
+  // 暖光窗棂：四面透出灯火
+  const winMat = track(new THREE.MeshBasicMaterial({ color: 0xc45a24, transparent: true, opacity: 0.55, side: THREE.DoubleSide }))
+  const winGeo = track(new THREE.PlaneGeometry(0.26, 0.32))
+  for (const [x, z, ry] of [[0, 0.57, 0], [0, -0.57, Math.PI], [0.57, 0, Math.PI / 2], [-0.57, 0, -Math.PI / 2]] as const) {
+    const win = new THREE.Mesh(winGeo, winMat)
+    win.position.set(x, 0.78, z)
+    win.rotation.y = ry
+    pavilion.add(win)
+  }
+  const mullionMat = materials.wood
+  const mullionV = track(new THREE.BoxGeometry(0.022, 0.34, 0.03))
+  const mullionH = track(new THREE.BoxGeometry(0.26, 0.022, 0.03))
+  for (const [x, z, ry] of [[0, 0.585, 0], [0.585, 0, Math.PI / 2]] as const) {
+    const v = new THREE.Mesh(mullionV, mullionMat)
+    v.position.set(x, 0.78, z)
+    v.rotation.y = ry
+    pavilion.add(v)
+    const h = new THREE.Mesh(mullionH, mullionMat)
+    h.position.set(x, 0.78, z)
+    h.rotation.y = ry
+    pavilion.add(h)
+  }
+
   // 檐下灯火
-  const lamp = new THREE.Mesh(track(new THREE.SphereGeometry(0.1, 12, 10)), materials.lantern)
+  const lamp = new THREE.Mesh(track(new THREE.SphereGeometry(0.075, 12, 10)), materials.lantern)
   lamp.position.set(0, 1.06, 0)
   pavilion.add(lamp)
   const glowMat = track(
@@ -533,12 +924,55 @@ function buildPavilion(materials: ReturnType<typeof createMaterials>, lanternGlo
   return pavilion
 }
 
+/** 青玉灵气带：绕浑天仪旋行的青碧光带，呼应概念图的灵光流转 */
+function buildEnergyRibbons() {
+  const group = new THREE.Group()
+  const defs: Array<{ pts: number[][]; radius: number; color: number; opacity: number }> = [
+    {
+      radius: 0.048,
+      color: 0x45cdbf,
+      opacity: 0.36,
+      pts: [[-2.55, 0.5, -0.4], [-2.45, 1.15, 0.55], [-1.55, 1.35, 1.35], [0.0, 0.95, 1.55], [1.7, 0.85, 0.95], [2.45, 0.55, 0.0], [2.05, 0.15, -1.15], [0.4, -0.15, -1.8], [-1.35, 0.0, -1.35]],
+    },
+    {
+      radius: 0.034,
+      color: 0x6ee2d2,
+      opacity: 0.32,
+      pts: [[-2.15, 1.3, -0.95], [-1.0, 1.75, -1.15], [0.6, 1.5, -1.35], [1.85, 1.1, -0.75], [2.3, 0.75, 0.2], [1.45, 0.35, 1.15], [-0.3, 0.45, 1.45], [-1.85, 0.85, 0.75], [-2.3, 0.95, -0.2]],
+    },
+    {
+      radius: 0.026,
+      color: 0x8ceae0,
+      opacity: 0.26,
+      pts: [[-1.75, 1.75, 0.35], [-0.4, 2.05, 0.85], [1.15, 1.85, 0.75], [2.1, 1.45, 0.0], [1.8, 1.25, -0.95], [0.5, 1.2, -1.5], [-1.05, 1.4, -1.1], [-1.85, 1.55, -0.3]],
+    },
+  ]
+  defs.forEach((def, i) => {
+    const curve = new THREE.CatmullRomCurve3(def.pts.map((p) => new THREE.Vector3(p[0]!, p[1]!, p[2]!)), true, 'catmullrom', 0.5)
+    const geo = track(new THREE.TubeGeometry(curve, 160, def.radius, 6, true))
+    const mat = track(new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: def.opacity, depthWrite: false, blending: THREE.AdditiveBlending }))
+    group.add(new THREE.Mesh(geo, mat))
+    energyRibbonMats.push({ mat, base: def.opacity, phase: i * 1.9 })
+    // 光带上的两点灵光
+    for (const t of [0.18 + i * 0.1, 0.66 + i * 0.07]) {
+      const p = curve.getPointAt(t % 1)
+      const glowTex = makeGlowTexture('rgba(160,244,230,0.85)', 'rgba(70,190,190,0.35)')
+      const glow = new THREE.Sprite(track(new THREE.SpriteMaterial({ map: glowTex, color: 0x8ef0e2, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })))
+      glow.position.copy(p)
+      glow.scale.setScalar(0.34)
+      group.add(glow)
+    }
+  })
+  return group
+}
+
 function buildMountains() {
   const group = new THREE.Group()
   const layers = [
-    { z: -22, base: -2.4, peak: 5.4, color: 0x18364d, seed: 11, opacity: 0.9 },
-    { z: -16, base: -2.6, peak: 4.1, color: 0x10283c, seed: 23, opacity: 0.95 },
-    { z: -11, base: -2.8, peak: 2.9, color: 0x0a1a29, seed: 37, opacity: 1 },
+    { z: -28, base: -1.8, peak: 6.4, color: 0x0e2639, seed: 5, opacity: 0.5 },
+    { z: -22, base: -2.4, peak: 5.4, color: 0x112b40, seed: 11, opacity: 0.85 },
+    { z: -16, base: -2.6, peak: 4.1, color: 0x0c2032, seed: 23, opacity: 0.95 },
+    { z: -11, base: -2.8, peak: 2.9, color: 0x071521, seed: 37, opacity: 1 },
   ]
   for (const layer of layers) {
     const rand = mulberry32(layer.seed)
@@ -555,9 +989,11 @@ function buildMountains() {
         0.25 * Math.sin(t * 18.5 + phases[1]!) +
         0.2 * Math.sin(t * 36 + phases[2]!) +
         0.12 * Math.sin(t * 71 + phases[3]!) +
-        0.07 * Math.abs(Math.sin(t * 118 + phases[4]!))
+        0.07 * Math.abs(Math.sin(t * 118 + phases[4]!)) +
+        0.34 * Math.pow(Math.abs(Math.sin(t * 12.6 + phases[1]!)), 2.4)
       // 让中间偏右形成高峰，呼应观星台后方山势
-      const bell = Math.exp(-Math.pow((t - 0.72) / 0.22, 2)) * 0.75
+      const peakCenter = layer.z < -24 ? 0.84 : 0.72
+      const bell = Math.exp(-Math.pow((t - peakCenter) / 0.2, 2)) * 0.78
       const y = layer.base + (layer.peak * 0.55 + layer.peak * 0.45 * Math.max(0, ridge + 0.55)) * (0.55 + 0.45 * bell)
       shape.lineTo(x, y)
     }
@@ -567,7 +1003,7 @@ function buildMountains() {
     const pos = geo.getAttribute('position')
     const colors = new Float32Array(pos.count * 3)
     const baseColor = new THREE.Color(layer.color)
-    const topColor = baseColor.clone().offsetHSL(0.02, 0.08, 0.18)
+    const topColor = baseColor.clone().offsetHSL(0.015, 0.05, 0.065)
     const bottomColor = baseColor.clone().multiplyScalar(0.42)
     for (let i = 0; i < pos.count; i += 1) {
       const y = pos.getY(i)
@@ -588,7 +1024,7 @@ function buildMountains() {
 }
 
 function buildStars(starTex: THREE.Texture) {
-  const count = lowPower ? 720 : 1750
+  const count = lowPower ? 900 : 2400
   const rand = mulberry32(99)
   const positions = new Float32Array(count * 3)
   const colors = new Float32Array(count * 3)
@@ -610,7 +1046,7 @@ function buildStars(starTex: THREE.Texture) {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   const mat = track(
     new THREE.PointsMaterial({
-      size: lowPower ? 0.22 : 0.2,
+      size: lowPower ? 0.24 : 0.21,
       map: starTex,
       vertexColors: true,
       transparent: true,
@@ -622,6 +1058,41 @@ function buildStars(starTex: THREE.Texture) {
   )
   const points = new THREE.Points(geo, mat)
   return points
+}
+
+function buildBrightStars(starTex: THREE.Texture) {
+  const count = lowPower ? 16 : 34
+  const rand = mulberry32(733)
+  const positions = new Float32Array(count * 3)
+  const colors = new Float32Array(count * 3)
+  const palette = [new THREE.Color('#fff2d4'), new THREE.Color('#ffdca0'), new THREE.Color('#f3b07a'), new THREE.Color('#bfe6ff')]
+  for (let i = 0; i < count; i += 1) {
+    const theta = -0.35 + rand() * Math.PI * 1.25
+    const radius = 20 + rand() * 11
+    positions[i * 3] = Math.cos(theta) * radius * (0.55 + rand() * 0.45)
+    positions[i * 3 + 1] = 2.6 + rand() * 8.4
+    positions[i * 3 + 2] = -Math.abs(Math.sin(theta)) * radius - 5
+    const color = palette[Math.floor(rand() * palette.length)]!
+    colors[i * 3] = color.r
+    colors[i * 3 + 1] = color.g
+    colors[i * 3 + 2] = color.b
+  }
+  const geo = track(new THREE.BufferGeometry())
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  const mat = track(
+    new THREE.PointsMaterial({
+      size: lowPower ? 0.55 : 0.48,
+      map: starTex,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      sizeAttenuation: true,
+    }),
+  )
+  return new THREE.Points(geo, mat)
 }
 
 function buildConstellations() {
@@ -723,6 +1194,8 @@ function buildSky() {
           col += glowColor * glow * 0.42;
           float horizon = pow(1.0 - abs(vDir.y), 6.0);
           col += vec3(0.08, 0.25, 0.28) * horizon * 0.28;
+          float milky = pow(max(0.0, dot(normalize(vDir), normalize(vec3(0.5, 0.34, -0.78)))), 7.0);
+          col += vec3(0.1, 0.15, 0.26) * milky * 0.26;
           gl_FragColor = vec4(col, 1.0);
         }
       `,
@@ -734,14 +1207,38 @@ function buildSky() {
 function buildEclipseOrb(materials: ReturnType<typeof createMaterials>) {
   const group = new THREE.Group()
 
-  const glowTex = makeGlowTexture('rgba(255,206,150,0.95)', 'rgba(226,91,63,0.55)')
+  const glowTex = makeGlowTexture('rgba(255,168,100,0.95)', 'rgba(196,58,32,0.5)')
   const glow = new THREE.Sprite(
-    track(new THREE.SpriteMaterial({ map: glowTex, color: 0xff6a3d, transparent: true, opacity: 0.72, depthWrite: false, blending: THREE.AdditiveBlending })),
+    track(new THREE.SpriteMaterial({ map: glowTex, color: 0xff5a32, transparent: true, opacity: 0.56, depthWrite: false, blending: THREE.AdditiveBlending })),
   )
   glow.scale.set(3.8, 3.8, 1)
   glow.position.z = -0.35
   group.add(glow)
   eclipseGlow = glow
+
+  // 远层朱砂辉光
+  const outerGlow = new THREE.Sprite(
+    track(new THREE.SpriteMaterial({ map: glowTex, color: 0xe63a1c, transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending })),
+  )
+  outerGlow.scale.set(5.0, 5.0, 1)
+  outerGlow.position.z = -0.7
+  group.add(outerGlow)
+
+  // 日冕射线两层，反向缓转
+  const coronaTex = makeCoronaTexture()
+  const coronaDefs = [
+    { scale: 4.7, opacity: 0.32, z: -0.3, speed: 0.035, color: 0xff8a52 },
+    { scale: 3.4, opacity: 0.2, z: -0.22, speed: -0.05, color: 0xff522e },
+  ]
+  for (const def of coronaDefs) {
+    const mat = track(new THREE.SpriteMaterial({ map: coronaTex, color: def.color, transparent: true, opacity: def.opacity, depthWrite: false, blending: THREE.AdditiveBlending }))
+    const corona = new THREE.Sprite(mat)
+    corona.scale.set(def.scale, def.scale, 1)
+    corona.position.z = def.z
+    group.add(corona)
+    eclipseCorona.push(corona)
+    spinCoronaSpeeds.push(def.speed)
+  }
 
   const coreGeo = track(new THREE.SphereGeometry(0.56, 48, 36))
   eclipseMat = track(
@@ -765,13 +1262,13 @@ function buildEclipseOrb(materials: ReturnType<typeof createMaterials>) {
         }
         void main() {
           float n = noise(normalize(vPos) * 2.0) * 0.5 + 0.5;
-          vec3 deep = vec3(0.16, 0.015, 0.025);
-          vec3 mid = vec3(0.68, 0.14, 0.06);
-          vec3 bright = vec3(1.0, 0.62, 0.34);
+          vec3 deep = vec3(0.22, 0.02, 0.03);
+          vec3 mid = vec3(0.84, 0.22, 0.08);
+          vec3 bright = vec3(1.0, 0.74, 0.44);
           vec3 col = mix(deep, mid, smoothstep(0.25, 0.72, n));
           col = mix(col, bright, smoothstep(0.68, 0.98, n) * 0.65);
           float rim = pow(1.0 - max(dot(normalize(vNormal), vec3(0.0, 0.0, 1.0)), 0.0), 2.2);
-          col += vec3(1.0, 0.32, 0.16) * rim * 0.8;
+          col += vec3(1.0, 0.42, 0.2) * rim * 0.95;
           gl_FragColor = vec4(col, 1.0);
         }
       `,
@@ -783,8 +1280,8 @@ function buildEclipseOrb(materials: ReturnType<typeof createMaterials>) {
   // 太极图圆盘正对镜头
   const yinYangTex = makeYinYangTexture()
   const yinYangMat = track(new THREE.MeshBasicMaterial({ map: yinYangTex, transparent: true, depthWrite: false, toneMapped: false }))
-  const yinYang = new THREE.Mesh(track(new THREE.CircleGeometry(0.38, 64)), yinYangMat)
-  yinYang.position.z = 0.58
+  const yinYang = new THREE.Mesh(track(new THREE.CircleGeometry(0.335, 64)), yinYangMat)
+  yinYang.position.z = 0.545
   group.add(yinYang)
 
   // 内层小铜环
@@ -796,6 +1293,7 @@ function buildEclipseOrb(materials: ReturnType<typeof createMaterials>) {
   group.add(light)
   eclipseLight = light
 
+  group.scale.setScalar(1.1)
   return group
 }
 
@@ -827,12 +1325,25 @@ function setupScene(host: HTMLElement) {
   const starTex = makeStarTexture()
   starField = buildStars(starTex)
   scene.add(starField)
+  scene.add(buildBrightStars(starTex))
   scene.add(buildConstellations())
+
+  // 右上角旋涡星系
+  const galaxyTex = makeGalaxyTexture()
+  const galaxyMat = track(new THREE.SpriteMaterial({ map: galaxyTex, color: 0xc2d2f4, transparent: true, opacity: 0.68, depthWrite: false, blending: THREE.AdditiveBlending, rotation: -0.3 }))
+  galaxySprite = new THREE.Sprite(galaxyMat)
+  galaxySprite.position.set(9.2, 6.8, -24)
+  galaxySprite.scale.set(7.4, 7.4, 1)
+  scene.add(galaxySprite)
 
   const nebulaDefs = [
     { color: 'rgba(54,78,170,0.55)', x: 4.2, y: 4.6, z: -15, scale: 17, opacity: 0.68 },
     { color: 'rgba(34,130,128,0.5)', x: -5, y: 3.4, z: -17, scale: 14, opacity: 0.5 },
     { color: 'rgba(168,80,44,0.5)', x: 3.8, y: 2.2, z: -12, scale: 11, opacity: 0.46 },
+    { color: 'rgba(96,74,160,0.32)', x: 7.6, y: 5.4, z: -19, scale: 16, opacity: 0.36 },
+    { color: 'rgba(58,120,150,0.3)', x: -7.2, y: 5.8, z: -20, scale: 15, opacity: 0.32 },
+    { color: 'rgba(46,88,164,0.34)', x: 5.6, y: 5.8, z: -18, scale: 19, opacity: 0.5 },
+    { color: 'rgba(156,74,52,0.3)', x: 8.2, y: 3.0, z: -15, scale: 11, opacity: 0.34 },
   ]
   for (const n of nebulaDefs) {
     const tex = makeGlowTexture(n.color, n.color.replace(/0\.\d+\)$/, '0.18)'))
@@ -845,6 +1356,25 @@ function setupScene(host: HTMLElement) {
   }
 
   scene.add(buildMountains())
+
+  // 山腰流动云海
+  const cloudTex = makeCloudTexture()
+  const cloudDefs = [
+    { x: -4.6, y: 1.3, z: -14.5, sx: 12, sy: 2.2, o: 0.22, phase: 0.2 },
+    { x: 3.2, y: 1.5, z: -13.2, sx: 14, sy: 2.5, o: 0.24, phase: 1.7 },
+    { x: 0.4, y: 0.5, z: -10.2, sx: 10, sy: 1.8, o: 0.16, phase: 3.1 },
+    { x: -1.6, y: 2.2, z: -17.5, sx: 16, sy: 2.8, o: 0.18, phase: 4.4 },
+    { x: 5.6, y: 0.6, z: -8.8, sx: 9, sy: 1.6, o: 0.16, phase: 5.2 },
+  ]
+  for (const c of cloudDefs) {
+    const sprite = new THREE.Sprite(
+      track(new THREE.SpriteMaterial({ map: cloudTex, color: 0x6f9fb4, transparent: true, opacity: c.o, depthWrite: false, blending: THREE.AdditiveBlending })),
+    )
+    sprite.position.set(c.x, c.y, c.z)
+    sprite.scale.set(c.sx, c.sy, 1)
+    scene.add(sprite)
+    cloudSprites.push(sprite)
+  }
 
   // 雾气
   const mistTex = makeGlowTexture('rgba(96,168,178,0.24)', 'rgba(56,120,140,0.12)')
@@ -870,11 +1400,11 @@ function setupScene(host: HTMLElement) {
   ground.position.y = -1.25
   scene.add(ground)
 
-  const platform = buildPlatform(materials)
+  const lanternTex = makeGlowTexture('rgba(255,196,130,0.95)', 'rgba(255,110,60,0.5)')
+  const platform = buildPlatform(materials, lanternTex)
   scene.add(platform)
 
   // 两侧楼阁
-  const lanternTex = makeGlowTexture('rgba(255,196,130,0.95)', 'rgba(255,110,60,0.5)')
   const pavRight = buildPavilion(materials, lanternTex, 0.62)
   pavRight.position.set(1.95, 0.08, 0.45)
   scene.add(pavRight)
@@ -888,19 +1418,30 @@ function setupScene(host: HTMLElement) {
   armillary.scale.setScalar(0.86)
   scene.add(armillary)
 
-  const glyphTextures = [makeGlyphTexture(7), makeGlyphTexture(19), makeGlyphTexture(31)]
+  const glyphTextures = [
+    makeInscriptionTexture('角亢氐房心尾箕斗牛女虚危室壁奎娄胃昴毕觜参井鬼柳星张翼轸'),
+    makeInscriptionTexture('子丑寅卯辰巳午未申酉戌亥乾坤震巽坎离艮兑'),
+    makeInscriptionTexture('道生一一生二二生三三生万物人法地地法天'),
+    makeGlyphTexture(7),
+    makeGlyphTexture(19),
+  ]
   const ringDefs: Array<{ radius: number; width: number; orientation: [number, number, number]; speed: number; glyph: number; ticks: number }> = [
-    { radius: 1.74, width: 0.3, orientation: [Math.PI / 2, 0, 0.05], speed: 0.04, glyph: 0, ticks: 72 },
-    { radius: 1.92, width: 0.24, orientation: [0.26, 0, 0.1], speed: -0.025, glyph: 1, ticks: 84 },
-    { radius: 1.64, width: 0.22, orientation: [1.22, 0.3, 0.52], speed: -0.032, glyph: 2, ticks: 60 },
-    { radius: 1.56, width: 0.2, orientation: [1.02, -0.38, -0.58], speed: 0.05, glyph: 0, ticks: 54 },
-    { radius: 1.34, width: 0.15, orientation: [1.42, 0.35, -0.32], speed: 0.075, glyph: 1, ticks: 40 },
-    { radius: 1.14, width: 0.11, orientation: [0.78, 0.22, 0.6], speed: -0.09, glyph: 2, ticks: 30 },
+    { radius: 1.74, width: 0.34, orientation: [Math.PI / 2, 0, 0.05], speed: 0.04, glyph: 0, ticks: 72 },
+    { radius: 1.92, width: 0.27, orientation: [0.26, 0, 0.1], speed: -0.025, glyph: 1, ticks: 84 },
+    { radius: 1.64, width: 0.25, orientation: [1.22, 0.3, 0.52], speed: -0.032, glyph: 2, ticks: 60 },
+    { radius: 1.56, width: 0.22, orientation: [1.02, -0.38, -0.58], speed: 0.05, glyph: 3, ticks: 54 },
+    { radius: 1.34, width: 0.17, orientation: [1.42, 0.35, -0.32], speed: 0.075, glyph: 2, ticks: 40 },
+    { radius: 1.14, width: 0.13, orientation: [0.78, 0.22, 0.6], speed: -0.09, glyph: 4, ticks: 32 },
+    { radius: 2.02, width: 0.085, orientation: [0.62, -0.28, 0.32], speed: 0.024, glyph: 1, ticks: 96 },
   ]
   for (const def of ringDefs) {
     const ring = buildRing(def.radius, def.width, def.orientation, def.speed, glyphTextures[def.glyph] ?? glyphTextures[0]!, def.ticks, materials)
     armillary.add(ring)
   }
+
+  // 青玉灵气带
+  energyRibbons = buildEnergyRibbons()
+  armillary.add(energyRibbons)
 
   // 细轨道环 + 轨道光珠
   const orbitDefs: Array<{ radius: number; orientation: [number, number, number]; speed: number; bead: boolean }> = [
@@ -939,7 +1480,7 @@ function setupScene(host: HTMLElement) {
   armillary.add(orbitDust)
 
   // 灯光
-  scene.add(new THREE.HemisphereLight(0x8aa8d2, 0x0c1017, 1.7))
+  scene.add(new THREE.HemisphereLight(0x8aa8d2, 0x0c1017, 1.55))
   const keyLight = new THREE.DirectionalLight(0xc2d8f5, 3.1)
   keyLight.position.set(-5, 7, 6)
   scene.add(keyLight)
@@ -967,8 +1508,8 @@ function layoutCamera(width: number, height: number) {
     camBase.lx = -0.35; camBase.ly = 2.65; camBase.lz = 0
   } else {
     camera.fov = 35
-    camBase.x = -0.95; camBase.y = 2.42; camBase.z = 10.3
-    camBase.lx = -0.95; camBase.ly = 2.32; camBase.lz = 0
+    camBase.x = -0.95; camBase.y = 2.62; camBase.z = 10.3
+    camBase.lx = -0.95; camBase.ly = 2.18; camBase.lz = 0
   }
   camera.position.set(camBase.x, camBase.y, camBase.z)
   camera.lookAt(camBase.lx, camBase.ly, camBase.lz)
@@ -1048,7 +1589,30 @@ function renderFrame(now: number) {
   for (let i = 0; i < pavilionLights.length; i += 1) {
     const glow = pavilionLights[i]!
     const mat = glow.material as THREE.SpriteMaterial
-    mat.opacity = 0.42 + Math.sin(now * 0.002 + i) * 0.1
+    mat.opacity = 0.44 + Math.sin(now * 0.002 + i * 1.3) * 0.12
+  }
+  for (let i = 0; i < eclipseCorona.length; i += 1) {
+    const corona = eclipseCorona[i]!
+    const mat = corona.material as THREE.SpriteMaterial
+    mat.rotation += dt * (spinCoronaSpeeds[i] ?? 0.03)
+    const s = (i === 0 ? 4.7 : 3.4) * (1 + Math.sin(now * 0.0011 + i * 1.6) * 0.045)
+    corona.scale.set(s, s, 1)
+  }
+  for (let i = 0; i < cloudSprites.length; i += 1) {
+    const cloud = cloudSprites[i]!
+    cloud.position.x += Math.sin(now * 0.00009 + i * 1.3) * dt * 0.12
+  }
+  if (energyRibbons) {
+    energyRibbons.rotation.y = now * 0.00011
+    energyRibbons.rotation.z = Math.sin(now * 0.00017) * 0.06
+  }
+  for (let i = 0; i < energyRibbonMats.length; i += 1) {
+    const item = energyRibbonMats[i]!
+    item.mat.opacity = item.base * (0.72 + 0.28 * Math.sin(now * 0.0013 + item.phase))
+  }
+  if (galaxySprite) {
+    const gm = galaxySprite.material as THREE.SpriteMaterial
+    gm.rotation = -0.3 + now * 0.0000035
   }
 
   camera.position.x = camBase.x + pointer.x * 0.28
@@ -1102,8 +1666,9 @@ onMounted(() => {
   try {
     setupScene(host)
   } catch (error) {
-    console.warn('[Augur] 3D 主视觉初始化失败，使用静态主视觉回退', error)
+    console.warn('[Augur] 3D 主视觉初始化失败，回退 3D 场景实拍图', error)
     host.remove()
+    emit('unavailable')
     return
   }
   if (!renderer || !scene || !camera) return
@@ -1173,5 +1738,11 @@ onBeforeUnmount(() => {
   spinGroups = []
   mistSprites = []
   pavilionLights = []
+  eclipseCorona = []
+  spinCoronaSpeeds = []
+  cloudSprites = []
+  energyRibbons = null
+  energyRibbonMats = []
+  galaxySprite = null
 })
 </script>
