@@ -427,9 +427,9 @@ export function echoQuestion(q: QuestionReading): ReadingLine | null {
       text: `你问的是「${q.options[0]}」还是「${q.options[1]}」。这两条路要走的是不同的能力，不是一个好坏问题。`,
     }
   }
-  // 要不要：点明这是取舍，并尽量回指真实对象
+  // 要不要：点明这是取舍，并优先回指完整动作（如「换到上海工作」），而不是只拎出地名
   if (q.kind === 'whether') {
-    const what = q.named.length ? q.named.join('、') : q.target || '这件事'
+    const what = q.target && q.target.length >= 2 ? q.target : q.named.length ? q.named.join('、') : '这件事'
     return {
       basis: '你给的是取舍',
       text: `你问的是「${what}」这件事要不要做。取舍的关键不是选“对”的，是选你承担得起后果的那个。`,
@@ -456,7 +456,7 @@ export function echoQuestion(q: QuestionReading): ReadingLine | null {
     const quoted = what.includes('能不能') || what.includes('会不会') || what.includes('能否') ? rawBrief : `「${what}」能不能成`
     return {
       basis: '你问的是结果',
-      text: `你问的是${quoted}。下面按盘面给倾向与条件；倾向只是偏向，不是包票。`,
+      text: `你问的是${quoted}。下面先看倾向，再讲条件；倾向只是偏向，不是包票。`,
     }
   }
   // 自我评估
