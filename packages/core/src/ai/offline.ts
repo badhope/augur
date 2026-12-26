@@ -153,7 +153,7 @@ function noChartVoice(master: Master, q: ReturnType<typeof readQuestion>): Readi
   if (master.kernel === 'bazi') {
     out.push({
       basis: '未排盘说明',
-      text: '未填写出生信息，子平无法排四柱；这里不假装看盘，也不会编造日主与十神。',
+      text: '未填写出生信息，子平无法排四柱；这里不假装看盘，也不会编造日主与十神。要看问时卦象的倾向，请看梅花席；要子平盘面，需补充出生日期与时刻。',
     })
     out.push({
       basis: '子平方法论',
@@ -162,7 +162,7 @@ function noChartVoice(master: Master, q: ReturnType<typeof readQuestion>): Readi
   } else if (master.kernel === 'ziwei') {
     out.push({
       basis: '未排盘说明',
-      text: '未填写出生信息，紫微无法安十二宫；这里不假装排盘，也不会编造星曜与四化。',
+      text: '未填写出生信息，紫微无法安十二宫；这里不假装排盘，也不会编造星曜与四化。要看问时卦象的倾向，请看梅花席；要紫微十二宫，需补充出生日期与时刻。',
     })
     out.push({
       basis: '紫微方法论',
