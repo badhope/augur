@@ -76,6 +76,18 @@ export function readBazi(chart: BaziChart, q: QuestionReading): ReadingLine[] {
 
   const dm = chart.dayMaster
   const wx = chart.dayMasterWuxing
+  const tops = topShiShen(chart)
+
+  // 0. 是非题：先说清楚子平看成败的入口，避免只有盘面没有回答
+  if (q.kind === 'predict') {
+    const top = tops[0]
+    const what = q.target || q.named.join('、') || '这件事'
+    const clause = /能不能|会不会|能否|可不可以|可以吗/.test(what) ? `「${what}」` : `「${what}」能不能成`
+    lines.push({
+      basis: `十神 ${top?.name ?? '日主'} 看成败`,
+      text: `若问${clause}，子平不替你下死判词：你盘里最重的是「${top?.name ?? '日主'}」，管${SHISHEN_DOMAIN[top?.name ?? ''] ?? '这一类事'}。这件事吃这一路力就顺，逆着它就要靠时间窗和人为补位。`,
+    })
+  }
 
   // 1. 日主：先说"你是什么类型的人"，这是子平看盘的起点
   const trait = DAY_MASTER_TRAIT[wx]
@@ -87,7 +99,6 @@ export function readBazi(chart: BaziChart, q: QuestionReading): ReadingLine[] {
   }
 
   // 2. 十神：把"你手里有什么牌"落成具体的事
-  const tops = topShiShen(chart)
   if (tops.length) {
     const parts = tops.map((t) => `「${t.name}」${t.count} 见（管${SHISHEN_DOMAIN[t.name] ?? '这一类事'}）`)
     lines.push({
@@ -143,6 +154,23 @@ const TIYONG_MEANING: Record<string, string> = {
   yongKeTi: '用克体：局面在压你，这时候硬顶不如换位',
 }
 
+/** 体用生克 → 是非题/取舍题的明确倾向（给方向，不给包票） */
+const PREDICT_LEAN: Record<string, { verdict: string; tail: string }> = {
+  yongShengTi: { verdict: '偏顺：成事条件在向你这边靠', tail: '外部资源愿意推你，关键是主动接住。' },
+  bihe: { verdict: '偏可成：同频同向，靠持续推进', tail: '没有捷径也没有明显阻力，节奏比冲劲重要。' },
+  tiKeYong: { verdict: '偏可成，但要你主动压住局面', tail: '你能控场，停着不动不会自己成。' },
+  tiShengYong: { verdict: '偏耗：成也会很费力', tail: '你在往外耗，先设止损线，再决定投多少。' },
+  yongKeTi: { verdict: '偏阻：眼下硬推难成', tail: '局面压过你，换时机、换方法或降低目标更现实。' },
+}
+
+const DO_LEAN: Record<string, string> = {
+  yongShengTi: '偏可做：外部条件在推你，顺势接手',
+  bihe: '偏可做：方向同频，但要持续投入才见结果',
+  tiKeYong: '可以做：你能压住局面，但要主动推进',
+  tiShengYong: '先缓一缓：做下去更像你在单方面消耗',
+  yongKeTi: '暂不建议硬做：阻力大于眼前机会',
+}
+
 /** 动爻位置 → 变化发生在哪一层 */
 const MOVING_MEANING: Record<number, string> = {
   1: '初爻动：变化在最底下，是基础条件还没坐实',
@@ -193,7 +221,7 @@ export function readMeihua(cast: Cast, q: QuestionReading): ReadingLine[] {
     text: `中间的互卦是${cast.hu.name}。事情不会从${cast.ben.name}直接跳到${cast.bian.name}，中间要经过这一段。`,
   })
 
-  // 5. 再用体用指认走向
+  // 5. 再用体用直接回答：二选一 / 要不要 / 能不能，各给一句明确倾向（不截断掉）
   if (q.kind === 'either-or' && q.options) {
     const [a, b] = q.options
     // 用生体/比和偏"顺"，体生用/用克体偏"逆"
@@ -202,9 +230,21 @@ export function readMeihua(cast: Cast, q: QuestionReading): ReadingLine[] {
       basis: '体用与选项',
       text: `按这一卦的体用，先顺的是「${favorable ? a : b}」这一边；另一边要额外使劲。这只是走向，不是结论。`,
     })
+  } else if (q.kind === 'whether') {
+    const lean = DO_LEAN[cast.relation] ?? '先看清代价与退路再决定'
+    lines.push({
+      basis: `体用 ${cast.ti.name}·${cast.yong.name} 断取舍`,
+      text: `若只问要不要做，这一卦倾向「${lean}」。${cast.moving}爻动是变量所在；先看这一步的后果你是否承担得起，再落决定。`,
+    })
+  } else if (q.kind === 'predict') {
+    const lean = PREDICT_LEAN[cast.relation] ?? PREDICT_LEAN.bihe!
+    lines.push({
+      basis: `体用 ${cast.ti.name}·${cast.yong.name} 断成败`,
+      text: `若只问成不成，这一卦的倾向是「${lean.verdict}」。${lean.tail}变量在第 ${cast.moving} 爻；这是卦象给的概率偏向，不是包票。`,
+    })
   }
 
-  return lines.slice(0, 5)
+  return lines.slice(0, 6)
 }
 
 /* ══════════════════════════════════════════
@@ -248,6 +288,24 @@ export function readZiwei(chart: ZiweiChart, q: QuestionReading): ReadingLine[] 
   const echo = echoQuestion(q)
   if (echo) lines.push(echo)
 
+  const allMutagens = chart.palaces
+    .flatMap((p) => [...p.majorStars, ...p.minorStars].filter((s) => s.mutagen).map((s) => ({ star: s.name, mutagen: s.mutagen!, palace: p.name })))
+
+  // 0. 是非题：用四化权衡给一个明确倾向，别只列盘面
+  if (q.kind === 'predict') {
+    const weight: Record<string, number> = { 禄: 2, 权: 1.5, 科: 1, 忌: -2 }
+    const score = allMutagens.reduce((sum, m) => sum + (weight[m.mutagen] ?? 0), 0)
+    const lean = score >= 2 ? '偏可成：盘里有资源与推动力' : score <= -1.5 ? '偏阻：先解掉卡点，再谈成败' : '中性偏看条件：光等不会自己成'
+    const push = allMutagens.filter((m) => m.mutagen === '禄' || m.mutagen === '权').map((m) => `${m.palace}${m.star}化${m.mutagen}`).join('、')
+    const block = allMutagens.find((m) => m.mutagen === '忌')
+    const what = q.target || q.named.join('、') || '这件事'
+    const clause = /能不能|会不会|能否|可不可以|可以吗/.test(what) ? `「${what}」` : `「${what}」能不能成`
+    lines.push({
+      basis: `四化权衡 ${allMutagens.map((m) => `${m.star}化${m.mutagen}`).join('、') || '命身宫'}`,
+      text: `若问${clause}，紫微这边倾向「${lean}」：${push ? `推动力在${push}` : '盘里暂时没有明显的化禄化权推力'}${block ? `，卡点在${block.palace}${block.star}化忌` : ''}。这是结构倾向，不是定论。`,
+    })
+  }
+
   const soul = chart.palaces.find((p) => p.name === '命宫')
   const body = chart.palaces.find((p) => p.isBodyPalace)
 
@@ -269,9 +327,7 @@ export function readZiwei(chart: ZiweiChart, q: QuestionReading): ReadingLine[] 
   }
 
   // 3. 四化：注意力被拉到哪里
-  const mutagens = chart.palaces
-    .flatMap((p) => [...p.majorStars, ...p.minorStars].filter((s) => s.mutagen).map((s) => ({ star: s.name, mutagen: s.mutagen!, palace: p.name })))
-    .slice(0, 3)
+  const mutagens = allMutagens.slice(0, 3)
   if (mutagens.length) {
     const parts = mutagens.map((m) => `${m.palace}${m.star}${MUTAGEN_MEANING[m.mutagen] ? `（${MUTAGEN_MEANING[m.mutagen]}）` : ''}`)
     lines.push({
@@ -363,6 +419,7 @@ export function citationFor(kernel: string): VoiceCitation | null {
  * ══════════════════════════════════════════ */
 
 export function echoQuestion(q: QuestionReading): ReadingLine | null {
+  const rawBrief = q.raw.replace(/[？?。.!！\s]+$/u, '').slice(0, 28)
   // 二选一：直接把两个选项拎出来
   if (q.kind === 'either-or' && q.options) {
     return {
@@ -370,18 +427,17 @@ export function echoQuestion(q: QuestionReading): ReadingLine | null {
       text: `你问的是「${q.options[0]}」还是「${q.options[1]}」。这两条路要走的是不同的能力，不是一个好坏问题。`,
     }
   }
-  // 要不要：点明这是取舍
+  // 要不要：点明这是取舍，并尽量回指真实对象
   if (q.kind === 'whether') {
-    const what = q.named.length ? q.named.join('、') : '这件事'
+    const what = q.named.length ? q.named.join('、') : q.target || '这件事'
     return {
       basis: '你给的是取舍',
-      text: `你问的是要不要动「${what}」。取舍的本质不是选对的，是选你能承担后果的那个。`,
+      text: `你问的是「${what}」这件事要不要做。取舍的关键不是选“对”的，是选你承担得起后果的那个。`,
     }
   }
   // 怎么做：给方法而非判断
   if (q.kind === 'how') {
-    // 把用户提到的对象原样带回来，避免"你问的是这件事该怎么做"这种空话
-    const what = q.named.length ? q.named.join('、') : '这件事'
+    const what = q.named.length ? q.named.join('、') : q.target || '这件事'
     return {
       basis: '你问的是方法',
       text: `你问的是「${what}」该怎么处理。这类问题的答案在步骤里，不在吉凶里。`,
@@ -394,18 +450,20 @@ export function echoQuestion(q: QuestionReading): ReadingLine | null {
       text: '你问的是别人的可靠程度。盘面能说的只有你自己的应对方式，说不了别人的心思。',
     }
   }
-  // 预测
+  // 预测：能不能 / 会不会 / 可不可以 —— 必须先复述原问题，再明确给出倾向
   if (q.kind === 'predict') {
+    const what = q.target && q.target.length >= 2 ? q.target : rawBrief
+    const quoted = what.includes('能不能') || what.includes('会不会') || what.includes('能否') ? rawBrief : `「${what}」能不能成`
     return {
       basis: '你问的是结果',
-      text: '你问的是结果会不会成。这类问题最容易被"给个准话"的冲动带偏，先看清楚你能控制的部分。',
+      text: `你问的是${quoted}。先给倾向，再讲条件；倾向只是偏向，不是包票。`,
     }
   }
   // 自我评估
   if (q.kind === 'self-eval') {
     return {
       basis: '你问的是自己',
-      text: '你问的是自己适不适合。适不适合不是天赋问题，是你愿不愿意付那个代价。',
+      text: `你问的是「${rawBrief}」。适不适合不是天赋问题，是你愿不愿意付那个代价。`,
     }
   }
 
@@ -422,17 +480,16 @@ export function echoQuestion(q: QuestionReading): ReadingLine | null {
       text: `你问的是「${q.named.join('、')}」这件事。先说清楚你最在意的到底是其中哪一点，答案会具体很多。`,
     }
   }
-  // 连对象都没抽出来时，至少复述问题本身（截断到 20 字，避免整段搬运）
-  const brief = q.raw.length > 20 ? `${q.raw.slice(0, 20)}…` : q.raw
+  // 连对象都没抽出来时，至少复述问题本身，并把它收束成可验证的形式
+  const brief = q.raw.length > 22 ? `${q.raw.slice(0, 22)}…` : rawBrief
   if (brief) {
     return {
       basis: '你问的问题',
-      text: `你问的是「${brief}」。这类问题没有标准答案，但可以从你现在能控制的那一步开始。`,
+      text: `你问的是「${brief}」。先把问题收成一件可验证的事：到什么时间、出现什么结果，算“成了”。`,
     }
   }
   return null
 }
-
 /* ══════════════════════════════════════════
  * 读象 → 检索词
  *
