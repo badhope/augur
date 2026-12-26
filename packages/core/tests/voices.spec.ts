@@ -187,3 +187,38 @@ describe('开放式问题也必须回指', () => {
     expect(first).toContain('买房')
   })
 })
+
+describe('是非题必须正面回答（v0.3.2）', () => {
+  const duanOf = (a: Awaited<ReturnType<typeof answerOf>>) => a.sections.find((s) => s.key === 'duan')!.lines.join('\n')
+
+  it('「能不能」问题不再回“这类问题没有标准答案”，而是回指原问题并给倾向', async () => {
+    const m = await answerOf('meihua', '明天考试能不能过', 'study')
+    const text = duanOf(m)
+    expect(text).toContain('考试')
+    expect(text).not.toContain('没有标准答案')
+    expect(text).toMatch(/偏顺|偏可成|偏耗|偏阻/)
+    expect(text).toMatch(/概率偏向|不是包票/)
+  })
+
+  it('「要不要」问题回指真实对象，不再回“要不要动这件事”', async () => {
+    const m = await answerOf('meihua', '我要不要换到上海工作', 'career')
+    const text = duanOf(m)
+    expect(text).toContain('上海')
+    expect(text).not.toContain('要不要动「这件事」')
+    expect(text).toMatch(/偏可做|可以做|先缓一缓|暂不建议/)
+  })
+
+  it('三个门派都能接住「能不能」问题', async () => {
+    for (const id of ['ziping', 'meihua', 'ziwei'] as const) {
+      const a = await answerOf(id, '我能不能当上项目经理', 'career')
+      const text = duanOf(a)
+      expect(text, `${id} 没有回指问题`).toMatch(/当上项目经理/)
+      expect(text, `${id} 仍回退成通用句`).not.toContain('没有标准答案')
+    }
+  })
+
+  it('二选一的体用方向不再被条数上限截断', async () => {
+    const m = await answerOf('meihua', '我应该接受北京的工作还是留在成都', 'career')
+    expect(duanOf(m)).toContain('先顺的是')
+  })
+})

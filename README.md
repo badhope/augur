@@ -3,13 +3,13 @@
 > 先算事实，再谈选择。
 
 [![CI](https://github.com/badhope/augur/actions/workflows/ci.yml/badge.svg)](https://github.com/badhope/augur/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.3.1-c0392b)](https://github.com/badhope/augur/releases/tag/v0.3.1)
+[![Version](https://img.shields.io/badge/version-0.3.2-c0392b)](https://github.com/badhope/augur/releases/tag/v0.3.2)
 [![License](https://img.shields.io/badge/license-MIT-2c6e49)](LICENSE)
 [![Nuxt](https://img.shields.io/badge/Nuxt-4.x-00DC82)](https://nuxt.com)
 [![Mastra](https://img.shields.io/badge/Agent-Mastra-111827)](https://mastra.ai)
 [![StarBridge 星桥 · 本站帮点](https://starbridge.badhope.top/badge/5.svg)](https://starbridge.badhope.top/p/badhope/augur)
 
-**当前版本：** `0.3.1` · **运行环境：** Node.js ≥ 22.5 · **当前状态：** 已上线（https://augur.badhope.top）
+**当前版本：** `0.3.2` · **运行环境：** Node.js ≥ 22.5 · **当前状态：** 已上线（https://augur.badhope.top）
 
 Augur 是一个**独立 Web 平台**。名字取自古罗马的“观兆者、占卜师”，对应平台观象问事、先算事实的定位；它不是社交软件里的机器人插件，也不只是一个 AI 聊天壳。平台以传统文化研究为底座：
 
@@ -29,12 +29,13 @@ Augur 是一个**独立 Web 平台**。名字取自古罗马的“观兆者、�
 - **性能与稳定性打磨（v0.2.2）**：五份全站 CSS 经 Vite 合并压缩为单一入口样式（Brotli 后约 35KB、1 次请求、`immutable` 长缓存）；Nitro 构建期预压缩 br/gzip；图片、字体、`_nuxt` 资源分别配置分级缓存头；首页主视觉改为 `<picture>` 响应式 AVIF/WebP（桌面 1600w、手机 960w，约 67KB / 28KB；原 WebP 降级保留），首屏可直接预加载发现；公共只读 API（统计、今日一卦、典籍书目/章节/检索、三师、文章）增加 HTTP 缓存头与默认 `no-store` 安全默认；修复 `/api/me` 在首屏重复请求（共享去重 + 15s 新鲜窗口）、盘面页重复拉取存档、`/me` 顺序请求改并行、典籍检索竞态（AbortController + 序号）、命令面板管理员入口不随登录刷新、`/me` 水合不一致；全站加基础安全响应头与 API 512KB 请求体上限；SQLite 增加 `busy_timeout=5000` / `synchronous=NORMAL`；星空 canvas 限制约 30fps、指针视差与 3D 倾斜写入合帧到 rAF，降低移动端耗电与滚动卡顿。
 - **继续提效与冷启动修复（v0.2.3）**：认证模块（better-auth）外置 197 个小模块，首次请求加载会阻塞 6–8 秒；Nitro 启动后在后台完成认证预热，首位访客不再承担冷启动卡顿；公共内容页（首页、问事、排盘、摇签、关于、三师、知识库、文章、典籍）加入 Nitro SWR 内存缓存，源站重复 SSR 耗时降到毫秒级；统计 / 今日一卦 / 三师榜加 TTL 内存缓存与轻量健康检查（`SELECT 1`）；星空 canvas 预计算星座连线邻居，不再每帧 O(n²) 遍历；排盘三套引擎拆分为各自 loading 状态，快速切页签不会互相覆盖；新增 `ttlCache` 单元测试（web 53 / 总 365）。
 - **真实 WebGL 浑天仪 3D 场景（v0.3.1）**：首页主视觉只保留真实 Three.js 观星台场景，彻底移除旧版静态海报、旧 CSS 星轨/星尘层与隐藏的旧版 `OrbitalSeal` 视觉节点；刷新页面时不再出现「旧海报先闪一下再切新 3D」的新旧并存。`HeroCosmos3D.vue` 现为 7 层古铜环带（二十八宿、十二地支八卦与「道生一」铭文刻字 + 八卦卦纹 + 程序化铜锈/磨亮划痕/卷云暗纹底图与凹凸贴图 + 环面刻度）、细轨道环与光珠、中心太极日食核心（等离子 shader + 双层日冕射线 + 朱砂辉光 + 点光源，核心放大 6%）、观星台（青石错缝纹理、金/铜腰线、栏杆灯珠、石阶、铜肋基座、承托盘与弧形铜臂、两重四角攒尖顶观星阁与暖光窗棂）、分层雾山、流动云海、青玉灵气带、右上旋涡星系、双层星云、银河天穹、2400 颗主星 + 34 颗亮星与星座连线、环绕星尘；支持指针视差、旋转、灵带旋行与日冕缓转。`HeroCosmos.vue` 立即异步加载 3D 分包，就绪前只显示同色系玄夜星穹 CSS 底，无旧图占位；仅在不支持 WebGL / `prefers-reduced-motion` / 上下文丢失时回退到由新 3D 场景实拍生成的 `/images/hero-3d-fallback.avif|webp`（960/1600 两档）；旧 `xuanqiong-hero*` 资源全部删除。桌面 DPR 上限 1.65，手机端 DPR 1.15、约 30fps、顶部 470px 舞台；`three@0.188.0` / `@types/three` 依赖。
+- **是非题断语修复（v0.3.2）**：有访客反馈「提交的问题回答不了」。排查线上记录与加密报告后确认不是提交失败或服务宕机：问题出在本地问题理解层只识别「能不能成」而漏掉口语里最常见的裸「能不能 / 会不会 / 可不可以 / 能否」，于是「明天考试能不能过」这类是非题被归为开放式，断语回退成「这类问题没有标准答案…」；同时对象词表未命中时「要不要…」会变成「要不要动『这件事』」，且二选一的体用方向句曾被 5 条截断。现已补全是非题识别与对象短语抽取（QuestionReading.target），并把自我评估（能不能胜任）优先于预测；梅花易数按体用生克直接给出「偏顺 / 偏可成 / 偏耗 / 偏阻」倾向与变量爻位（标注为概率偏向、不是包票），要不要题给出「偏可做 / 先缓一缓 / 暂不建议硬做」，子平与紫微也各自补上回指原问题的成败入口；二选一体用方向句不再被截断，行动建议与历史报告兼容。新增 7 条回归测试（core 293），总测试 375。
 - **手机首页减负**：窄屏下三副镜片与三师改为横向滑动卡片（保留桌面三栏）；八卦玄览与五行轮转收成移动端页签，一次只看一张图谱；配合收起的四象条，首页不再是一路纵向堆到底。
 - **多级导航与全站速查**：顶部四组下拉导航（问占 / 排盘 / 典籍 / 手记）+ 频道内吸顶二级栏 + 移动端目录抽屉；支持 `/` 或 `⌘K` 唤起命令面板，跨页面、知识词条、十二部典籍与文章即时搜索；典籍按六门学问分类并可切换书目/全文检索视图，文章与三师页支持分类计数与视图页签；
 - **Agent harness**：主模型超时/异常/空返回时按配置顺序回退备用模型，单轮限制工具调用步数；每次会诊记录 traceId、尝试链、工具调用与 Token，后台与报告页可观测，全部失败时无感降级本地规则。
 - **交互打磨**：导航下拉支持悬停展开、首次点击固定、再次点击收起，组间切换不再残留双面板，页面滚动自动收起；命令面板与移动抽屉支持 Tab 焦点循环与关闭后焦点归位；移动端「目录」带文字、全屏速查右上角明确关闭、触控目标提升到 40px；排盘页去掉重复二级栏；长标题自动平衡换行。
 
-当前版本：`0.3.1`。仓库只保留 Augur 平台代码，旧版实现、旧静态站和旧发布均已移除。正式入口为 **https://augur.badhope.top**：应用与 SQLite 运行在云主机，中转节点做 TLS 终结与反代；裸 IP `http://198.51.100.10` 保留为应急入口（域名直连源站会被未备案拦截，必须走中转反代）。
+当前版本：`0.3.2`。仓库只保留 Augur 平台代码，旧版实现、旧静态站和旧发布均已移除。正式入口为 **https://augur.badhope.top**：应用与 SQLite 运行在云主机，中转节点做 TLS 终结与反代；裸 IP `http://198.51.100.10` 保留为应急入口（域名直连源站会被未备案拦截，必须走中转反代）。
 
 ---
 
@@ -180,7 +181,7 @@ npm run check            # typecheck + boundaries + test + content + build 一�
 - 源码不得含常见密钥形态（`sk-`、`ghp_`、`AKIA`、私钥头）；
 - `createReading`、Agent HTTP 入口、Mastra 工作流必须包含 `checkSafety` / `isBlocking`，问事 POST 必须走 `createReading`；
 - 页面必须含中文内容、标题为中文、`html lang="zh-CN"`；
-- 所有 workspace 版本号匹配 `MAJOR.MINOR.PATCH`（当前 `0.3.1`），且不得提交 `.env`；
+- 所有 workspace 版本号匹配 `MAJOR.MINOR.PATCH`（当前 `0.3.2`），且不得提交 `.env`；
 - Agent 模块不得依赖 `@augur/db` / `better-sqlite3` / `drizzle-orm` / Web 内部代码；
 - 公版语料 manifest 至少 12 部、150 万字。
 

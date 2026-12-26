@@ -45,6 +45,8 @@ export interface QuestionReading {
   concerns: Concern[]
   /** 问句里提到的具体事物（城市、公司、考试、金额…），供断语引用 */
   named: string[]
+  /** 去掉疑问词后剩下的对象短语（如「当上项目经理」「换到上海工作」），用于回指问题 */
+  target: string
   /** 原问题（已 trim），用于断语里回指 */
   raw: string
 }
@@ -86,8 +88,10 @@ const KIND_RULES: Array<[DecisionKind, RegExp]> = [
   ['either-or', /还是|或者|哪个|哪一个|选哪/],
   ['how', /怎么|如何|怎样|咋办|咋整/],
   ['assess-other', /(?:他|她|对方|合伙人|老板|领导|父母)[^。？]{0,12}(?:是不是|会不会|有没有|可靠|值不值得|能不能)/],
-  ['predict', /会不会|能不能成|什么时候|多久|能否|结果如何|有希望/],
-  ['self-eval', /我(?:适合|是不是适合|行不行|能不能胜任|有这个命)/],
+  // 自我评估放在预测之前：'我能不能胜任'是问自己，不是问成败
+  ['self-eval', /我(?:适合|是不是适合|行不行|能不能胜任|有这个命|配不配)/],
+  // 是非预测：除了'能不能成'，还要接住口语里最常见的裸'能不能/会不会/能否/可不可以'
+  ['predict', /会不会|能不能|能否|可不可以|可以吗|行不行|成不成|能成吗|会成吗|有没有可能|有戏吗|什么时候|多久|结果如何|结果怎样|有希望/],
   ['whether', /要不要|该不该|需不需要|是否有必要|值不值得|应不应该/],
 ]
 
@@ -146,7 +150,7 @@ const KNOWN_CITIES = [
   '哈尔滨', '沈阳', '大连', '济南', '福州', '南昌', '贵阳', '兰州', '海口', '银川',
   '香港', '澳门', '台北', '新加坡', '东京', '纽约', '伦敦',
 ]
-const KNOWN_EXAMS = ['考研', '考公', '考编', '公务员', '国考', '省考', '高考', '雅思', '托福', 'GRE', 'CPA', '法考', '教资']
+const KNOWN_EXAMS = ['考研', '考公', '考编', '公务员', '国考', '省考', '高考', '雅思', '托福', 'GRE', 'CPA', '法考', '教资', '期末考试', '考试']
 const KNOWN_LIFE = ['买房', '卖房', '结婚', '离婚', '生孩子', '生娃', '出国', '留学', '移民', '创业', '读博', '辞职', '转行', '跳槽']
 
 /**
@@ -186,6 +190,32 @@ function parseNamed(q: string): string[] {
   return [...new Set(found)].slice(0, 4)
 }
 
+/** 去掉疑问词前后缀，抽出一段能直接回指的对象短语 */
+const QUESTION_MODAL = /(?:能不能|会不会|可不可以|可以吗|能否|能成吗|会成吗|行不行|成不成|有没有可能|有戏吗|要不要|该不该|需不需要|值不值得|应不应该|怎么|如何|怎样|咋办|咋整)/u
+
+function parseTarget(q: string): string {
+  const text = q.replace(/[？?。.!！\s]+$/u, '').trim()
+  if (!text) return ''
+  const m = QUESTION_MODAL.exec(text)
+  if (!m) return text.slice(0, 22)
+  const clean = (seg: string) =>
+    seg
+      .replace(/^[，,。？?；;：:！!\s]+|[，,。？?；;：:！!\s]+$/g, '')
+      .replace(/^(?:请问|我想问一下|我想问|想问|想知道|我不确定|我|我们|你|他|她|那|那么|到底|最终|以后|未来|接下来|明天|今天|后天|明年|今年|这个月|下个月|这周|本周|下周|近期)\s*/u, '')
+      .replace(/[吗呢呀吧啊]+$/u, '')
+      .trim()
+  const left = clean(text.slice(0, m.index))
+  const right = clean(text.slice(m.index + m[0].length))
+  if (!left && right.length >= 2) return right.slice(0, 22)
+  if (left && !right) return left.slice(0, 22)
+  if (left && right) {
+    // '明天考试能不能过' 这类右侧只剩'过/成'一个字的，保留原问法更自然
+    if (right.length <= 1) return text.slice(0, 26)
+    return `${left}${right}`.slice(0, 22)
+  }
+  return text.slice(0, 22)
+}
+
 export function readQuestion(question: string): QuestionReading {
   const raw = question.trim()
   const kind = parseKind(raw)
@@ -196,6 +226,7 @@ export function readQuestion(question: string): QuestionReading {
     horizon: parseHorizon(raw),
     concerns: parseConcerns(raw),
     named: parseNamed(raw),
+    target: parseTarget(raw),
     raw,
   }
 }
