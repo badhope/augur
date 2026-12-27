@@ -250,7 +250,6 @@ describe('只读分享脱敏', () => {
           ],
           citations: [],
           claims: [],
-          statementIds: [],
           generatedAt: 1,
           facts: [
             {

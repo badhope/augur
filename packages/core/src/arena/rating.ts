@@ -12,16 +12,9 @@ export interface MasterStats {
   claimsMiss: number
 }
 
-export type RatingOutcome = 'win' | 'loss' | 'draw'
+type RatingOutcome = 'win' | 'loss' | 'draw'
 
-export interface RatingUpdate {
-  winner: MasterId | null
-  loser: MasterId | null
-  outcome: RatingOutcome
-  next: Record<MasterId, MasterStats>
-}
-
-export interface LeaderboardRow extends MasterStats {
+interface LeaderboardRow extends MasterStats {
   winRate: number | null
   wilsonLower: number | null
   claimRate: number | null

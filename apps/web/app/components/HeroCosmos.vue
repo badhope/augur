@@ -1,6 +1,5 @@
 <template>
   <div
-    ref="rootRef"
     class="hero-cosmos"
     :class="{ 'is-3d-ready': threeReady, 'is-3d-fallback': fallback }"
     aria-hidden="true"
@@ -38,7 +37,6 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 
-const rootRef = ref<HTMLDivElement | null>(null)
 const show3d = ref(false)
 const threeReady = ref(false)
 const fallback = ref(false)

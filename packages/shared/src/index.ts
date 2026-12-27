@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /** 问事领域：与内核 ReadingDomain 保持一致，中文标签只在展示层使用 */
-export const DOMAIN_IDS = ['career', 'love', 'study', 'health', 'wealth', 'family', 'general'] as const
+const DOMAIN_IDS = ['career', 'love', 'study', 'health', 'wealth', 'family', 'general'] as const
 
 export const DOMAIN_OPTIONS = [
   { value: 'career', label: '前程 · 工作', short: '前程', hint: '换工作、晋升、合作与选择' },
@@ -13,31 +13,11 @@ export const DOMAIN_OPTIONS = [
   { value: 'general', label: '说不清 · 整体', short: '整体', hint: '暂时无法归类，先从整体看' },
 ] as const
 
-export type DomainId = (typeof DOMAIN_IDS)[number]
+type DomainId = (typeof DOMAIN_IDS)[number]
 
 export const DOMAIN_LABEL: Record<DomainId, string> = Object.fromEntries(
   DOMAIN_OPTIONS.map((item) => [item.value, item.label]),
 ) as Record<DomainId, string>
-
-export const GENDER_OPTIONS = [
-  { value: 'unknown', label: '暂不填写' },
-  { value: 'female', label: '女' },
-  { value: 'male', label: '男' },
-] as const
-
-export const CLAIM_STATUS_OPTIONS = [
-  { value: 'pending', label: '待应验', tone: 'wait' },
-  { value: 'hit', label: '已应验', tone: 'good' },
-  { value: 'miss', label: '未应验', tone: 'bad' },
-  { value: 'unknown', label: '说不清', tone: 'muted' },
-] as const
-
-export type ClaimStatusId = (typeof CLAIM_STATUS_OPTIONS)[number]['value']
-
-export const SITE_NAME = 'Augur'
-export const SITE_TAGLINE = '先算事实，再谈选择'
-export const SITE_DESCRIPTION =
-  'Augur 是一个以确定性排盘为事实底座的传统文化研究与自省平台：三师会诊、古籍原文可核、应验簿长期校准。'
 
 /** 创建问事的请求体 */
 export const BirthSchema = z.object({
@@ -100,22 +80,5 @@ export const ProfileSaveSchema = z.object({
   consent: z.literal(true, { message: '需要明确同意后再保存出生信息' }),
 })
 
-export const ArticleQuerySchema = z.object({
-  tag: z.string().optional(),
-  q: z.string().trim().max(60).optional(),
-})
-
-/** 统一 API 错误结构：前端只认 message，不依赖内部栈 */
-export interface ApiErrorBody {
-  ok: false
-  code: string
-  message: string
-  detail?: Record<string, unknown>
-}
-
-export interface ApiOk<T> {
-  ok: true
-  data: T
-}
 /* 知识库词条与分类：前端可直接用于筛选，服务端用于 sitemap 与测试 */
 export * from './knowledge'

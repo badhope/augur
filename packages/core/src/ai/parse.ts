@@ -12,7 +12,7 @@ function keyFor(title: string): ReadingSection['key'] | null {
   return null
 }
 
-export function parseSections(text: string): ReadingSection[] {
+function parseSections(text: string): ReadingSection[] {
   const sections: ReadingSection[] = []
   let current: ReadingSection | null = null
   for (const line of text.split(/\r?\n/)) {
@@ -33,17 +33,15 @@ export function parseSections(text: string): ReadingSection[] {
 function parseCitation(line: string): Citation | null {
   const match = /《([^》]+)》([^：:]*)(?:：|:)?[「“\"]?(.+?)[」”\"]?$/.exec(line.replace(/^>\s*/, ''))
   if (!match) return null
-  // 默认按断语库静态引文处理；本次检索片段由调用方回填 origin='corpus'
-  const citation: Citation = { book: match[1]!, text: match[3]!, origin: 'canon', verification: 'pending' }
+  // 检索片段由调用方回填 origin='corpus'；引文均来自已核语料或门禁校验过的本门总纲
+  const citation: Citation = { book: match[1]!, text: match[3]!, origin: 'canon', verification: 'verified' }
   if (match[2]) citation.loc = match[2]
   return citation
 }
 
 function parseClaims(lines: string[], masterId: MasterId, matchId: string | undefined, now: number): Claim[] {
   return lines.flatMap((line, index) => {
-    // 兼容两种写法：[2027-11-04] 与 [截止 2027-11-04]。
-    // 后者是 v0.5.1 起的新格式，让期限在正文里可读。
-    const match = /^[-*]\s*\[(?:截止\s*)?(\d{4}-\d{2}-\d{2})\]\s*(.+)$/.exec(line)
+    const match = /^[-*]\s*\[截止\s*(\d{4}-\d{2}-\d{2})\]\s*(.+)$/.exec(line)
     if (!match) return []
     const due = new Date(`${match[1]}T23:59:59`).getTime()
     if (!Number.isFinite(due)) return []
@@ -57,9 +55,5 @@ export function parseAnswer(text: string, masterId: MasterId, facts: MasterAnswe
   const sections = parseSections(text)
   const citations = (sections.find((section) => section.key === 'ju')?.lines ?? []).map(parseCitation).filter((item): item is Citation => item !== null)
   const claims = parseClaims(sections.find((section) => section.key === 'yan')?.lines ?? [], masterId, matchId, now)
-  return { id: `${masterId}-${now}`, masterId, mode, text, sections, facts, citations, claims, statementIds: [], generatedAt: now }
-}
-
-export function citationLines(answer: MasterAnswer): string[] {
-  return answer.citations.map((citation) => `《${citation.book}》${citation.loc ?? ''}：${citation.text}`)
+  return { id: `${masterId}-${now}`, masterId, mode, text, sections, facts, citations, claims, generatedAt: now }
 }

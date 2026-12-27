@@ -2,7 +2,7 @@ import type { H3Event } from 'h3'
 import { randomUUID } from 'node:crypto'
 import { createError } from 'h3'
 
-export const VISITOR_COOKIE = 'tj_vid'
+const VISITOR_COOKIE = 'tj_vid'
 
 /** 匿名访客标识：只用来把本机的问事、应验簿串起来，不含身份信息 */
 export function getVisitorId(event: H3Event): string {

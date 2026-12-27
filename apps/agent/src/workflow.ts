@@ -312,7 +312,7 @@ const advisorStep = createStep({
   },
 })
 
-export const consultWorkflow = createWorkflow({
+const consultWorkflow = createWorkflow({
   id: 'augur-consult',
   description: 'Augur 会诊工作流：安全网关 → 确定性盲测 → 可选 Mastra 整理（带回退与观测）',
   inputSchema: ConsultInputSchema,

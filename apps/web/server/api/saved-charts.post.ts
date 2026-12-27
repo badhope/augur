@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { getDb, savedCharts, eq, and, desc } from '@augur/db'
 import { requireUser } from '../utils/auth'
-import { decryptJson, encryptJson, newId } from '../utils/crypto'
+import { encryptJson, newId } from '../utils/crypto'
 import { apiFail, apiOk, readJsonBody } from '../utils/response'
 
 const SaveChartSchema = z.object({

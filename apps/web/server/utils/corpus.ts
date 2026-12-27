@@ -37,7 +37,7 @@ function findPublicRoot(): string {
   throw new Error('找不到古籍语料目录：请确认 apps/web/public/corpus 存在，或设置 AUGUR_PUBLIC_DIR')
 }
 
-export function getPublicRoot(): string {
+function getPublicRoot(): string {
   cachedRoot ??= findPublicRoot()
   return cachedRoot
 }

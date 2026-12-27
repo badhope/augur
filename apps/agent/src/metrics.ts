@@ -87,7 +87,7 @@ export function resetConsultMetrics(): void {
   runs.splice(0, runs.length)
 }
 
-export function getRecentRuns(limit = 10): RecentRunSummary[] {
+function getRecentRuns(limit = 10): RecentRunSummary[] {
   return runs
     .slice(-Math.max(1, Math.min(limit, 50)))
     .reverse()

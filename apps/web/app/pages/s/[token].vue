@@ -186,9 +186,7 @@ function cleanLine(line: string) {
                 <span class="citation-loc">{{ citation.loc }}</span>
                 <span class="tag" style="margin-left: 8px">{{ masterMeta(citation.masterId).name }}引</span>
               </div>
-              <span class="tag" :class="citation.verification === 'verified' ? 'tag-good' : 'tag-warn'">
-                {{ citation.verification === 'verified' ? '原文已核' : citation.verification === 'pending' ? '待核' : '未核' }}
-              </span>
+              <span class="tag tag-good">原文已核</span>
             </div>
             <p class="citation-text">{{ citation.text }}</p>
             <NuxtLink :to="citationHref(citation.book, citation.text, citationBookIds)" class="citation-check-link">

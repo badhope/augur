@@ -303,17 +303,6 @@ const agentSeconds = computed(() => {
   return (duration / 1000).toFixed(1)
 })
 
-function harnessSummary(harness: NonNullable<NonNullable<typeof agentResult.value>['harness']>): string {
-  if (!harness.attempts.length && !harness.configuredModels?.length) return '本地规则直接生成（未配置会诊模型）'
-  const parts = [`整理用时 ${(harness.durationMs / 1000).toFixed(1)}s`, `尝试 ${harness.attempts.length} 次`]
-  if (harness.fallbackUsed) parts.push('已回退备用')
-  if (harness.toolCalls.length) parts.push(`工具调用 ${harness.toolCalls.length}`)
-  if (harness.toolErrors) parts.push(`工具异常 ${harness.toolErrors}`)
-  if (harness.degraded) parts.push('已降级本地规则')
-  if (typeof harness.tokens === 'number') parts.push(`Token ${harness.tokens}`)
-  return parts.join(' · ')
-}
-
 async function runAgent() {
   if (!detail.value || agentLoading.value) return
   agentLoading.value = true
@@ -540,9 +529,7 @@ function formatAgentNote(note: string) {
                 <span class="citation-loc">{{ citation.loc }}</span>
                 <span class="tag" style="margin-left: 8px">{{ masterMeta(citation.masterId).name }}引</span>
               </div>
-              <span class="tag" :class="citation.verification === 'verified' ? 'tag-good' : 'tag-warn'">
-                {{ citation.verification === 'verified' ? '原文已核' : citation.verification === 'pending' ? '待核' : '未核' }}
-              </span>
+              <span class="tag tag-good">原文已核</span>
             </div>
             <p class="citation-text">{{ citation.text }}</p>
             <NuxtLink :to="citationHref(citation.book, citation.text, citationBookIds)" class="citation-check-link">

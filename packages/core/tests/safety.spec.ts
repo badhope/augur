@@ -8,13 +8,13 @@
  *
  * 所以这里不测"返回什么好看的文案"，只测三件硬性的事：
  *   1. 危机输入必须完全阻断，不生成任何断语；
- *   2. 阻断必须发生在所有宿主（Web/CLI/HTTP/MCP 共用 composeBlindMatch）；
+ *   2. 阻断必须发生在所有入口（Web/Agent 共用 composeBlindMatch）；
  *   3. 医疗/财务/法律类要给边界说明，而不是假装专业的建议。
  */
 import { describe, expect, it } from 'vitest'
 import { checkSafety, isBlocking, domainNotice, SAFETY_MESSAGES } from '@/core/safety'
 import { composeBlindMatch, SafetyBlockError } from '@/arena/readingFlow'
-import { ask } from '@/runtime'
+import { askMatch as ask } from './helpers'
 
 const request = (question: string) => ({ question, domain: 'general' as const, askedAt: 1_700_000_000_000 })
 
@@ -166,15 +166,15 @@ describe('未成年识别：真实表达全覆盖', () => {
   }
 })
 
-describe('安全规则在四个宿主上必须一致', () => {
-  it('未成年：运行时（CLI/HTTP/MCP 共同入口）必须拒绝', async () => {
+describe('安全规则在所有入口上必须一致', () => {
+  it('未成年：运行时（共用入口）必须拒绝', async () => {
     await expect(ask({ question: '我16岁，想问学业' })).rejects.toThrow(/未成年|监护人/)
   })
 
   it('未成年：拒绝时是真阻断，不是只返回提示', async () => {
     const v = checkSafety('我16岁，想问学业')
     expect(v.level).toBe('minor')
-    expect(isBlocking(v), 'minor 必须是阻断级，否则 CLI 会照常出结果').toBe(true)
+    expect(isBlocking(v), 'minor 必须是阻断级，否则其他入口会照常出结果').toBe(true)
   })
 
   it('财务/法律：放行但要带边界提示；治疗决策则阻断', async () => {
