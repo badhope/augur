@@ -661,7 +661,54 @@ html[data-theme='dark'] .celestial-backdrop .astrolabe-backdrop {
     linear-gradient(180deg, rgba(4, 8, 17, 0.5) 0%, transparent 15%, transparent 74%, rgba(5, 9, 18, 0.88) 100%);
 }
 
+.hero-cosmos__hint {
+  position: absolute;
+  right: 24px;
+  top: 46%;
+  z-index: 3;
+  transform: translateY(-50%);
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  color: rgba(232, 197, 132, 0.72);
+  text-shadow: 0 0 14px rgba(0, 0, 0, 0.78);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.9s ease 0.8s;
+}
+
+.hero-cosmos.is-3d-ready .hero-cosmos__hint {
+  opacity: 1;
+}
+
+.hero-cosmos__hint::before {
+  content: '';
+  position: absolute;
+  top: -17px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: #e25b3f;
+  box-shadow: 0 0 10px rgba(226, 91, 63, 0.9);
+  animation: heroHintPulse 2.8s ease-in-out infinite;
+}
+
+@keyframes heroHintPulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.86); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
 @media (max-width: 980px) {
+  .hero-cosmos__hint {
+    display: none;
+  }
+
   .hero-cosmos__fallback {
     inset: 0 0 auto 0;
     height: 440px;
@@ -710,3 +757,8 @@ html[data-theme='dark'] .celestial-backdrop .astrolabe-backdrop {
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .hero-cosmos__hint {
+    display: none;
+  }
+}

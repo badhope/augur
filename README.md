@@ -3,13 +3,13 @@
 > 先算事实，再谈选择。
 
 [![CI](https://github.com/badhope/augur/actions/workflows/ci.yml/badge.svg)](https://github.com/badhope/augur/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.4.0-c0392b)](https://github.com/badhope/augur/releases/tag/v0.4.0)
+[![Version](https://img.shields.io/badge/version-0.5.0-c0392b)](https://github.com/badhope/augur/releases/tag/v0.5.0)
 [![License](https://img.shields.io/badge/license-MIT-2c6e49)](LICENSE)
 [![Nuxt](https://img.shields.io/badge/Nuxt-4.x-00DC82)](https://nuxt.com)
 [![Mastra](https://img.shields.io/badge/Agent-Mastra-111827)](https://mastra.ai)
 [![StarBridge 星桥 · 本站帮点](https://starbridge.badhope.top/badge/5.svg)](https://starbridge.badhope.top/p/badhope/augur)
 
-**当前版本：** `0.4.0` · **运行环境：** Node.js ≥ 22.5 · **当前状态：** 已上线（https://augur.badhope.top）
+**当前版本：** `0.5.0` · **运行环境：** Node.js ≥ 22.5 · **当前状态：** 已上线（https://augur.badhope.top）
 
 Augur 是一个**独立 Web 平台**。名字取自古罗马的“观兆者、占卜师”，对应观象问事、先算事实的定位。平台以传统文化研究为底座：
 
@@ -21,7 +21,7 @@ Augur 是一个**独立 Web 平台**。名字取自古罗马的“观兆者、�
 - AI 会诊（Mastra）只是**可替换的补充模块**（`apps/agent`）；未配置模型密钥时，全站依靠本地规则、历法干支与古籍检索照常运行；
 - **默认离线可用**：问时干支五行、排盘、梅花体用、签文与古籍引文全部由本机确定性算法给出；
 - **引必有用**：只列本次盘面或本门方法论实际用到的原文；用不到的不挂名、不凑数，没有匹配时整段引文隐藏；
-- **玄穹观星台视觉**：玄黑夜空、鎏金铜环、朱砂日食与青玉云气；首页主视觉为实时 Three.js WebGL 观星台场景（7 层铭文铜环、太极日食核心、观星台、云海星河与灵气带），仅在无 WebGL / 减少动态偏好 / 上下文丢失时回退到新场景实拍图；
+- **玄穹观星台视觉**：玄黑夜空、鎏金铜环、朱砂日食与青玉云气；首页主视觉为实时 Three.js WebGL 观星台场景（7 层铭文铜环、太极日食核心、观星台、云海星河与灵气带）；v0.5.0 接入 2048px 古铜/青石 PBR 贴图（albedo + bump + roughness）、2048×1024 星云全景与 PMREM 环境反射，并加入悬灯单摆、引力微粒、灵气带波动、流星、拖拽观星与点击共振；仅在无 WebGL / 减少动态偏好 / 上下文丢失时回退到新场景实拍图；
 - **阅读与导航**：顶部四组下拉导航 + 频道内二级栏 + 移动端抽屉；`/` 或 `⌘K` 全站速查；典籍检索定位、命中计数与字号记忆；公共内容页 SWR 缓存、静态资源分级缓存与认证预热。
 
 ### 版本沿革（近期）
@@ -29,8 +29,9 @@ Augur 是一个**独立 Web 平台**。名字取自古罗马的“观兆者、�
 - **v0.3.1**：首页主视觉只保留真实 WebGL 观星台场景，移除旧静态海报与旧星盘节点，刷新不再新旧同屏。
 - **v0.3.2 – v0.3.4**：修复访客反馈「提交的问题回答不了」：补全是非题与「要不要」识别；缺盘席改为回指问题、说明无法排盘、引用本门总纲，不再随机抽取通用句。
 - **v0.4.0**：全仓代码审计与大扫除。移除旧「共鸣断语池」引擎、旧工具注册表、旧 localStorage 竞技场、旧 HTML 报告器、旧 CLI/MCP 运行时；清理未消费导出、冗余依赖与 190 余条死 CSS 规则；统一共享领域契约；补齐两师会诊文案与文档。
+- **v0.5.0**：继续深挖观星台与产品功能。新增 2048px 古铜（albedo / bump / roughness）与青石（albedo / bump）高清 PBR 贴图、2048×1024 无缝星云全景并烘成环境反射；新增檐角悬灯单摆、中心引力环绕微粒、灵气带波动、偶发流星、弹簧阻尼相机 / 环组、拖拽轨道视差与点击「星盘共鸣」脉冲；补自适应降载、加载失败回退与桌面/移动动效验收；新增 `docs/PRODUCT-AUDIT.md` 记录模块能力现状与优先级路线。
 
-当前版本：`0.4.0`。正式入口为 **https://augur.badhope.top**。应用与 SQLite 运行在云主机，中转节点做 TLS 终结与反向代理；域名直连源站会被未备案拦截，因此不直接解析到源站。
+当前版本：`0.5.0`。正式入口为 **https://augur.badhope.top**。应用与 SQLite 运行在云主机，中转节点做 TLS 终结与反向代理；域名直连源站会被未备案拦截，因此不直接解析到源站。
 
 ---
 
@@ -152,7 +153,7 @@ node apps/agent/dist/server.mjs   # 可选：启动 Agent 构建产物
 
 ```bash
 npm run typecheck        # core / shared / db / agent / web 全部类型检查
-npm run test             # core 214 + web 56 + agent 26（共 296 条）
+npm run test             # core 214 + web 59 + agent 26（共 299 条）
 npm run eval -w @augur/agent # Agent harness 离线评测 7 例：安全拦截、契约、超时/空返回回退、全失败降级
 npm run check:content    # 文章内容门禁
 npm run check:boundaries # 架构 / 安全 / 中文页面 / 版本号门禁
@@ -160,7 +161,7 @@ npm run check            # typecheck + boundaries + test + content + build 一�
 ```
 
 - **内容门禁**：每篇正文汉字数 ≥ 900、至少 3 个二级标题、至少一段引用、禁用绝对承诺与恐吓词、必须包含可执行建议与边界说明，分类覆盖方法论 / 排盘 / 典籍 / 校准。
-- **边界门禁**：`apps/web/app/**` 不得导入数据库、文件系统、加密模块、服务端 utils 或 `@augur/agent`；源码不得含常见密钥形态；问事 POST 必须经过 `createReading`，会诊入口必须经过 `checkSafety` / `isBlocking`；Agent 不得依赖 `@augur/db` / `better-sqlite3` / `drizzle-orm`；workspace 版本统一 `MAJOR.MINOR.PATCH`（当前 `0.4.0`）；公版语料至少 12 部、150 万字。
+- **边界门禁**：`apps/web/app/**` 不得导入数据库、文件系统、加密模块、服务端 utils 或 `@augur/agent`；源码不得含常见密钥形态；问事 POST 必须经过 `createReading`，会诊入口必须经过 `checkSafety` / `isBlocking`；Agent 不得依赖 `@augur/db` / `better-sqlite3` / `drizzle-orm`；workspace 版本统一 `MAJOR.MINOR.PATCH`（当前 `0.5.0`）；公版语料至少 12 部、150 万字。
 
 ---
 
@@ -206,6 +207,7 @@ Web 端 `/api/consult` 是可选代理：只有配置 `AUGUR_AGENT_URL` 才转�
 ## 相关文档
 
 - [平台设计文档](./docs/PLATFORM.md)
+- [产品深挖与功能路线](./docs/PRODUCT-AUDIT.md)
 - [环境变量示例](./.env.example)
 - [CI 工作流](./.github/workflows/ci.yml)
 - [版本发布](https://github.com/badhope/augur/releases)
