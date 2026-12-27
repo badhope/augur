@@ -2551,3 +2551,227 @@ html[data-theme='dark'] .celestial-backdrop .astrolabe-backdrop {
     justify-content: center;
   }
 }
+
+/* ── 我的 · 数据与隐私（导出 / 注销） ───────────────────────── */
+.account-deleted-notice {
+  border-color: rgba(127, 214, 194, 0.3) !important;
+}
+
+.privacy-section {
+  margin-bottom: 56px;
+}
+
+.privacy-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.privacy-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 22px 22px 20px;
+  border: 1px solid rgba(216, 179, 107, 0.2);
+  border-radius: 18px;
+  background: linear-gradient(155deg, rgba(16, 26, 48, 0.82), rgba(8, 14, 28, 0.74));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 14px 34px rgba(0, 0, 0, 0.18);
+}
+
+.privacy-card.is-danger {
+  border-color: rgba(226, 91, 63, 0.3);
+  background: linear-gradient(155deg, rgba(38, 22, 28, 0.62), rgba(10, 13, 26, 0.78));
+}
+
+.privacy-card h3 {
+  margin: 0;
+  color: #f7e5c8;
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+}
+
+.privacy-card.is-danger h3 {
+  color: #ffc4ae;
+}
+
+.privacy-card > p {
+  margin: 0;
+  color: rgba(232, 220, 200, 0.78);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.privacy-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.privacy-list li {
+  position: relative;
+  padding-left: 15px;
+  color: rgba(226, 214, 191, 0.68);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.privacy-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.72em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(216, 179, 107, 0.75);
+}
+
+.privacy-card.is-danger .privacy-list li::before {
+  background: rgba(240, 125, 92, 0.8);
+}
+
+.privacy-actions {
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(216, 179, 107, 0.14);
+}
+
+.privacy-danger-btn {
+  color: #ffb49e;
+  border-color: rgba(226, 91, 63, 0.42);
+  background: rgba(226, 91, 63, 0.06);
+}
+
+.privacy-danger-btn:hover {
+  border-color: rgba(240, 125, 92, 0.7);
+  background: rgba(226, 91, 63, 0.15);
+}
+
+.delete-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(2, 5, 12, 0.84);
+  backdrop-filter: blur(10px);
+}
+
+.delete-modal-card {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: 92vh;
+  overflow: hidden;
+  border: 1px solid rgba(226, 91, 63, 0.34);
+  border-radius: 20px;
+  background: linear-gradient(160deg, #171322, #080b16);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.delete-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid rgba(226, 91, 63, 0.18);
+}
+
+.delete-modal-head .eyebrow {
+  margin-bottom: 2px;
+  color: #f08a6b;
+}
+
+.delete-modal-head h3 {
+  margin: 0;
+  color: #ffe1d2;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+}
+
+.delete-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 20px;
+  overflow: auto;
+}
+
+.delete-modal-body > p {
+  margin: 0;
+  color: rgba(232, 220, 200, 0.8);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.delete-modal-body strong {
+  color: #ffd7c4;
+}
+
+.delete-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 20px 16px;
+  border-top: 1px solid rgba(226, 91, 63, 0.16);
+  background: rgba(7, 9, 18, 0.7);
+}
+
+.delete-confirm-btn {
+  border: 1px solid rgba(226, 91, 63, 0.6);
+  background: linear-gradient(135deg, #c24e35, #8e2b21);
+  color: #fff3e4;
+  font-weight: 600;
+}
+
+.delete-confirm-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  filter: grayscale(0.3);
+}
+
+.delete-confirm-btn:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+
+@media (max-width: 760px) {
+  .privacy-section {
+    margin-bottom: 40px;
+  }
+
+  .privacy-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .delete-modal {
+    padding: 12px;
+  }
+
+  .delete-modal-head,
+  .delete-modal-body {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .delete-modal-actions {
+    width: 100%;
+    padding: 12px 16px;
+  }
+
+  .delete-modal-actions .btn {
+    flex: 1;
+    justify-content: center;
+  }
+}
