@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach } from 'vitest'
 import { decryptJson, decryptText, encryptJson, encryptText, hashIdentity, newId, safeEqual } from '../server/utils/crypto'
 import {
   BirthSchema,
+  ChartCompareSchema,
   ClaimUpdateSchema,
   DOMAIN_LABEL,
   FollowUpCreateSchema,
@@ -102,6 +103,16 @@ describe('共享契约与中文标签', () => {
     expect(ProfileSaveSchema.safeParse({ ...base, consent: false }).success).toBe(false)
     expect(ProfileSaveSchema.safeParse({ ...base, consent: true, longitude: 120 }).success).toBe(true)
     expect(ProfileSaveSchema.safeParse({ ...base, consent: true, longitude: 200 }).success).toBe(false)
+  })
+
+  it('合盘对比校验：双方生辰必填且 mode 只能为八字或紫微', () => {
+    const a = { date: '1995-08-16', time: '14:30', gender: 'female' }
+    const b = { date: '1992-11-03', time: '19:00', gender: 'male' }
+    expect(ChartCompareSchema.safeParse({ mode: 'bazi', a, b }).success).toBe(true)
+    expect(ChartCompareSchema.safeParse({ mode: 'ziwei', a, b }).success).toBe(true)
+    expect(ChartCompareSchema.safeParse({ mode: 'meihua', a, b }).success).toBe(false)
+    expect(ChartCompareSchema.safeParse({ mode: 'bazi', a }).success).toBe(false)
+    expect(ChartCompareSchema.safeParse({ mode: 'bazi', a: { ...a, longitude: 200 }, b }).success).toBe(false)
   })
 
   it('票选与应验回填状态只接受白名单值', () => {

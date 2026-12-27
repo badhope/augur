@@ -102,6 +102,17 @@ export const NAV_GROUPS: NavGroup[] = [
         desc: '按起卦时刻出本卦、互卦、变卦，看动爻与体用关系',
         keywords: ['梅花', '起卦', '本卦', '变卦', '体用', '排盘'],
       },
+      {
+        id: 'compare',
+        group: 'chart',
+        label: '合盘对比',
+        to: '/chart?tab=compare',
+        path: '/chart',
+        query: { tab: 'compare' },
+        glyph: '合',
+        desc: '八字或紫微双盘并排，看日主、四柱十神、十二宫主星与四化结构，不做合婚判词',
+        keywords: ['合盘', '对比', '双盘', '合婚', '对照'],
+      },
     ],
   },
   {
