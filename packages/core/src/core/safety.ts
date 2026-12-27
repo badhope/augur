@@ -7,7 +7,7 @@
  *
  * 设计原则：
  *  1. **短路优先**：命中即返回，不排盘、不生成断语、不写断言、不留存问题原文。
- *  2. **所有宿主共用**：Web / CLI / HTTP / MCP 都走同一个 gate，不存在"网页拦了命令行没拦"。
+ *  2. **所有入口共用**：Web 与 Agent 服务端都走同一个 gate，不存在"网页拦了另一个入口没拦"。
  *  3. **不猜测**：宁可多拦（误报只是少算一卦），不可漏拦。
  *  4. **不评判**：回复必须是求助导向，不说教、不分析性格。
  */
@@ -250,9 +250,8 @@ export function checkSafety(question: string): SafetyVerdict {
 /**
  * 是否需要完全停止生成。
  *
- * 原实现只有 crisis 阻断，minor 只在 Web 的 Ask.vue 里被手动拦下 ——
- * 于是「我16岁」在网页上看到监护提示，在 CLI / HTTP / MCP 上照常出断语。
- * 同一条安全规则不该因为换了入口就失效。minor 现在也在所有宿主一致阻断。
+ * crisis 与 minor 都必须由共用网关直接阻断，不能只在某一个页面里
+ * 手动拦下。同一条安全规则不该因为换了入口就失效。
  *
  * 医疗 / 财务 / 法律仍然放行：用户可能真的只是在问"该不该换个作息"，
  * 用提示（domainNotice）而不是拒绝。
@@ -267,9 +266,8 @@ export function isBlocking(verdict: SafetyVerdict): boolean {
  * 医疗、财务、法律、未成年问题不阻断（用户确实可能只是在问"该不该换个作息"），
  * 但回答末尾必须带上边界说明，而不是只写在页脚免责声明里。
  *
- * 之前这里只处理 medical 与 financial，legal 与 minor 返回 null —— 意味着
- * 「我未成年」在 Web 上会弹卡片，在 CLI/API/MCP 上却什么提示都没有。
- * 四种宿主共用这个函数，所以覆盖必须完整。
+ * medical、financial、legal、minor 四类都要有边界说明；
+ * Web 与 Agent 共用这个函数，所以覆盖必须完整。
  */
 export function domainNotice(level: SafetyLevel): string | null {
   if (level === 'medical') return '以上只是行为层面的复盘，不构成任何医疗判断。身体不适请就医。'

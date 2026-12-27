@@ -2,7 +2,7 @@
 export type AdminRole = 'user' | 'operator' | 'admin' | 'owner'
 export const ADMIN_ROLE_VALUES: AdminRole[] = ['user', 'operator', 'admin', 'owner']
 /** 后台可授予的角色；owner 只能由服务器或环境变量决定 */
-export const ADMIN_ASSIGNABLE_ROLES: AdminRole[] = ['user', 'operator', 'admin']
+const ADMIN_ASSIGNABLE_ROLES: AdminRole[] = ['user', 'operator', 'admin']
 export const ADMIN_ROLE_LABEL: Record<AdminRole, string> = { user: '普通用户', operator: '运营', admin: '管理员', owner: '站长' }
 
 export interface RoleChangeInput {

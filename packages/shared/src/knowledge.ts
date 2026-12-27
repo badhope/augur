@@ -10,7 +10,7 @@ export const KNOWLEDGE_CATEGORY_IDS = ['jichu', 'bazi', 'ziwei', 'meihua', 'sans
 
 export type KnowledgeCategoryId = (typeof KNOWLEDGE_CATEGORY_IDS)[number]
 
-export interface KnowledgeCategory {
+interface KnowledgeCategory {
   id: KnowledgeCategoryId
   label: string
   glyph: string
@@ -26,7 +26,7 @@ export const KNOWLEDGE_CATEGORIES: KnowledgeCategory[] = [
   { id: 'yili', label: '医理养生', glyph: '医', description: '治未病与情志调摄的古典智慧' },
 ]
 
-export interface KnowledgeQuote {
+interface KnowledgeQuote {
   bookId: string
   chapterId: string
   /** 已在站内语料中核对过的原文，去掉换行，保留标点 */

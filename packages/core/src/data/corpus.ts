@@ -7,7 +7,7 @@
  * 语料预建的 MiniSearch 索引只收了每章前 1 万字（全库 31.7%），
  * 且默认按空格分词，中文整段成一个 token，实际上搜不到东西；
  * 自己重建 bigram 倒排要 10MB。而 150 万字全库扫一遍实测约 120ms，
- * 纯前端站里这是更好的交易。
+ * 站内语料检索里这是更划算的取舍。
  *
  * opencc 的 t2cn 包 1.1MB，绝不静态 import：只有用户真的检索或
  * 按下"转简体"时才动态载入，读原文不需要它。
@@ -17,7 +17,7 @@ import aliasJson from './book-aliases.json'
 type Converter = (s: string) => string
 let converterPromise: Promise<Converter> | null = null
 
-export function needSimplify(): Promise<Converter> {
+function needSimplify(): Promise<Converter> {
   converterPromise ??= import('opencc-js/t2cn').then((m) => m.Converter({ from: 't', to: 'cn' }))
   return converterPromise
 }
@@ -78,29 +78,23 @@ function url(...p: string[]): string {
  * 读取一份 JSON 语料。
  *
  * 为什么不能只用 fetch：浏览器里有同源静态服务，fetch 成立；
- * 但 CLI 与 MCP 跑在 Node 里，既没有 location 也没有同源服务 ——
- * fetch('/corpus/...') 必然失败，于是所有检索静默降级成空。
- * 结果就是「引文可核」这条核心能力只在网页端成立，命令行和 MCP 拿不到任何原文。
- *
- * 三档回退：
- *   1. 浏览器：fetch（保持原有 CSP 与同源约束）
- *   2. Node + SEA：从内嵌资源取（exe 自带语料）
- *   3. Node + 源码目录：从 public/corpus 读文件
- *
- * 三档都失败才抛错，由调用方决定是否降级。
+ * Node 服务端没有 location 也没有同源根路径，fetch('/corpus/...') 会失败。
+ * 所以支持两档读取：
+ *   1. Node 宿主注入的读取器（Nitro 服务端启动时从 public/corpus 读取）
+ *   2. 浏览器同源 fetch（保持 CSP 与同源约束）
+ * 两档都失败才抛错，由调用方决定是否降级。
  */
 /**
  * Node 宿主的语料读取器，由宿主自己注入。
  *
  * 为什么用注入而不是直接 import：`data/` 是被浏览器和 Node 共用的层，
- * 一旦它静态引用 `node/fs` 或 `node/sea`，浏览器构建就会尝试打包这些内置模块
- * 并直接失败（实测：vite build 报 "node:fs is not exported"）。
- * 宿主在启动时把自己的读取器交进来，data 层就永远不需要知道宿主是谁。
+ * 一旦它静态引用 `node:fs`，浏览器构建就会尝试打包这些内置模块并失败。
+ * 宿主在启动时把自己的读取器交进来，data 层就不需要知道宿主是谁。
  */
 export type CorpusReader = (relPath: string) => Promise<string | null>
 let injectedReader: CorpusReader | null = null
 
-/** 由 Node 宿主（CLI / server / MCP）在启动时调用 */
+/** 由 Node 宿主（Nitro 服务端）在启动时调用 */
 export function setCorpusReader(reader: CorpusReader | null): void {
   injectedReader = reader
 }
@@ -108,7 +102,7 @@ export function setCorpusReader(reader: CorpusReader | null): void {
 async function loadJson<T>(...pathParts: string[]): Promise<T> {
   const rel = pathParts.join('/').replace(/\/+/g, '/')
 
-  // 1. 宿主注入了读取器（Node / SEA）就先问它
+  // 1. 宿主注入了读取器（Node 服务端）就先问它
   if (injectedReader) {
     const text = await injectedReader(rel)
     if (text !== null) return JSON.parse(text) as T
@@ -336,15 +330,6 @@ export async function getChapter(
   const payload = await loadJson<BookFilePayload>('corpus', 'books', source.file)
   const chapter = payload.chapters.find((c) => c.id === chapterId)
   return chapter ? { chapter, title: payload.title, file: source.file } : null
-}
-
-/** 引文可核性：给一句原文，返回它出现在哪部书的哪一章（书名支持别名，如《黄帝内经》→ 素问/灵枢） */
-export async function locateQuote(quote: string, bookTitle?: string): Promise<Hit[]> {
-  if (!bookTitle) return searchCorpus(quote, undefined, 5)
-  const manifest = await getManifest()
-  const ids = resolveBooks(manifest, bookTitle).map((b) => b.id)
-  // 别名指向的书一部都没分发时，宁可全域搜一遍并让调用方看 hits.book 对不对，也不要假装命中
-  return searchCorpus(quote, ids.length ? ids : undefined, 5)
 }
 
 /** 显示用转换；未载入转换器时原样返回（原文本就是繁体，不转换也能读） */

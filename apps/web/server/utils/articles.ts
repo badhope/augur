@@ -91,7 +91,7 @@ Augur 的做法是：先把每套系统算出的事实固定下来——四柱�
 
 可讨论的问法：“我在考虑今年九月前从行政岗转到产品岗，目前没有完整项目经验，但公司内部可以申请转岗。我应该先在本职岗位做出一个可展示的成果，还是直接申请内部转岗？”
 
-后一种问法里，排盘仍然只提供结构与倾向，但三师可以分别从“当前节奏适不适合主动出击”“哪个宫位主题被强调”“此刻卦象的体用关系更像等待还是推进”来谈，而不是各说各话。
+后一种问法里，排盘仍然只提供结构与倾向，但不同门派的先生可以分别从“当前节奏适不适合主动出击”“哪个宫位主题被强调”“此刻卦象的体用关系更像等待还是推进”来谈，而不是各说各话。
 
 ## 别把决定权交出去
 
@@ -370,9 +370,4 @@ export function seedArticlesIfNeeded(): void {
   } catch (error) {
     console.error('[seed] 文章初始化失败：', error)
   }
-}
-
-export function getArticleBySlug(slug: string) {
-  const db = getDb()
-  return db.select().from(articlesTable).where(eq(articlesTable.slug, slug)).get() ?? null
 }

@@ -330,14 +330,6 @@ const INTENT_STEPS: Record<OracleIntent, string> = {
   general: '先做五分钟，让气先动。',
 }
 
-const RELATION_BRIDGES: Record<string, string> = {
-  bihe: '体用比和，气机相扶；借势而行，不必独撑。',
-  yongShengTi: '用生体，外缘来助；该开口时，莫藏。',
-  tiKeYong: '体克用，你能掌舵；忌硬撑，拆小而行。',
-  tiShengYong: '体生用，心火易泄；先护己灯，再照人。',
-  yongKeTi: '用克体，外压如山；先守门户，再图进。',
-}
-
 function normalizeTheme(value: string): OracleThemeId {
   return (ORACLE_THEMES.some((item) => item.value === value) ? value : 'general') as OracleThemeId
 }
@@ -380,9 +372,8 @@ function buildInsight(args: {
   sign: OracleSign
   question?: string
   analysis: ReturnType<typeof analyzeOracleQuestion>
-  relationKey: string
 }): OracleInsight {
-  const { sign, question, analysis, relationKey } = args
+  const { sign, question, analysis } = args
   const stance = STANCE_BY_INTENT[analysis.intent][sign.level]
   const opener =
     analysis.intent === 'decision'
@@ -443,7 +434,6 @@ export async function drawOracle(input: OracleDrawInput) {
     sign,
     ...(input.question ? { question: input.question } : {}),
     analysis,
-    relationKey: cast.relation,
   })
   return {
     sign,
@@ -455,7 +445,6 @@ export async function drawOracle(input: OracleDrawInput) {
       ti: cast.ti.name,
       yong: cast.yong.name,
       relation: result.fact.fields.relation ?? '',
-      relationKey: cast.relation,
       lines: cast.lines,
       numbers: [a, b],
       total: cast.total,

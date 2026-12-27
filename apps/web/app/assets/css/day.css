@@ -282,31 +282,6 @@ h1, h2, h3, h4, .hero-title, .section-title, .page-title, .panel-title, .brand-n
 
 /* ── 明暗主题切换按钮 ─────────────────────────────────────── */
 
-.theme-toggle {
-  display: inline-grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid var(--line);
-  background: var(--card);
-  color: var(--ink-soft);
-  transition: color 0.2s ease, border-color 0.2s ease, transform 0.25s ease, background 0.2s ease;
-}
-
-.theme-toggle:hover {
-  color: var(--red-deep);
-  border-color: var(--red);
-  transform: rotate(16deg);
-  background: var(--red-soft);
-}
-
-.theme-toggle svg {
-  width: 19px;
-  height: 19px;
-}
-
 /* ── 背景：宣纸山河 / 玄穹星夜 ───────────────────────────── */
 
 .celestial-backdrop {
@@ -432,33 +407,6 @@ html[data-theme='dark'] .cloud-ribbon {
 }
 
 /* ── 星盘、星宿、云纹组件 ─────────────────────────────────── */
-
-.orbital-wrap {
-  position: relative;
-  width: min(100%, 460px);
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-}
-
-.orbital-halo {
-  position: absolute;
-  inset: 5%;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle, rgba(207, 160, 88, 0.3), transparent 60%),
-    conic-gradient(from 0deg, rgba(178, 138, 72, 0.26), transparent 22%, rgba(46, 108, 89, 0.22) 45%, transparent 64%, rgba(177, 70, 50, 0.2) 80%, transparent 94%);
-  filter: blur(18px);
-  animation: spin-slow 70s linear infinite;
-  opacity: 0.9;
-}
-
-.orbital-seal {
-  position: relative;
-  z-index: 1;
-  width: min(100%, 430px);
-  filter: drop-shadow(0 22px 44px rgba(84, 56, 22, 0.24)) drop-shadow(0 4px 12px rgba(84, 56, 22, 0.14));
-}
 
 .mansion-ribbon {
   position: relative;
@@ -1129,111 +1077,9 @@ html[data-theme='dark'] .cloud-ribbon {
 }
 
 /* Hero 右侧：星盘与悬浮意义卡 */
-.home-hero-visual {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-height: 520px;
-  padding-bottom: 28px;
-}
-
-.hero-orbit-deco {
-  position: absolute;
-  inset: 2%;
-  border-radius: 50%;
-  border: 1px dashed var(--gold-line);
-  animation: spin-slow 120s linear infinite;
-}
-
-.hero-orbit-deco::before,
-.hero-orbit-deco::after {
-  content: '';
-  position: absolute;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--gold);
-  box-shadow: 0 0 0 6px rgba(178, 138, 72, 0.14);
-}
-
-.hero-orbit-deco::before { top: 12%; right: 14%; }
-.hero-orbit-deco::after { bottom: 12%; left: 14%; background: var(--jade); box-shadow: 0 0 0 6px rgba(46, 108, 89, 0.14); }
-
-.floating-note {
-  position: absolute;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border-radius: 16px;
-  border: 1px solid var(--line);
-  background: var(--glass-strong);
-  backdrop-filter: blur(12px);
-  box-shadow: var(--shadow);
-  animation: float-soft 6s ease-in-out infinite;
-}
-
-.floating-note:nth-of-type(2) { animation-delay: -1.6s; }
-.floating-note:nth-of-type(3) { animation-delay: -3.2s; }
-
-.floating-note-icon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: var(--red-soft);
-  color: var(--red-deep);
-  flex: none;
-}
 
 .floating-note-icon.jade { background: var(--jade-soft); color: var(--jade-deep); }
 .floating-note-icon.gold { background: var(--gold-soft); color: var(--gold-deep); }
-
-.floating-note-icon svg { width: 19px; height: 19px; }
-
-.floating-note strong {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 400;
-  color: var(--ink);
-  line-height: 1.25;
-}
-
-.floating-note span {
-  font-size: 12px;
-  color: var(--muted);
-  line-height: 1.4;
-}
-
-.floating-note.note-a { left: -2%; top: 12%; }
-.floating-note.note-b { right: -3%; top: 38%; }
-.floating-note.note-c { left: 2%; bottom: 13%; }
-
-.hero-seal-wrap {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-height: 440px;
-}
-
-.hero-quote {
-  position: absolute;
-  bottom: -34px;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font-family: var(--font-display);
-  font-size: 14px;
-  letter-spacing: 0.28em;
-  color: var(--gold-deep);
-  padding: 6px 18px;
-  border-radius: 999px;
-  border: 1px solid var(--gold-line);
-  background: var(--glass-strong);
-}
 
 .stat-strip {
   display: grid;
@@ -2433,10 +2279,6 @@ html[data-theme='dark'] .cloud-ribbon {
   font-size: 24px;
 }
 
-.master-name {
-  font-size: 34px;
-}
-
 .master-mini p,
 .master-profile p {
   font-size: 15.5px;
@@ -2499,22 +2341,6 @@ html[data-theme='dark'] .cloud-ribbon {
   max-width: 680px;
 }
 
-.fact-card {
-  border-radius: 20px;
-  padding: 22px;
-}
-
-.fact-card h4 {
-  font-family: var(--font-display);
-  font-size: 21px;
-  font-weight: 400;
-}
-
-.fact-summary {
-  font-size: 15px;
-  line-height: 1.8;
-}
-
 .fact-field {
   font-size: 14px;
   line-height: 1.7;
@@ -2573,28 +2399,12 @@ html[data-theme='dark'] .cloud-ribbon {
   font-size: 25px !important;
 }
 
-.agent-note {
-  font-size: 16.5px;
-  line-height: 1.95 !important;
-}
-
 /* 移动端底部导航和头部 */
 @media (max-width: 980px) {
   .home-hero-grid {
     grid-template-columns: 1fr;
     gap: 24px;
   }
-
-  .home-hero-visual {
-    min-height: 440px;
-    max-width: 520px;
-    margin: 0 auto;
-    width: 100%;
-  }
-
-  .floating-note.note-a { left: 0; top: 4%; }
-  .floating-note.note-b { right: 0; }
-  .floating-note.note-c { left: 2%; bottom: 2%; }
 
   .how-stage-inner {
     grid-template-columns: 1fr;
@@ -2663,46 +2473,6 @@ html[data-theme='dark'] .cloud-ribbon {
 
   .hero-ask .btn-primary {
     width: 100%;
-  }
-
-  .home-hero-visual {
-    min-height: 400px;
-  }
-
-  .floating-note {
-    gap: 8px;
-    padding: 7px 10px 7px 8px;
-    border-radius: 13px;
-  }
-
-  .floating-note > div > span {
-    display: none;
-  }
-
-  .floating-note strong {
-    font-size: 14px;
-    white-space: nowrap;
-  }
-
-  .floating-note-icon {
-    width: 28px;
-    height: 28px;
-    border-radius: 9px;
-  }
-
-  .floating-note-icon svg {
-    width: 15px;
-    height: 15px;
-  }
-
-  .floating-note.note-a { left: 2%; top: 4%; }
-  .floating-note.note-b { right: 2%; top: 36%; }
-  .floating-note.note-c { left: 3%; bottom: 4%; }
-
-  .hero-quote {
-    font-size: 12px;
-    letter-spacing: 0.16em;
-    padding: 5px 12px;
   }
 
   .stat-strip {
@@ -2838,11 +2608,6 @@ html[data-theme='dark'] .cloud-ribbon {
   .panel {
     padding: 22px;
   }
-
-  .theme-toggle {
-    width: 36px;
-    height: 36px;
-  }
 }
 
 /* 减少动态偏好 */
@@ -2912,7 +2677,6 @@ html[data-theme='dark'] .cloud-ribbon {
 .wuxing-orbit .wuxing-legend { margin-top: 0; }
 
 /* ── 单张盘面事实卡：铺满整行，字段双列 ───────────────────── */
-.fact-grid:has(.fact-card:only-child) { grid-template-columns: minmax(0, 1fr); }
 .fact-grid:has(.fact-card:only-child) .fact-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
 
 @media (max-width: 720px) {
@@ -3045,3 +2809,4 @@ html[data-theme='dark'] .cloud-ribbon {
   .systems-grid .system-card:hover,
   .home-masters .home-master:hover { transform: none; }
 }
+

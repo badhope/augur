@@ -29,9 +29,9 @@ export interface ChartFact {
 
 /**
  * 引文来源：
- *  - `canon`  断语库里写死的原文，由 scripts/verify-quotes.mjs 在门禁里逐字校验；
+ *  - `canon`  本门总纲原文，由门禁逐字校验；
  *  - `corpus` 本次从站内分发语料检索出的片段，命中即原文子串。
- * 两者都可点回典籍阅览室复核；`pending` 只用于尚未校验的文本，本地模式不产生。
+ * 两者都可点回典籍阅览室复核；本站不输出未核引文。
  */
 export type CitationOrigin = 'canon' | 'corpus'
 
@@ -40,7 +40,7 @@ export interface Citation {
   loc?: string
   text: string
   origin: CitationOrigin
-  verification: 'verified' | 'unverified' | 'pending'
+  verification: 'verified'
 }
 
 export interface ReadingSection {
@@ -68,15 +68,11 @@ export interface MasterAnswer {
   facts: ChartFact[]
   citations: Citation[]
   claims: Claim[]
-  /** 本次用到的断语库 id，用于同场盲测互斥与复盘 */
-  statementIds: string[]
   generatedAt: number
   fallbackReason?: string
   /**
    * 领域边界提示（医疗 / 财务 / 法律 / 未成年）。
-   *
-   * 放在回答对象上而不是只在某个页面里拼：Web 之外还有 CLI、HTTP、MCP 三个宿主，
-   * 只写进页面等于另外三个没有。由运行时统一填充，各宿主只负责显示。
+   * 由会诊流程统一挂在回答对象上，Web 与 Agent 共用，页面只负责显示。
    */
   notice?: string
 }

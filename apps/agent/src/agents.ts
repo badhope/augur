@@ -53,12 +53,12 @@ export function resolveAgentBaseUrl(env: NodeJS.ProcessEnv = process.env): strin
   return raw ? raw.replace(/\/+$/, '') : undefined
 }
 
-export function resolveAgentApiKey(env: NodeJS.ProcessEnv = process.env): string | undefined {
+function resolveAgentApiKey(env: NodeJS.ProcessEnv = process.env): string | undefined {
   return env.AUGUR_AGENT_API_KEY?.trim() || env.OPENAI_API_KEY?.trim() || undefined
 }
 
 /** 备用模型列表：支持逗号、中文逗号或空白分隔，自动去重 */
-export function resolveAgentFallbackModels(env: NodeJS.ProcessEnv = process.env): string[] {
+function resolveAgentFallbackModels(env: NodeJS.ProcessEnv = process.env): string[] {
   const raw = env.AUGUR_AGENT_FALLBACK_MODELS?.trim()
   if (!raw) return []
   return raw
@@ -127,7 +127,6 @@ export function resolveAgentMaxSteps(env: NodeJS.ProcessEnv = process.env): numb
 }
 
 export const agentModelId = resolveAgentModel()
-export const agentModelIds = resolveAdvisorModelPlan().map((item) => item.model)
 
 const ADVISOR_INSTRUCTIONS = `你是“Augur”的会诊记录整理员，负责在两位大师各自给出本地规则回答之后，写一段简短的“会诊补充”。
 

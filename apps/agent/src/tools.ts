@@ -9,7 +9,7 @@ import { calculateBazi, calculateMeihua, calculateZiwei, retrievePassages } from
  * 工具输出统一用 JSON 字符串承载内核对象，避免模型改写结构化字段。
  */
 
-export const baziTool = createTool({
+const baziTool = createTool({
   id: 'calculate-bazi',
   description: '按公历出生日期、时间与性别排子平八字四柱、大运与五行统计。只返回确定性计算结果。',
   inputSchema: z.object({
@@ -43,7 +43,7 @@ export const baziTool = createTool({
   },
 })
 
-export const ziweiTool = createTool({
+const ziweiTool = createTool({
   id: 'calculate-ziwei',
   description: '按公历出生日期、时间排紫微斗数十二宫、五行局、主辅星、四化与大限。只返回确定性计算结果。',
   inputSchema: z.object({
@@ -77,7 +77,7 @@ export const ziweiTool = createTool({
   },
 })
 
-export const meihuaTool = createTool({
+const meihuaTool = createTool({
   id: 'calculate-meihua',
   description: '按提问时刻与可选问题文本起梅花易数，返回本卦、互卦、变卦、动爻、体用关系与起卦数。',
   inputSchema: z.object({
@@ -106,7 +106,7 @@ export const meihuaTool = createTool({
   },
 })
 
-export const corpusTool = createTool({
+const corpusTool = createTool({
   id: 'search-classics',
   description: '从站内十二部公版古籍中检索与关键词相关的原文片段，返回书名、章节与摘录。用于会诊时核对出处。',
   inputSchema: z.object({

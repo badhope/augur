@@ -1,6 +1,6 @@
 # Augur 平台设计（已落地版本）
 
-> 状态：已上线版本 v0.3.4（2026-12-27），正式入口 https://augur.badhope.top
+> 状态：已上线版本 v0.4.0（2026-12-27），正式入口 https://augur.badhope.top
 
 Augur 是一个以传统文化研究为底座的 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的“大师”各自给出本地规则回答，标注分歧、古籍引证与可验证断言；需要时再调用独立的 Mastra AI 会诊模块补充一段克制的整理意见。
 
@@ -30,7 +30,8 @@ augur/
 ├─ apps/
 │  ├─ web/                 # Nuxt 4 全栈：页面、/api、Better Auth、语料阅读
 │  │  ├─ app/              # 页面、组件、composables、主题与图标
-│  │  ├─ public/           # day.css / main.css / theme-dark.css / corpus
+│  │  ├─ app/assets/css/  # main.css / day.css / nav.css / theme-dark.css / xuanqiong.css
+│  │  ├─ public/           # 古籍语料 corpus、回退图与静态资源
 │  │  └─ server/           # Nitro 接口、认证、加密与数据库访问
 │  └─ agent/               # Mastra + Hono 独立 AI 会诊服务
 ├─ packages/
@@ -69,7 +70,7 @@ augur/
 ### 3.2 核心流程
 
 1. **安全网关前置**：`createReading`、Agent HTTP 入口与 Mastra Workflow 三处都调用 `checkSafety` / `isBlocking`；阻断级问题不排盘、不生成断言、不写入问题原文。
-2. **选择两位不同门派**：按问题、领域与日期稳定选择大师组合；提供生辰时加入八字/紫微，未提供时使用梅花易数。
+2. **选择两位不同门派**：按问题、领域与日期稳定选择两位已启用先生；未填生辰时不会抽到「子平 + 紫微」双缺盘组合；缺盘席会明确说明无法排盘并引用本门总纲。
 3. **确定性排盘**：由 `@augur/core` 计算盘面事实，不经过模型。
 4. **两师独立回答**：两位大师基于本门派规则分别作答，不互相串词，输出分歧与可验证断言。
 5. **古籍检索与引证**：检索站内古籍原文片段，引文可回到原文定位。
@@ -78,11 +79,11 @@ augur/
 
 ### 3.3 前端视觉与主题
 
-- 默认「玄穹观星台」暗夜主题：`apps/web/app/assets/css/` 下 `main.css` / `day.css` 提供结构与浅色底稿，`theme-dark.css` 提供全站暗夜底座，`xuanqiong.css` 叠加鎏金／朱砂／青玉 token、观星台首页主视觉与响应式收束；head 内联脚本默认启用玄夜样式表，页面首帧即暗夜。旧浅色样式保留为未暴露的底稿。
+- 全站唯一主题「玄穹观星台」暗夜：`apps/web/app/assets/css/` 下 `main.css` / `day.css` 提供结构与组件排版基线，`nav.css` 负责多级导航与移动抽屉，`theme-dark.css` 提供全站暗夜底座，`xuanqiong.css` 叠加鎏金／朱砂／青玉 token 与首页响应式收束；旧主题切换入口与旧星盘节点已清理。
 - 3D 景深与动效：首页主视觉只保留 `HeroCosmos3D.vue` 真实 WebGL 场景（7 层古铜环带（二十八宿/干支八卦/道生一铭文刻字）、八卦纹、铜锈与青石程序化贴图、青玉灵气带、日冕射线与太极日食核心、观星台/双阁/暖光窗、旋涡星系/云海/星河/亮星与星座连线）；`HeroCosmos.vue` 挂载后立即异步加载 Three 分包，就绪前只显示玄夜星穹 CSS 底，不再展示旧静态海报或做新旧交叉淡入；仅无 WebGL / 减少动态偏好 / 上下文丢失时回退到新 3D 场景实拍生成的 `hero-3d-fallback` 响应式图；旧 `xuanqiong-hero*` 资源与旧 CSS 星轨/星尘层、隐藏的 `OrbitalSeal` 节点已删除。`CelestialBackdrop.vue` 提供全站星图与流星；`plugins/cosmic-effects.client.ts` 负责卡片 3D 倾斜与滚动显现（触屏与减少动态偏好下关闭）。五份样式经 Vite 合并压缩为一个入口 CSS，Nitro 预压缩 br/gzip；静态资源分级缓存，公共只读 API 配置短时 HTTP 缓存，私有 API 默认 `private, no-store`；公共内容页使用 Nitro SWR 缓存并内置 TTL 缓存与认证启动预热。
-- 样式统一由 `apps/web/public/day.css` 的 CSS 变量驱动；另有 `main.css` 与 `theme-dark.css`。
+- 五份样式由 `apps/web/nuxt.config.ts` 统一引入，Vite 合并压缩为单一入口样式。
 - 图标使用 `AugurIcon.vue` 的 24 个线性 SVG；首页、报告、典籍、排盘均有对应 SVG / 图形组件。
-- 桌面端与 390px 移动端均做过真实浏览器截图验收，包含报告页、内页与明暗主题。
+- 桌面端与 390px 移动端均做过真实浏览器截图验收，包含首页、报告页与主要内页。
 
 ---
 
@@ -149,5 +150,5 @@ CI 工作流为 `.github/workflows/ci.yml`，必需检查名为 `Type check & bu
 
 - **源站**：腾讯云轻量应用服务器（广州七区，Ubuntu 24.04），Node.js 22、Nginx、Certbot；应用位于 `/opt/augur/app`，SQLite 位于 `/var/lib/augur/augur.sqlite`，环境变量位于 `/etc/augur/augur.env`；systemd 服务 `augur-web` 与 `augur-agent` 仅监听回环地址，Nginx 80 反代到 `127.0.0.1:3000`。
 - **中转**：因 `augur.badhope.top` 未在腾讯云备案，域名解析到香港节点（野草云），由香港 Nginx 做 443 TLS 终结（Let's Encrypt 自动续期）后回源腾讯云；回源时改写 `Host` 并用 `X-Forwarded-Host` 传递原始域名。裸 IP 作为应急入口保留。
-- **运维入口**：腾讯云 22 端口关闭，改由自动化助手（TAT）执行部署、诊断与重启，使用命令 `cmd-hamk0buz`（`augur-deploy-gitee`：Gitee 拉取、失败回退 GitCode，构建后检查 `127.0.0.1:3100/health` 与 `127.0.0.1:3000/api/health`）；旧命令 `cmd-pxd9r767` 因 GitHub 拉取失败不再使用。香港节点仍以密钥 SSH 管理（`ssh xingji`），只做 TLS 终结与反代，不保存 Augur 应用或数据；Nginx 改动前先 `nginx -t` 再 `systemctl reload nginx`。
+- **运维入口**：通过香港节点密钥 SSH 进入内网隧道，再以受限密钥登录腾讯云源站执行发布；只更新源站应用与重启 `augur-web` / `augur-agent`，不触碰香港应用文件与反代配置。发布后以 `https://augur.badhope.top/api/health` 与 Agent 内部 `/health` 版本回读验收。
 - **直连限制**：不要把 `augur.badhope.top` 直接解析到腾讯云源站；未备案域名访问 80 端口会被 DNSPod 拦截（302 到 `dnspod.qcloud.com/static/webblock.html`），443 未监听。裸 IP `http://119.29.75.145` 可按 IP Host 直连作为应急入口。

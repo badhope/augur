@@ -39,7 +39,7 @@ interface ProfileRow {
   createdAt: string
 }
 
-const { user, logout: signOut } = useCurrentUser()
+const { logout: signOut } = useCurrentUser()
 const { data: meRes, refresh: refreshMe } = await useFetch<{ ok: boolean; data: MePayload }>('/api/me')
 const me = computed(() => meRes.value?.data ?? null)
 
