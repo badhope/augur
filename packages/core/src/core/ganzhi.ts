@@ -27,6 +27,14 @@ export interface GanzhiSnapshot {
   dayWuxing: string
   /** 时支，如「午」 */
   hourBranch: string
+  /** 当前所处节气（已交节的最近一个），如「冬至」 */
+  solarTerm: string
+  /** 当前节气交节时间（中国标准时间） */
+  solarTermAt: string
+  /** 下一个节气，如「小寒」 */
+  nextSolarTerm: string
+  /** 下一个节气交节时间 */
+  nextSolarTermAt: string
 }
 
 const STEM_WUXING: Record<string, string> = {
@@ -57,6 +65,8 @@ export async function calculateGanzhi(date: string, time: string): Promise<Ganzh
     const lunar = solar.getLunar()
     const eight = lunar.getEightChar()
     const dayGan = eight.getDayGan()
+    const prevJieQi = lunar.getPrevJieQi(true)
+    const nextJieQi = lunar.getNextJieQi(true)
     return {
       date: `${y}-${m}-${d}`,
       time: `${pad2(hour)}:${pad2(minute)}`,
@@ -71,6 +81,10 @@ export async function calculateGanzhi(date: string, time: string): Promise<Ganzh
       dayGan,
       dayWuxing: STEM_WUXING[dayGan] ?? '',
       hourBranch: eight.getTimeZhi(),
+      solarTerm: prevJieQi?.getName() ?? '',
+      solarTermAt: prevJieQi?.getSolar().toYmdHms() ?? '',
+      nextSolarTerm: nextJieQi?.getName() ?? '',
+      nextSolarTermAt: nextJieQi?.getSolar().toYmdHms() ?? '',
     }
   } catch {
     return null
