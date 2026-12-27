@@ -1,6 +1,6 @@
 # Augur 产品深挖与功能路线（2026-12-27）
 
-> 对应版本：v0.11.0 · 正式入口 https://augur.badhope.top
+> 对应版本：v0.12.0 · 正式入口 https://augur.badhope.top
 
 这份文档回答三个问题：**现在有什么、观星台与问事模块应该补什么、下一步按什么顺序做**。原则是先补「事实—视角—验证」主闭环，再补装饰与扩展；不把演示壳写成已有能力。
 
@@ -32,7 +32,7 @@
 | 环境与背景 | 单层渐变 Shader 天空 + 星点 | 2048×1024 无缝星云全景穹顶（缓慢自转、渐显）；同一全景烘成 PMREM 环境贴图驱动金属/石材反射；保留原有渐变天空、星点、星座连线与旋涡星系 |
 | 物理效果 | 只靠数学函数正弦摆动 | 檐角悬灯单摆（重力回复 + 阻尼 + 风扰 + 共振冲击）；中心引力实时积分环绕微粒（粘滞阻尼，点击获径向冲量）；灵气带沿法线行波；偶发流星；浑天仪/相机弹簧阻尼与甩动角动量 |
 | 用户交互 | 仅鼠标视差 | 右侧观星区拖拽轨道旋转（松手弹性回正，甩动给环组角动量）；轻点触发「星盘共鸣」双脉冲环、日食增亮与悬灯摆动；竖排提示「拖动观星 · 点击共鸣」；移动端不干扰页面滚动 |
-| 性能与可访问性 | 低配/移动端固定 30fps 与较低 DPR | 保留低配/触屏降载；连续 90 帧慢于 ~34ms 自动下调像素比；首帧后异步升级贴图不阻塞 3D 首现；无 WebGL / reduce-motion / 上下文丢失回退新实拍图；历法 HUD 在 ≤1180px 隐藏 |
+| 性能与可访问性 | 低配/移动端固定 30fps 与较低 DPR | v0.12.0 独立轻量 WebGL 档（低面数几何、半分辨率程序化贴图/星云、1x DPR、约 30fps、无高清全景与 PMREM）；按 `deviceMemory`/`hardwareConcurrency`/`saveData` 选择，高画质档 30 帧窗口平均 > 38ms 自动运行期降档；首帧后异步升级贴图不阻塞 3D 首现；无 WebGL / reduce-motion（优先）/ 上下文丢失回退新实拍图；历法 HUD 在 ≤1180px 隐藏 |
 | 历法联动 | 只有静态交互提示 | v0.7.0：核心历法快照含当前/下一节气与交节时间；首页右侧 HUD 显示今日节气、四柱、日主五行、农历与下一节气；轮廓光随日主五行微调，交互提示并入 HUD |
 
 本轮回退图由最终 3D 场景实拍重新生成（1600×1040 / 960×624，AVIF + WebP），不保留历史海报。
@@ -50,7 +50,7 @@
 | 已落地 v0.8.0 | 排盘时间轴与合盘对比 | 排盘页已有单盘与保存，缺少长期结构视角 | 八字大运与十年流年时间轴（当前年高亮、流年十神）；紫微大限按岁排序并联动命盘宫位高亮；八字/紫微双盘结构并排（日主生克、四柱十神、同柱地支关系、五行计数差、命身宫、四化落宫、十二宫主星）；明确不做合婚评分与关系结论 |
 | 已落地 v0.9.0 | 报告长图导出 | 现有打印 / PDF 与只读分享，社交分享成本仍偏高 | 客户端纯 Canvas 生成 1080px 玄穹夜空长图（问题、盘面摘要、两师断语/行动建议、可验证断言、古籍引文、站点署名与回查入口）；模型白名单组装，不含出生日期/时刻/经度/档案姓名；弹窗预览并保存 PNG；报告页与只读分享页均可用 |
 | 已落地 v0.10.0 | 个人数据导出与账号注销 | 隐私闭环需要可携带、可删除 | 个人中心「数据与隐私」：导出账号名下档案/报告与追问/应验/票选/已存盘面为 JSON（解密后自有数据，不含内部列）；注销需勾选知晓并输入确认口令，事务内清理账号名下数据并写脱敏审计日志；管理员账号保护 |
-| P3 | 观星移动端轻量 WebGL 模式 | 低端手机回退静态图会失去交互 | 单独低面数/低分辨率材质档；根据 `deviceMemory` / 帧率自动选择；保持 `prefers-reduced-motion` 优先 |
+| 已落地 v0.12.0 | 观星移动端轻量 WebGL 模式 | 低端手机回退静态图会失去交互 | 独立轻量档：低面数几何（环带 48 段/台座 32 段/星点 420/微粒 32/山脉减半）、半分辨率程序化贴图与星云天穹、不加载高清 PBR/全景大图与 PMREM、1x DPR、约 30fps、隔帧更新微粒与灵气带；按 `deviceMemory`/`hardwareConcurrency`/`saveData` 初始选择；高画质档由独立 rAF 帧率探针按 30 帧窗口监测，平均 > 38ms 自动运行期降档；`prefers-reduced-motion` 仍最优先回退静态图 |
 
 ---
 
@@ -61,6 +61,12 @@
 - `apps/web/public/images/hero/*`：古铜 / 青石 PBR 贴图与星云全景（共约 266KB，首帧后异步加载）。
 - `apps/web/public/images/hero-3d-fallback*`：由最终 3D 场景实拍生成的新回退图。
 - `apps/web/tests/hero.test.ts`：新增贴图资源、环境反射与物理/交互回归检查。
+
+### v0.12.0 新增
+
+- `apps/web/app/utils/heroQuality.ts`：`resolveHeroQualityTier`（省流 / 内存 ≤4GB / 核心 ≤4 / 未知内存小屏触屏核心 ≤6 → `lite`）、`readHeroDeviceProfile`、`HERO_LITE_FRAME_INTERVAL=28`、`HERO_LITE_FPS_SAMPLE=30`、`HERO_LITE_FPS_THRESHOLD_MS=38`、`shouldEnableRuntimeLite`。
+- `apps/web/app/components/HeroCosmos3D.vue`：接入 `qualityTier` / `runtimeLite`；轻量档几何分段 helper `seg`、纹理画布自动半分辨率且各向异性 1、省流材质不绑 bump、无点光源 frontWarm / 平台灯、低分辨率程序化星云天穹 `makeLiteNebulaTexture`、星点 420 / 亮星 10 / 微粒 32 / 流星 1 / 无星座连线 / 山脉采样 88→40 / 灵气带管段 160→64 / 日食与太极分段减半；高画质档跳过 `upgradeHeroTextures`；`data-quality` / `data-quality-reason` 标记（device / fps）；`perfProbe` 2.2s 稳定期后 30 帧窗口监测，超阈值 `applyRuntimeLite('fps')` 降 1x DPR、约 30fps、`scene.environment=null`、隐藏星系/星云穹顶/星座/流星/部分云雾，隔帧更新微粒与灵气带；`onResize` 通过 `pixelRatioCap()` 保持档位；`visibilitychange` 重置探针窗口；卸载清理探针。
+- `apps/web/tests/hero-quality.test.ts`：新增 3 项（设备分档规则、帧率探针阈值、组件接入与 reduce-motion 优先级）。
 
 ### v0.11.0 新增
 
@@ -122,4 +128,5 @@
 - v0.9.0：报告页与只读分享页均可生成 1080×约 3900 脱敏长图并下载 PNG；模型 JSON 不含出生日期/时刻/经度/档案姓名；预览弹窗桌面与 390px 手机端无溢出；共 322 项测试与构建通过。
 - v0.10.0：桌面与 390px 手机端个人中心「数据与隐私」卡片与注销弹窗无横向溢出；导出 JSON 含档案/报告/追问/应验/票选/盘面计数且不含 `visitorId` / `voterKey` / `matchEnc` 等内部列；注销按钮在勾选知晓且口令完全等于「注销我的账号」前保持禁用；注销后数据库账号名下各表清空、`audit_logs` 有 `account.export` / `account.delete` 且不含邮箱/生日 PII、旧会话/旧密码/旧分享链接失效；共 323 项测试与构建通过。
 - v0.11.0：匿名书架仅本机且选中正文弹出登录提示；登录后本机匿名收藏/进度自动合并上云，第二设备同账号拉取书架并新增收藏后第一设备刷新可同步；章节拖选创建青玉/朱砂/鎏金划线（仅划线或写笔记）、搜索命中与划线同屏、点击划线查看改色改笔记、二次确认删除、本章笔记面板跳转均通过；服务端重叠返回 409、非法偏移 400、未登录 401、他人 PATCH/DELETE 404；导出包含 `libraryShelf` 与 `annotations`，注销后 `library_shelves`/`chapter_annotations` 清空；桌面 1440 与手机 390 无横向溢出，共 333 项测试与构建通过。
+- v0.12.0：高配桌面初始 `data-quality=high` 并加载 6 张高清 PBR/星云贴图；`deviceMemory=4` 的 390px 触屏设备初始 `data-quality=lite`、`qualityReason=device`、1x 画布（390×470），不请求任何 `/images/hero/` 高清大图，场景仍可动画；模拟重帧时高画质档自动降为 `data-quality=lite`、`qualityReason=fps`，画布像素比 1.15→1、仍持续动画；`prefers-reduced-motion` 低内存设备仍直接回退 `hero-3d-fallback` 静态图且无 3D canvas；四种模式均 0 console error、无横向溢出；共 336 项测试与构建通过。
 - `--disable-webgl` 与 `prefers-reduced-motion` 回退新实拍图，不出现旧资源请求。
