@@ -53,6 +53,13 @@ export const ChartCompareSchema = z.object({
   b: ChartBaziSchema,
 })
 
+/** 账号注销二次确认口令：前后端共用同一文案，避免误操作 */
+export const ACCOUNT_DELETE_CONFIRM = '注销我的账号'
+
+export const AccountDeleteSchema = z.object({
+  confirm: z.literal(ACCOUNT_DELETE_CONFIRM),
+})
+
 export const ORACLE_THEMES = [
   { value: 'general', label: '随缘', hint: '不设主题，只看此刻气象' },
   { value: 'career', label: '前程', hint: '工作、选择与行动' },

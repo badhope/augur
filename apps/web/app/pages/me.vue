@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ACCOUNT_DELETE_CONFIRM } from '@augur/shared'
 import { parseLongitudeInput } from '~/utils/form'
 import { queryReadingRows, type ReadingSort } from '~/utils/readings'
 
@@ -6,7 +7,7 @@ useHead({
   title: '我的 · 档案与问事记录',
   meta: [
     { name: 'robots', content: 'noindex, nofollow' },
-    { name: 'description', content: '个人中心：查看问事报告、应验回填进度、加密保存的出生档案与已存盘面。' },
+    { name: 'description', content: '个人中心：查看问事报告、应验回填进度、加密保存的出生档案与已存盘面；支持导出个人数据与注销账号。' },
   ],
 })
 
@@ -19,6 +20,7 @@ interface MeStats {
 interface MePayload {
   user: { id: string; name: string; email: string; role: string; createdAt: string | null } | null
   stats: MeStats
+  owned?: { readings: number; followups: number; claims: number; profiles: number; savedCharts: number }
 }
 interface ReadingRow {
   id: string
@@ -39,9 +41,11 @@ interface ProfileRow {
   createdAt: string
 }
 
+const route = useRoute()
 const { logout: signOut } = useCurrentUser()
 const { data: meRes, refresh: refreshMe } = await useFetch<{ ok: boolean; data: MePayload }>('/api/me')
 const me = computed(() => meRes.value?.data ?? null)
+const accountDeleted = computed(() => route.query.deleted === '1')
 
 const readings = ref<ReadingRow[]>([])
 const profiles = ref<ProfileRow[]>([])
@@ -97,6 +101,87 @@ async function logout() {
   await signOut()
   await refreshMe()
   await navigateTo('/')
+}
+
+/* 数据与隐私：导出 / 注销 */
+interface AccountExportSummary {
+  counts: {
+    readings: number
+    followups: number
+    claims: number
+    votes: number
+    shares: number
+    profiles: number
+    savedCharts: number
+  }
+}
+const exporting = ref(false)
+const exportNotice = ref('')
+const exportError = ref('')
+
+async function exportMyData() {
+  if (exporting.value || !me.value?.user) return
+  exporting.value = true
+  exportNotice.value = ''
+  exportError.value = ''
+  try {
+    const res = await $fetch<{ ok: boolean; data: AccountExportSummary & Record<string, unknown> }>('/api/account/export')
+    const payload = res.data
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `augur-account-export-${new Date().toISOString().slice(0, 10)}.json`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 2000)
+    const c = payload.counts
+    exportNotice.value = `已导出：档案 ${c.profiles} 份、报告 ${c.readings} 份、追问 ${c.followups} 条、应验记录 ${c.claims} 条、票选 ${c.votes} 条、已存盘面 ${c.savedCharts} 张。文件含解密后的个人内容，请妥善保管。`
+  } catch (error) {
+    exportError.value = errorMessage(error, '导出失败，请稍后再试')
+  } finally {
+    exporting.value = false
+  }
+}
+
+const deleteOpen = ref(false)
+const deletePhrase = ref('')
+const deleteAcknowledged = ref(false)
+const deleteBusy = ref(false)
+const deleteError = ref('')
+const deleteCanSubmit = computed(
+  () => deleteAcknowledged.value && deletePhrase.value.trim() === ACCOUNT_DELETE_CONFIRM && !deleteBusy.value,
+)
+
+function openDeleteDialog() {
+  deletePhrase.value = ''
+  deleteAcknowledged.value = false
+  deleteError.value = ''
+  deleteOpen.value = true
+}
+
+function closeDeleteDialog() {
+  if (deleteBusy.value) return
+  deleteOpen.value = false
+}
+
+async function confirmDeleteAccount() {
+  if (!deleteCanSubmit.value) return
+  deleteBusy.value = true
+  deleteError.value = ''
+  try {
+    await $fetch('/api/account/delete', { method: 'POST', body: { confirm: deletePhrase.value.trim() } })
+    try {
+      await signOut()
+    } catch {
+      /* 账号已删除，旧会话自然失效 */
+    }
+    window.location.assign('/me?deleted=1')
+  } catch (error) {
+    deleteError.value = errorMessage(error, '注销失败，请稍后再试')
+    deleteBusy.value = false
+  }
 }
 
 /* 出生档案表单 */
@@ -275,6 +360,13 @@ async function revokeReadingShare(row: ReadingRow) {
       <NuxtLink to="/login" class="btn btn-primary btn-sm">登录 / 注册</NuxtLink>
     </div>
 
+    <div v-if="accountDeleted" class="notice-box info account-deleted-notice" style="margin-bottom: 28px">
+      <div>
+        <strong>账号已注销。</strong>名下的出生档案、问事报告与追问、应验记录、票选与已存盘面已删除；当前设备未绑定账号的匿名记录不随账号删除。
+      </div>
+      <NuxtLink to="/" class="btn btn-outline btn-sm">回首页</NuxtLink>
+    </div>
+
     <!-- 指标卡 -->
     <div class="stat-grid" style="margin-bottom: 28px">
       <NuxtLink to="/me" class="stat-card">
@@ -445,7 +537,7 @@ async function revokeReadingShare(row: ReadingRow) {
     </div>
 
     <!-- 账号 -->
-    <section v-if="me?.user" class="card card-pad" style="margin-bottom: 56px">
+    <section v-if="me?.user" class="card card-pad" style="margin-bottom: 20px">
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap">
         <div>
           <p class="eyebrow">账号</p>
@@ -460,5 +552,100 @@ async function revokeReadingShare(row: ReadingRow) {
         </div>
       </div>
     </section>
+
+    <!-- 数据与隐私 -->
+    <section v-if="me?.user" class="privacy-section">
+      <div class="section-head" style="margin-bottom: 14px">
+        <div>
+          <p class="eyebrow">隐私与可携带</p>
+          <h2 class="section-title" style="font-size: 24px">数据与隐私</h2>
+          <p class="form-hint" style="margin-top: 4px">只处理当前登录账号名下的数据；导出文件包含解密后的个人内容，请自行妥善保管。</p>
+        </div>
+      </div>
+      <div class="privacy-grid">
+        <article class="privacy-card">
+          <h3>导出我的数据</h3>
+          <p>把账号名下可携带的数据整理成一份 JSON 文件下载：</p>
+          <ul class="privacy-list">
+            <li>出生档案：称呼、性别、日期、时间、经度与同意时间</li>
+            <li>问事报告：问题、盘面事实、两师回答、引文、追问与分享状态</li>
+            <li>应验记录、票选记录与已保存盘面</li>
+          </ul>
+          <div class="privacy-actions">
+            <button type="button" class="btn btn-primary btn-sm" :disabled="exporting" @click="exportMyData">
+              {{ exporting ? '正在整理数据…' : '导出 JSON 数据包' }}
+            </button>
+          </div>
+          <p v-if="exportNotice" class="status-message success" style="margin-top: 10px">{{ exportNotice }}</p>
+          <p v-if="exportError" class="status-message error" style="margin-top: 10px">{{ exportError }}</p>
+        </article>
+
+        <article class="privacy-card is-danger">
+          <h3>注销账号</h3>
+          <p>注销会永久删除账号本身，以及名下的全部数据，操作不可恢复：</p>
+          <ul class="privacy-list">
+            <li>出生档案、已保存盘面与登录凭据</li>
+            <li>问事报告、同一盘追问与只读分享链接</li>
+            <li>应验记录与票选记录（公开榜单票数随之变化）</li>
+          </ul>
+          <div class="privacy-actions">
+            <button type="button" class="btn btn-outline btn-sm privacy-danger-btn" @click="openDeleteDialog">注销账号…</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <Teleport to="body">
+      <div
+        v-if="deleteOpen"
+        class="delete-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="delete-account-title"
+        @click.self="closeDeleteDialog"
+      >
+        <div class="delete-modal-card">
+          <header class="delete-modal-head">
+            <div>
+              <p class="eyebrow">不可恢复的操作</p>
+              <h3 id="delete-account-title">确认注销账号</h3>
+            </div>
+            <button type="button" class="poster-close" aria-label="关闭注销确认" :disabled="deleteBusy" @click="closeDeleteDialog">✕</button>
+          </header>
+          <div class="delete-modal-body">
+            <p>即将永久删除账号 <strong>{{ me?.user?.email }}</strong> 及其名下数据：</p>
+            <ul class="privacy-list">
+              <li>{{ me?.owned?.profiles ?? me?.stats.profiles ?? 0 }} 份出生档案</li>
+              <li>{{ me?.owned?.readings ?? 0 }} 份问事报告{{ me?.owned?.followups ? `（含 ${me.owned.followups} 条追问）` : '' }}及只读分享链接</li>
+              <li>{{ me?.owned?.claims ?? me?.stats.claims?.total ?? 0 }} 条应验记录与票选记录（公开榜单票数随之变化）</li>
+              <li>{{ me?.owned?.savedCharts ?? me?.stats.savedCharts ?? 0 }} 张已保存盘面与登录凭据</li>
+            </ul>
+            <p class="form-hint">当前设备未绑定账号的匿名记录不随账号删除。以上数据删除后无法恢复。</p>
+            <label class="form-check" style="margin-top: 12px">
+              <input v-model="deleteAcknowledged" type="checkbox" :disabled="deleteBusy" />
+              <span>我已知晓账号注销后名下数据将永久删除且不可恢复，并确认继续。</span>
+            </label>
+            <div class="field" style="margin-top: 12px">
+              <label class="field-label" for="delete-confirm-phrase">请输入「{{ ACCOUNT_DELETE_CONFIRM }}」完成二次确认</label>
+              <input
+                id="delete-confirm-phrase"
+                v-model="deletePhrase"
+                class="input"
+                autocomplete="off"
+                :disabled="deleteBusy"
+                :placeholder="ACCOUNT_DELETE_CONFIRM"
+              />
+            </div>
+            <p v-if="deleteError" class="status-message error" role="alert" style="margin-top: 10px">{{ deleteError }}</p>
+          </div>
+          <footer class="delete-modal-actions">
+            <button type="button" class="btn btn-outline btn-sm" :disabled="deleteBusy" @click="closeDeleteDialog">取消</button>
+            <button type="button" class="btn btn-sm delete-confirm-btn" :disabled="!deleteCanSubmit" @click="confirmDeleteAccount">
+              {{ deleteBusy ? '正在注销…' : '永久注销账号' }}
+            </button>
+          </footer>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>

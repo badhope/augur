@@ -1,6 +1,8 @@
 import { describe, expect, it, beforeEach } from 'vitest'
 import { decryptJson, decryptText, encryptJson, encryptText, hashIdentity, newId, safeEqual } from '../server/utils/crypto'
 import {
+  ACCOUNT_DELETE_CONFIRM,
+  AccountDeleteSchema,
   BirthSchema,
   ChartCompareSchema,
   ClaimUpdateSchema,
@@ -113,6 +115,14 @@ describe('共享契约与中文标签', () => {
     expect(ChartCompareSchema.safeParse({ mode: 'meihua', a, b }).success).toBe(false)
     expect(ChartCompareSchema.safeParse({ mode: 'bazi', a }).success).toBe(false)
     expect(ChartCompareSchema.safeParse({ mode: 'bazi', a: { ...a, longitude: 200 }, b }).success).toBe(false)
+  })
+
+  it('账号注销必须输入完全一致的确认口令', () => {
+    expect(ACCOUNT_DELETE_CONFIRM).toBe('注销我的账号')
+    expect(AccountDeleteSchema.safeParse({ confirm: '注销我的账号' }).success).toBe(true)
+    expect(AccountDeleteSchema.safeParse({ confirm: '注销' }).success).toBe(false)
+    expect(AccountDeleteSchema.safeParse({ confirm: '注销我的账号 ' }).success).toBe(false)
+    expect(AccountDeleteSchema.safeParse({}).success).toBe(false)
   })
 
   it('票选与应验回填状态只接受白名单值', () => {
