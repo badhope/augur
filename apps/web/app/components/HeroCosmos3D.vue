@@ -5,8 +5,17 @@
 <script setup lang="ts">
 import * as THREE from 'three'
 
+const props = defineProps<{ wuxing?: string }>()
 const emit = defineEmits<{ ready: []; unavailable: [] }>()
 const hostRef = ref<HTMLDivElement | null>(null)
+/** 今日日主五行 → 轮廓光色：让观星台与当天历法轻微联动，不破坏玄夜主色 */
+const WUXING_RIM_ACCENT: Record<string, number> = {
+  木: 0x8fd6a7,
+  火: 0xf08a5b,
+  土: 0xe0b56a,
+  金: 0xe9e2cf,
+  水: 0x7fbfe8,
+}
 
 const ready = ref(false)
 
@@ -1808,6 +1817,8 @@ function setupScene(host: HTMLElement) {
   keyLight.position.set(-5, 7, 6)
   scene.add(keyLight)
   const rimLight = new THREE.DirectionalLight(0xe5a25f, 2.2)
+  const accent = props.wuxing ? WUXING_RIM_ACCENT[props.wuxing] : undefined
+  if (accent) rimLight.color.setHex(accent)
   rimLight.position.set(5, 3, -4)
   scene.add(rimLight)
   const frontWarm = new THREE.PointLight(0xffb070, 5, 7, 2)

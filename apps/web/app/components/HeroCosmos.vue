@@ -7,6 +7,7 @@
     <component
       :is="Scene3D"
       v-if="show3d && Scene3D"
+      :wuxing="wuxing"
       @ready="on3dReady"
       @unavailable="on3dUnavailable"
     />
@@ -31,13 +32,13 @@
       />
     </picture>
     <div class="hero-cosmos__veil"></div>
-    <span class="hero-cosmos__hint">拖动观星 · 点击共鸣</span>
   </div>
 </template>
 
 <script setup lang="ts">
 import type { Component } from 'vue'
 
+defineProps<{ wuxing?: string }>()
 const show3d = ref(false)
 const threeReady = ref(false)
 const fallback = ref(false)

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { KNOWLEDGE_ENTRIES, getKnowledgeCategory } from '@augur/shared'
 import { filterKnowledgeEntries } from '~/utils/knowledge'
+import { recentShelfReadings } from '~/utils/libraryShelf'
 import {
   BOOK_CATEGORIES,
   bookSubjectId,
@@ -40,6 +41,19 @@ const router = useRouter()
 const { data: booksRes } = await useFetch<{ ok: boolean; data: { totalChars: number; books: BookItem[] } }>('/api/library/books')
 const books = computed(() => booksRes.value?.data.books ?? [])
 const totalChars = computed(() => booksRes.value?.data.totalChars ?? 0)
+const { shelf: libraryShelf, ready: shelfReady } = useLibraryShelf()
+const recentReadings = computed(() =>
+  recentShelfReadings(libraryShelf.value, 3)
+    .map((entry) => ({ ...entry, book: books.value.find((book) => book.id === entry.bookId) ?? null }))
+    .filter((entry): entry is typeof entry & { book: BookItem } => Boolean(entry.book)),
+)
+const favoriteShelfBooks = computed(() =>
+  libraryShelf.value.favorites
+    .map((id) => books.value.find((book) => book.id === id))
+    .filter((book): book is BookItem => Boolean(book))
+    .slice(0, 4),
+)
+const hasShelf = computed(() => shelfReady.value && (recentReadings.value.length > 0 || favoriteShelfBooks.value.length > 0))
 
 const initialQuery = String(route.query.q ?? '')
 const activeView = ref<LibraryView>(
@@ -244,6 +258,39 @@ onMounted(() => {
 
     <!-- 书目总览 -->
     <section v-if="activeView === 'books'" class="library-view-panel" style="padding-bottom: 64px">
+      <section v-if="hasShelf" class="library-shelf-strip" aria-label="我的书架">
+        <div class="library-shelf-head">
+          <div>
+            <p class="eyebrow">我的书架</p>
+            <h2 class="section-title">接着读，或者回到收藏</h2>
+          </div>
+          <span class="tag tag-gold">仅保存在本机</span>
+        </div>
+        <div class="library-shelf-grid">
+          <NuxtLink
+            v-for="item in recentReadings"
+            :key="`recent-${item.bookId}`"
+            :to="`/library/${item.bookId}/${item.chapterId}`"
+            class="shelf-card shelf-card-recent"
+          >
+            <span class="shelf-card-tag">继续阅读</span>
+            <strong>{{ item.book.title }}</strong>
+            <span>{{ item.chapterTitle }}</span>
+            <em>{{ formatDateTime(item.updatedAt) }} 读过</em>
+          </NuxtLink>
+          <NuxtLink
+            v-for="book in favoriteShelfBooks"
+            :key="`fav-${book.id}`"
+            :to="book.firstChapter ? `/library/${book.id}/${book.firstChapter}` : `/library/${book.id}`"
+            class="shelf-card shelf-card-fav"
+          >
+            <span class="shelf-card-tag">收藏</span>
+            <strong>{{ book.title }}</strong>
+            <span>{{ book.author || '佚名' }} · {{ book.chapters }} 章</span>
+          </NuxtLink>
+        </div>
+      </section>
+
       <div class="library-category-block">
         <div class="category-bar" role="group" aria-label="按学问分类">
           <button
