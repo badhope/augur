@@ -188,6 +188,24 @@ CREATE TABLE IF NOT EXISTS "audit_logs" (
   "created_at" integer NOT NULL
 );
 CREATE INDEX IF NOT EXISTS "audit_created_idx" ON "audit_logs" ("created_at");
+
+CREATE TABLE IF NOT EXISTS "library_shelves" (
+  "user_id" text PRIMARY KEY NOT NULL REFERENCES "user"("id") ON DELETE cascade,
+  "payload_enc" text NOT NULL,
+  "updated_at" integer NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "chapter_annotations" (
+  "id" text PRIMARY KEY NOT NULL,
+  "user_id" text NOT NULL REFERENCES "user"("id") ON DELETE cascade,
+  "book_id" text NOT NULL,
+  "chapter_id" text NOT NULL,
+  "payload_enc" text NOT NULL,
+  "created_at" integer NOT NULL,
+  "updated_at" integer NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "chapter_annotations_user_chapter_idx" ON "chapter_annotations" ("user_id", "book_id", "chapter_id");
+CREATE INDEX IF NOT EXISTS "chapter_annotations_user_idx" ON "chapter_annotations" ("user_id", "updated_at");
 `
 
 /** 从当前目录向上寻找 monorepo 根，保证 dev / 构建 / 启动落在同一个数据库文件 */

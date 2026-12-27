@@ -1,4 +1,4 @@
-import { getDb, claims, profiles, readings, readingFollowups, savedCharts, eq, or, inArray, count, sql } from '@augur/db'
+import { getDb, claims, profiles, readings, readingFollowups, savedCharts, chapterAnnotations, eq, or, inArray, count, sql } from '@augur/db'
 import { getSessionUser } from '../utils/auth'
 import { apiOk, voterKeyOf } from '../utils/response'
 
@@ -31,7 +31,7 @@ export default defineEventHandler(async (event) => {
 
   let profileCount = 0
   let savedChartCount = 0
-  let owned = { readings: 0, followups: 0, claims: 0, profiles: 0, savedCharts: 0 }
+  let owned = { readings: 0, followups: 0, claims: 0, profiles: 0, savedCharts: 0, annotations: 0 }
   if (user) {
     profileCount = Number(
       db.select({ n: count() }).from(profiles).where(eq(profiles.userId, user.id)).get()?.n ?? 0,
@@ -59,12 +59,16 @@ export default defineEventHandler(async (event) => {
             .get()?.n ?? 0,
         )
       : Number(db.select({ n: count() }).from(readingFollowups).where(eq(readingFollowups.userId, user.id)).get()?.n ?? 0)
+    const ownedAnnotationCount = Number(
+      db.select({ n: count() }).from(chapterAnnotations).where(eq(chapterAnnotations.userId, user.id)).get()?.n ?? 0,
+    )
     owned = {
       readings: ownedReadingIds.length,
       followups: ownedFollowupCount,
       claims: ownedClaimCount,
       profiles: Number(profileCount),
       savedCharts: Number(savedChartCount),
+      annotations: ownedAnnotationCount,
     }
   }
 
