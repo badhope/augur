@@ -1,4 +1,4 @@
-import { calculateBazi } from '@augur/core'
+import { buildBaziTimeline, calculateBazi } from '@augur/core'
 import { ChartBaziSchema } from '@augur/shared'
 import { apiFail, apiOk, readJsonBody } from '../../utils/response'
 
@@ -10,5 +10,6 @@ export default defineEventHandler(async (event) => {
   }
   const result = await calculateBazi(parsed.data)
   if ('error' in result) apiFail(422, 'CHART_FAILED', result.error)
-  return apiOk(result)
+  const timeline = await buildBaziTimeline(result)
+  return apiOk({ ...result, timeline })
 })

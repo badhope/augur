@@ -1,67 +1,18 @@
 <script setup lang="ts">
 import { parseLongitudeInput } from '~/utils/form'
-useHead({
-  title: '排盘工作台 · 八字 / 紫微 / 梅花',
-  meta: [{ name: 'description', content: 'Augur 确定性排盘工作台：真太阳时八字四柱与大运、紫微十二宫与四化、梅花本互变卦与体用关系。' }],
-})
+import type {
+  BaziChart,
+  CompareResponse,
+  GenderValue,
+  ZiweiChart,
+  ZiweiDecadalStep,
+} from '~/utils/chartTypes'
+import { buildZiweiDecadalTimeline, defaultZiweiStepPalace } from '~/utils/chartTimeline'
 
-interface BaziPillar {
-  label: string
-  value: string
-  gan: string
-  zhi: string
-  wuxing: string
-  nayin: string
-  hideGan: string[]
-  shiShenGan: string
-  shiShenZhi: string[]
-}
-interface BaziChart {
-  date: string
-  time: string
-  dayMaster: string
-  dayMasterWuxing: string
-  pillars: BaziPillar[]
-  wuxing: Record<string, number>
-  luck?: {
-    forward: boolean
-    startYear: number
-    startMonth: number
-    startDay: number
-    current: { index: number; ganZhi: string; startYear: number; endYear: number; startAge: number; endAge: number } | null
-    pillars: Array<{ index: number; ganZhi: string; startYear: number; endYear: number; startAge: number; endAge: number }>
-  }
-  year?: { year: number; age: number; ganZhi: string }
-  fact: { kind: string; title: string; summary: string; fields: Record<string, string | number | string[]> }
-}
-interface ZiweiStar {
-  name: string
-  type: string
-  brightness?: string
-  mutagen?: string
-}
-interface ZiweiPalace {
-  name: string
-  heavenlyStem: string
-  earthlyBranch: string
-  isBodyPalace: boolean
-  majorStars: ZiweiStar[]
-  minorStars: ZiweiStar[]
-  decadal?: { range: [number, number] }
-}
-interface ZiweiChart {
-  solarDate: string
-  lunarDate: string
-  chineseDate: string
-  timeName: string
-  timeRange: string
-  fiveElementsClass: string
-  soul: string
-  body: string
-  palaces: ZiweiPalace[]
-  currentDecadal?: { palace: string; range: [number, number]; age: number } | null
-  fact: { kind: string; title: string; summary: string; fields: Record<string, string | number | string[]> }
-}
+useHead({
+  title: '排盘工作台 · 八字 / 紫微 / 梅花 / 合盘',
+  meta: [{ name: 'description', content: 'Augur 确定性排盘工作台：真太阳时八字四柱与大运流年时间轴、紫微十二宫与大限、梅花本互变卦、八字/紫微双盘结构对照。' }],
+})
 interface GuaView {
   lines: number[]
   name: string
@@ -99,6 +50,7 @@ const tabs = [
   { id: 'bazi', label: '子平八字', glyph: '命' },
   { id: 'ziwei', label: '紫微斗数', glyph: '星' },
   { id: 'meihua', label: '梅花易数', glyph: '卦' },
+  { id: 'compare', label: '合盘对比', glyph: '合' },
 ] as const
 type TabId = (typeof tabs)[number]['id']
 
@@ -106,16 +58,42 @@ const tab = ref<TabId>('bazi')
 const form = reactive({
   date: '1995-08-16',
   time: '14:30',
-  gender: 'female' as 'female' | 'male' | 'unknown',
+  gender: 'female' as GenderValue,
   longitude: '' as string | number,
 })
 const meihuaQuestion = ref('')
 
-const pending = reactive({ bazi: false, ziwei: false, meihua: false })
+interface ComparePersonForm {
+  date: string
+  time: string
+  gender: GenderValue
+  longitude: string | number
+}
+const compareMode = ref<'bazi' | 'ziwei'>('bazi')
+const compareForm = reactive<{ a: ComparePersonForm; b: ComparePersonForm }>({
+  a: { date: '1995-08-16', time: '14:30', gender: 'female', longitude: '' },
+  b: { date: '1992-11-03', time: '19:00', gender: 'male', longitude: '' },
+})
+const compareSides = [
+  { key: 'a' as const, seal: '甲', label: '甲方' },
+  { key: 'b' as const, seal: '乙', label: '乙方' },
+] as const
+const compareResult = ref<CompareResponse | null>(null)
+
+const pending = reactive({ bazi: false, ziwei: false, meihua: false, compare: false })
 const loading = computed(() => pending[tab.value] ?? false)
 const errorText = ref('')
 const bazi = ref<BaziChart | null>(null)
 const ziwei = ref<ZiweiChart | null>(null)
+const ziweiTimelineSteps = computed<ZiweiDecadalStep[]>(() => (ziwei.value ? buildZiweiDecadalTimeline(ziwei.value) : []))
+const selectedZiweiPalace = ref('')
+watch(
+  ziweiTimelineSteps,
+  (steps) => {
+    selectedZiweiPalace.value = defaultZiweiStepPalace(steps)
+  },
+  { immediate: true },
+)
 const meihua = ref<MeihuaResult | null>(null)
 const meihuaAt = ref<number>(0)
 
@@ -177,9 +155,47 @@ async function runMeihua() {
   }
 }
 
+function compareBirthPayload(person: ComparePersonForm, who: string) {
+  const longitude = parseLongitudeInput(person.longitude)
+  if (!longitude.ok) throw new Error(`${who}：${longitude.message}`)
+  return {
+    date: person.date,
+    time: person.time,
+    gender: person.gender,
+    ...(typeof longitude.value === 'number' ? { longitude: longitude.value } : {}),
+  }
+}
+
+async function runCompare() {
+  pending.compare = true
+  if (tab.value === 'compare') errorText.value = ''
+  try {
+    const a = compareBirthPayload(compareForm.a, '甲方')
+    const b = compareBirthPayload(compareForm.b, '乙方')
+    const res = await $fetch<{ ok: boolean; data: CompareResponse }>('/api/charts/compare', {
+      method: 'POST',
+      body: { mode: compareMode.value, a, b },
+    })
+    compareResult.value = res.data
+  } catch (error) {
+    compareResult.value = null
+    if (tab.value === 'compare') errorText.value = errorMessage(error, '合盘失败，请检查双方出生日期与时间')
+  } finally {
+    pending.compare = false
+  }
+}
+
+function setCompareMode(mode: 'bazi' | 'ziwei') {
+  if (compareMode.value === mode) return
+  compareMode.value = mode
+  errorText.value = ''
+  if (tab.value === 'compare') runCompare()
+}
+
 function runActive() {
   if (tab.value === 'bazi') return runBazi()
   if (tab.value === 'ziwei') return runZiwei()
+  if (tab.value === 'compare') return runCompare()
   return runMeihua()
 }
 
@@ -187,7 +203,14 @@ function switchTab(next: TabId, syncUrl = true) {
   if (tab.value !== next) {
     tab.value = next
     errorText.value = ''
-    const has = next === 'bazi' ? bazi.value : next === 'ziwei' ? ziwei.value : meihua.value
+    const has =
+      next === 'bazi'
+        ? bazi.value
+        : next === 'ziwei'
+          ? ziwei.value
+          : next === 'meihua'
+            ? meihua.value
+            : compareResult.value?.mode === compareMode.value
     if (!has) runActive()
   }
   if (syncUrl) router.replace({ query: next === 'bazi' ? {} : { tab: next } })
@@ -195,13 +218,14 @@ function switchTab(next: TabId, syncUrl = true) {
 
 function applyQueryTab() {
   const queryTab = String(route.query.tab ?? '')
-  const next: TabId = queryTab === 'ziwei' ? 'ziwei' : queryTab === 'meihua' ? 'meihua' : 'bazi'
+  const next: TabId =
+    queryTab === 'ziwei' ? 'ziwei' : queryTab === 'meihua' ? 'meihua' : queryTab === 'compare' ? 'compare' : 'bazi'
   if (tab.value !== next) switchTab(next, false)
 }
 
 onMounted(() => {
   const queryTab = String(route.query.tab ?? '')
-  if (queryTab === 'bazi' || queryTab === 'ziwei' || queryTab === 'meihua') tab.value = queryTab
+  if (queryTab === 'bazi' || queryTab === 'ziwei' || queryTab === 'meihua' || queryTab === 'compare') tab.value = queryTab
   if (form.date && form.time) runActive()
 })
 
@@ -281,7 +305,8 @@ onMounted(async () => {
 const hasChart = computed(() => {
   if (tab.value === 'bazi') return Boolean(bazi.value)
   if (tab.value === 'ziwei') return Boolean(ziwei.value)
-  return Boolean(meihua.value)
+  if (tab.value === 'meihua') return Boolean(meihua.value)
+  return false
 })
 
 async function saveChart() {
@@ -295,6 +320,7 @@ async function saveChart() {
     saveError.value = '当前还没有盘面，先排盘再保存。'
     return
   }
+  if (tab.value === 'compare') return
   saving.value = true
   try {
     const kind = tab.value
@@ -321,13 +347,11 @@ async function saveChart() {
   }
 }
 
-function loadSavedChart(item: SavedChart) {
+async function loadSavedChart(item: SavedChart) {
   tab.value = item.kind
   router.replace({ query: item.kind === 'bazi' ? {} : { tab: item.kind } })
   saveMessage.value = ''
   saveError.value = ''
-  if (item.kind === 'bazi' && item.result) bazi.value = item.result as BaziChart
-  if (item.kind === 'ziwei' && item.result) ziwei.value = item.result as ZiweiChart
   if (item.kind === 'meihua' && item.result) {
     meihua.value = item.result as MeihuaResult
     if (item.input && typeof item.input.question === 'string') meihuaQuestion.value = item.input.question
@@ -340,6 +364,19 @@ function loadSavedChart(item: SavedChart) {
     if (input.gender === 'female' || input.gender === 'male' || input.gender === 'unknown') form.gender = input.gender
     form.longitude = input.longitude !== undefined ? String(input.longitude) : ''
   }
+  if (item.kind === 'bazi' && item.result) {
+    bazi.value = item.result as BaziChart
+    // 旧存档可能没有时间轴：用已还原的出生信息重算一次，不改写已存盘面
+    if (!bazi.value.timeline?.steps?.length) {
+      try {
+        const res = await $fetch<{ ok: boolean; data: BaziChart }>('/api/charts/bazi', { method: 'POST', body: birthPayload() })
+        bazi.value = res.data
+      } catch {
+        /* 保留旧盘面，时间轴缺省 */
+      }
+    }
+  }
+  if (item.kind === 'ziwei' && item.result) ziwei.value = item.result as ZiweiChart
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
@@ -360,7 +397,7 @@ async function removeSaved(id: string) {
       <p class="breadcrumb"><NuxtLink to="/">首页</NuxtLink><span>/</span><span>排盘工作台</span></p>
       <h1 class="page-title">排盘工作台</h1>
       <p class="page-desc">
-        三套确定性内核都在本地计算：八字与紫微支持真太阳时校正，梅花按提问时刻与问题起卦。盘面只给事实，不直接下吉凶判词。
+        三套确定性内核都在本地计算：八字与紫微支持真太阳时校正，梅花按提问时刻与问题起卦；八字可展开大运流年时间轴，紫微可联动大限，也能并排对照两张盘的结构。盘面只给事实，不直接下吉凶判词。
       </p>
     </div>
 
@@ -381,7 +418,7 @@ async function removeSaved(id: string) {
           </button>
         </div>
 
-        <template v-if="tab !== 'meihua'">
+        <template v-if="tab === 'bazi' || tab === 'ziwei'">
           <h2 class="panel-title">{{ tab === 'bazi' ? '出生信息 · 八字' : '出生信息 · 紫微' }}</h2>
           <p class="panel-sub">默认填入一个示例盘（1995-08-16 14:30 女），改成你自己的信息即可。</p>
           <div class="field" style="margin-bottom: 14px">
@@ -409,6 +446,69 @@ async function removeSaved(id: string) {
           </button>
         </template>
 
+        <template v-else-if="tab === 'compare'">
+          <h2 class="panel-title">合盘 · 双盘对照</h2>
+          <p class="panel-sub">并排对照两人的四柱十神或十二宫主星；只列结构事实，不做合婚评分、不判断关系好坏。</p>
+          <div class="compare-mode-switch" role="group" aria-label="合盘系统">
+            <button
+              type="button"
+              class="compare-mode-btn"
+              :class="{ active: compareMode === 'bazi' }"
+              :aria-pressed="compareMode === 'bazi'"
+              @click="setCompareMode('bazi')"
+            >
+              八字合盘
+            </button>
+            <button
+              type="button"
+              class="compare-mode-btn"
+              :class="{ active: compareMode === 'ziwei' }"
+              :aria-pressed="compareMode === 'ziwei'"
+              @click="setCompareMode('ziwei')"
+            >
+              紫微合盘
+            </button>
+          </div>
+          <fieldset v-for="side in compareSides" :key="side.key" class="compare-person-field">
+            <legend><span class="compare-seal small">{{ side.seal }}</span>{{ side.label }}</legend>
+            <div class="compare-form-grid">
+              <div class="field">
+                <label class="field-label" :for="`compare-${side.key}-date`">出生日期</label>
+                <input :id="`compare-${side.key}-date`" v-model="compareForm[side.key].date" class="input" type="date" />
+              </div>
+              <div class="field">
+                <label class="field-label" :for="`compare-${side.key}-time`">出生时间</label>
+                <input :id="`compare-${side.key}-time`" v-model="compareForm[side.key].time" class="input" type="time" />
+              </div>
+              <div class="field">
+                <label class="field-label" :for="`compare-${side.key}-gender`">性别</label>
+                <select :id="`compare-${side.key}-gender`" v-model="compareForm[side.key].gender" class="select">
+                  <option value="female">女</option>
+                  <option value="male">男</option>
+                  <option value="unknown">不填</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" :for="`compare-${side.key}-lon`">经度<small>可选</small></label>
+                <input
+                  :id="`compare-${side.key}-lon`"
+                  v-model="compareForm[side.key].longitude"
+                  class="input"
+                  type="number"
+                  step="0.01"
+                  min="70"
+                  max="140"
+                  placeholder="如 116.40"
+                />
+              </div>
+            </div>
+          </fieldset>
+          <button type="button" class="btn btn-primary btn-block" :disabled="pending.compare" @click="runCompare">
+            {{ pending.compare ? '正在对照…' : `并排对照${compareMode === 'bazi' ? '八字' : '紫微'}双盘` }}
+          </button>
+          <p class="form-hint" style="margin-top: 10px">仅列盘面结构，不做合婚评分；合盘结果只展示在当前页，不写入已存盘面。</p>
+        </template>
+
         <template v-else>
           <h2 class="panel-title">梅花易数 · 起卦</h2>
           <p class="panel-sub">留空按此刻时辰起卦；写下具体问题，会按问题文本参与「因事起卦」，同一时刻问不同的事得到不同卦。</p>
@@ -423,7 +523,7 @@ async function removeSaved(id: string) {
 
         <div v-if="errorText" class="status-message error" style="margin-top: 14px">{{ errorText }}</div>
 
-        <div style="margin-top: 20px; padding-top: 16px; border-top: 1px dashed var(--line-soft)">
+        <div v-if="tab !== 'compare'" style="margin-top: 20px; padding-top: 16px; border-top: 1px dashed var(--line-soft)">
           <NuxtLink
             v-if="!user"
             :to="{ path: '/login', query: { redirect: route.fullPath } }"
@@ -502,7 +602,8 @@ async function removeSaved(id: string) {
             </div>
           </div>
 
-          <template v-if="bazi.luck?.pillars?.length">
+          <ChartBaziTimeline v-if="bazi.timeline?.steps?.length" :timeline="bazi.timeline" />
+          <template v-else-if="bazi.luck?.pillars?.length">
             <h4 style="margin-top: 22px; font-family: var(--font-serif); font-size: 18px; letter-spacing: 0.05em">大运排布</h4>
             <div class="luck-strip">
               <div
@@ -546,7 +647,7 @@ async function removeSaved(id: string) {
               v-for="(palace, index) in ziwei.palaces"
               :key="palace.name + index"
               class="palace-cell"
-              :class="{ soul: isSoulPalace(palace.name), 'body-palace': palace.isBodyPalace }"
+              :class="{ soul: isSoulPalace(palace.name), 'body-palace': palace.isBodyPalace, 'timeline-active': selectedZiweiPalace === palace.name }"
               :style="palaceStyle(index)"
             >
               <div class="palace-top">
@@ -582,6 +683,12 @@ async function removeSaved(id: string) {
               <span class="center-sub" style="margin-top: 4px">红框为命宫，金线为身宫；星曜庙旺与四化仅作结构参考，不作吉凶定论。</span>
             </div>
           </div>
+
+          <ChartZiweiTimeline
+            :steps="ziweiTimelineSteps"
+            :selected="selectedZiweiPalace"
+            @select="selectedZiweiPalace = $event"
+          />
         </template>
 
         <!-- 梅花结果 -->
@@ -655,8 +762,10 @@ async function removeSaved(id: string) {
           </div>
         </template>
 
+        <ChartCompareResult v-else-if="tab === 'compare' && compareResult" :result="compareResult" />
+
         <div v-else-if="!loading" class="empty-state">
-          <strong>填写左侧信息后开始排盘</strong>
+          <strong>{{ tab === 'compare' ? '填写双方出生信息后开始合盘' : '填写左侧信息后开始排盘' }}</strong>
           <p>结果会显示在这里，并标明每一项事实的来源与口径。</p>
         </div>
 

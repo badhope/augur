@@ -3,13 +3,13 @@
 > 先算事实，再谈选择。
 
 [![CI](https://github.com/badhope/augur/actions/workflows/ci.yml/badge.svg)](https://github.com/badhope/augur/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.7.0-c0392b)](https://github.com/badhope/augur/releases/tag/v0.7.0)
+[![Version](https://img.shields.io/badge/version-0.8.0-c0392b)](https://github.com/badhope/augur/releases/tag/v0.8.0)
 [![License](https://img.shields.io/badge/license-MIT-2c6e49)](LICENSE)
 [![Nuxt](https://img.shields.io/badge/Nuxt-4.x-00DC82)](https://nuxt.com)
 [![Mastra](https://img.shields.io/badge/Agent-Mastra-111827)](https://mastra.ai)
 [![StarBridge 星桥 · 本站帮点](https://starbridge.badhope.top/badge/5.svg)](https://starbridge.badhope.top/p/badhope/augur)
 
-**当前版本：** `0.7.0` · **运行环境：** Node.js ≥ 22.5 · **当前状态：** 已上线（https://augur.badhope.top）
+**当前版本：** `0.8.0` · **运行环境：** Node.js ≥ 22.5 · **当前状态：** 已上线（https://augur.badhope.top）
 
 Augur 是一个**独立 Web 平台**。名字取自古罗马的“观兆者、占卜师”，对应观象问事、先算事实的定位。平台以传统文化研究为底座：
 
@@ -32,8 +32,9 @@ Augur 是一个**独立 Web 平台**。名字取自古罗马的“观兆者、�
 - **v0.5.0**：继续深挖观星台与产品功能。新增 2048px 古铜（albedo / bump / roughness）与青石（albedo / bump）高清 PBR 贴图、2048×1024 无缝星云全景并烘成环境反射；新增檐角悬灯单摆、中心引力环绕微粒、灵气带波动、偶发流星、弹簧阻尼相机 / 环组、拖拽轨道视差与点击「星盘共鸣」脉冲；补自适应降载、加载失败回退与桌面/移动动效验收；新增 `docs/PRODUCT-AUDIT.md` 记录模块能力现状与优先级路线。
 - **v0.6.0**：补齐 P1 两项。**同一盘追问**：报告页新增「还有一层没问清？」区，沿用原报告生辰、盘面与两位先生，只换问题、不重排，每份报告最多 3 次；完整问答加密存入新表 `reading_followups`（不进公开分享与应验簿，只读查看时隐藏表单）；新增 `GET/POST /api/readings/:id/followups`，继续走安全网关与确定性读象。**应验提醒**：新增轻量 `GET /api/ledger/summary`，导航「手记」显示红点，应验簿菜单项与移动抽屉显示「N 条近 7 天到期 / 已逾期」。
 - **v0.7.0**：**观星台历法联动**：核心历法快照新增当前节气、下一节气与交节时间；首页观星台右侧新增今日天文历法 HUD（节气、四柱、日主五行、农历与下一节气），3D 轮廓光随当日日主五行微调；交互提示并入 HUD。**古籍书架**：典籍阅览室新增本机「我的书架」——收藏书目与最近阅读进度，章节页可一键收藏，继续阅读直达上次章节；纯本地存储，不上传服务端。
+- **v0.8.0**：**排盘时间轴与合盘对比**。八字结果新增「九步大运 × 十年流年」时间轴：大运节点可点选，当前大运/流年高亮，流年标干支与日主十神；紫微新增「十二宫大限」时间轴，按年龄排序并可联动高亮命盘宫位。排盘工作台新增「合盘对比」页签与导航入口：八字合盘并排日主生克、四柱十神、同柱地支合冲害与五行计数差；紫微合盘并排命身宫、五行局、四化落宫与十二宫主星；只列结构，不做合婚评分或吉凶判断。
 
-当前版本：`0.7.0`。正式入口为 **https://augur.badhope.top**。应用与 SQLite 运行在腾讯云轻量应用服务器，香港节点做 TLS 终结与反向代理；域名直连腾讯云会被未备案拦截，因此不直接解析到源站。
+当前版本：`0.8.0`。正式入口为 **https://augur.badhope.top**。应用与 SQLite 运行在腾讯云轻量应用服务器，香港节点做 TLS 终结与反向代理；域名直连腾讯云会被未备案拦截，因此不直接解析到源站。
 
 ---
 
@@ -46,7 +47,7 @@ Augur 是一个**独立 Web 平台**。名字取自古罗马的“观兆者、�
 | `/oracle` | 摇签小玩：16 支原创签文 + 梅花报数起卦，按问题主题与问法给出玄学口吻的「签落你事」与可行一步；娱乐向、不登录、不存记录 |
 | `/reading/:id` | 报告：盘面速览、两师页签（断语 / 行动建议 / 可验断言 + 折叠盘面事实与古籍）、**同一盘追问（最多 3 次，仅自己可见）**、双栏引文、投票、AI 会诊补充；本人可生成或撤销只读分享链接 |
 | `/s/:token` | 报告只读分享页：凭随机令牌阅读脱敏报告，不开放投票与修改 |
-| `/chart` | 排盘工作台：八字 / 紫微 / 梅花，支持 `?tab=bazi\|ziwei\|meihua` 直达并保存、载入盘面 |
+| `/chart` | 排盘工作台：八字 / 紫微 / 梅花，支持 `?tab=bazi\|ziwei\|meihua\|compare` 直达并保存、载入盘面；八字含大运流年时间轴、紫微含大限联动时间轴，合盘对比支持八字/紫微双盘结构并排 |
 | `/library`、`/library/:book`、`/library/:book/:chapter` | 典籍阅览室：按子平 / 紫微 / 易占 / 三式 / 相法 / 医理六门分类，书目与全文检索双视图、引文定位与分章阅读；本机「我的书架」支持收藏书目、继续阅读与最近进度 |
 | `/knowledge`、`/knowledge/:slug` | 知识库：13 条可回查词条、6 大分类、白话解释、三点要点、常见误读与古籍原文 |
 | `/masters` | 三师介绍与公开榜单（ELO + 威尔逊下界，样本不足明确标注） |
