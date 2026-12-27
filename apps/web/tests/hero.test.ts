@@ -39,3 +39,42 @@ describe('首页主视觉只保留新 3D 场景（v0.3.1）', () => {
     expect(css).not.toContain('hero-cosmos__dust')
   })
 })
+
+describe('观星台高清材质、背景与物理交互（v0.5.0）', () => {
+  const sceneSource = () => readFileSync(resolve(root, 'app/components/HeroCosmos3D.vue'), 'utf8')
+
+  it('高清 PBR 贴图与星云全景资源存在且被 3D 场景引用', () => {
+    const files = [
+      'bronze-albedo.webp',
+      'bronze-bump.webp',
+      'bronze-rough.webp',
+      'stone-albedo.webp',
+      'stone-bump.webp',
+      'sky-nebula.webp',
+    ]
+    const source = sceneSource()
+    for (const file of files) {
+      expect(existsSync(resolve(root, 'public/images/hero', file)), file).toBe(true)
+      expect(source, file).toContain(file)
+    }
+  })
+
+  it('星云背景接入环境反射，避免金属只剩塑料高光', () => {
+    const source = sceneSource()
+    expect(source).toContain('PMREMGenerator')
+    expect(source).toContain('scene.environment')
+    expect(source).toContain('buildNebulaDome')
+  })
+
+  it('场景包含单摆悬灯、引力微粒、能量带波动与点击共振等物理/交互实现', () => {
+    const source = sceneSource()
+    for (const token of ['hangingLanterns', 'orbitMotes', 'ribbonWaves', 'triggerPulse', 'onHeroPointerDown', 'updateMeteors', 'qualityReduced']) {
+      expect(source, token).toContain(token)
+    }
+    const hero = readFileSync(resolve(root, 'app/components/HeroCosmos.vue'), 'utf8')
+    expect(hero).toContain('hero-cosmos__hint')
+    const css = readFileSync(resolve(root, 'app/assets/css/xuanqiong.css'), 'utf8')
+    expect(css).toContain('.hero-cosmos__hint')
+    expect(css).toContain('prefers-reduced-motion')
+  })
+})

@@ -31,6 +31,7 @@
       />
     </picture>
     <div class="hero-cosmos__veil"></div>
+    <span class="hero-cosmos__hint">拖动观星 · 点击共鸣</span>
   </div>
 </template>
 
