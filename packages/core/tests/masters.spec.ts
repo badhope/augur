@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { listLeaderboard } from '@/arena/store'
 import { ACTIVE_MASTERS, MASTERS, masterById } from '@/masters/registry'
 
 describe('大师方法卡', () => {
@@ -17,6 +16,6 @@ describe('大师方法卡', () => {
     expect(ACTIVE_MASTERS.length).toBeGreaterThanOrEqual(2)
     for (const master of ACTIVE_MASTERS) expect(master.kernel).not.toBe('none')
     expect(MASTERS.filter((master) => master.status === 'planned').every((master) => master.kernel === 'none')).toBe(true)
-    expect(listLeaderboard().map((row) => row.masterId).sort()).toEqual(ACTIVE_MASTERS.map((m) => m.id).sort())
+    expect(ACTIVE_MASTERS.map((master) => master.id).sort()).toEqual(['meihua', 'ziping', 'ziwei'])
   })
 })

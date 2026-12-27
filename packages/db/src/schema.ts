@@ -261,9 +261,3 @@ export const schema = {
   usageEvents,
   auditLogs,
 }
-
-export type DbUser = typeof user.$inferSelect
-export type DbReading = typeof readings.$inferSelect
-export type DbClaim = typeof claims.$inferSelect
-export type DbArticle = typeof articles.$inferSelect
-export type DbSavedChart = typeof savedCharts.$inferSelect

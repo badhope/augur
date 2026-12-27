@@ -10,6 +10,7 @@ import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getChapter, getManifest, resolveBooks, searchCorpus, searchCorpusBalanced, simplifyAsync } from '@/data/corpus'
 import { KNOWLEDGE_ENTRIES } from '../../shared/src/knowledge'
+import { citationFor } from '@/engine/voices'
 
 /**
  * 读 public/corpus 而不是 dist：public 是部署产物本身（要提交进仓库），
@@ -57,25 +58,20 @@ describe('典籍阅览室数据层', () => {
     expect(resolveBooks(m, '不存在的书')).toEqual([])
   })
 
-  it('断语引用的每句 canon 原文都能在其标定的书里搜到', async () => {
-    const { STATEMENTS } = await import('@/engine/resonance')
-    const canon = STATEMENTS.filter((s) => s.source?.kind === 'canon' && s.source.quote)
-    expect(canon.length).toBeGreaterThanOrEqual(20)
-
+  it('三门本门总纲引文都能在其标定的书里逐字搜到', async () => {
     const m = await getManifest()
     const missing: string[] = []
-    for (const s of canon) {
-      const bookTitle = s.source!.book!
-      const books = resolveBooks(m, bookTitle)
+    for (const kernel of ['bazi', 'meihua', 'ziwei'] as const) {
+      const citation = citationFor(kernel)!
+      const books = resolveBooks(m, citation.book)
       if (!books.length) {
-        missing.push(`${s.id}: 站内无《${bookTitle}》（补书或加 book-aliases.json 别名）`)
+        missing.push(`${kernel}: 站内无《${citation.book}》`)
         continue
       }
-      // 引文可能带省略号分段，逐段核
-      const segs = s.source!.quote!.split(/[…]+/).map((x) => x.trim()).filter((x) => x.length >= 4)
+      const segs = citation.quote.split(/[…]+/).map((x) => x.trim()).filter((x) => x.length >= 4)
       for (const seg of segs) {
         const hits = await searchCorpus(seg, books.map((b) => b.id), 1)
-        if (!hits.length) missing.push(`${s.id}: 《${bookTitle}》里搜不到「${seg}」`)
+        if (!hits.length) missing.push(`${kernel}: 《${citation.book}》里搜不到「${seg}」`)
       }
     }
     expect(missing).toEqual([])
@@ -147,12 +143,10 @@ describe('典籍阅览室数据层', () => {
   })
 
   it('转简体只在需要时发生，且不改数据本身', async () => {
-    const { LIBRARY } = await import('@/engine/statements.library')
-    const canon = LIBRARY.find((s) => s.source?.kind === 'canon' && s.source.quote)!
-    const s = await simplifyAsync(canon.source!.quote!)
-    expect(s.length).toBe(canon.source!.quote!.length) // 等长替换，不吞字
-    if (/[⿰龘]/.test('')) throw new Error('never')
-    expect(s === canon.source!.quote).toBe(false) // 确实做了繁→简
+    const quote = citationFor('bazi')!.quote
+    const s = await simplifyAsync(quote)
+    expect(s.length).toBe(quote.length) // 等长替换，不吞字
+    expect(s).not.toBe(quote) // 确实做了繁→简
   })
   it('章节标题已替换为真实篇名，且 manifest 与正文文件顺序一致', async () => {
     const manifest = await getManifest()

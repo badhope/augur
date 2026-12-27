@@ -16,7 +16,7 @@ import { apiFail, getVisitorId, voterKeyOf } from './response'
 import type { ReadingCreateInput } from '@augur/shared'
 
 /** 依据是否提供生辰，选择不同门派的组合；同一问题 + 日期得到稳定结果，便于复盘 */
-export function pickMasterPair(request: AskRequest, dateKey = new Date().toISOString().slice(0, 10)): [MasterId, MasterId] {
+function pickMasterPair(request: AskRequest, dateKey = new Date().toISOString().slice(0, 10)): [MasterId, MasterId] {
   const pool: Array<[MasterId, MasterId]> = request.birth
     ? [
         ['ziping', 'ziwei'],

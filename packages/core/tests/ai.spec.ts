@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { localAnswer } from '@/ai/offline'
-import { parseAnswer, parseSections } from '@/ai/parse'
+import { parseAnswer } from '@/ai/parse'
 import type { ChartFact } from '@/contract/reading'
 import { masterById } from '@/masters/registry'
 
@@ -22,17 +22,27 @@ describe('本地模式透明边界', () => {
   })
 
   it('结构化回答能解析断语、引用和带日期断言', () => {
-    const text = ['## 盘', '- 日主：丙火', '## 断', '先看事实。', '## 据', '> 《滴天髓》通神论：「行之始而進」', '## 验', '- [2026-12-31] 回看一次具体行动', '## 行', '本周完成一个小动作。'].join('\n')
+    const text = ['## 盘', '- 日主：丙火', '## 断', '先看事实。', '## 据', '> 《滴天髓》通神论：「行之始而進」', '## 验', '- [截止 2026-12-31] 回看一次具体行动', '## 行', '本周完成一个小动作。'].join('\n')
     const answer = parseAnswer(text, 'ziping', [], 'local', 'match-1', 100)
-    expect(parseSections(text)).toHaveLength(5)
+    expect(answer.sections).toHaveLength(5)
     expect(answer.citations).toHaveLength(1)
     expect(answer.claims[0]?.dueAt).toBe(new Date('2026-12-31T23:59:59').getTime())
   })
 
-  it('用不到古籍时不强行补门派总纲凑数', () => {
-    const answer = localAnswer(masterById('meihua')!, { question: '我是否应该主动寻找新机会？', domain: 'career', askedAt: 1_735_689_600_000 }, [fact], 1)
-    const forcedAnchors = ['占卜之道，要變通', '剛柔之道', '祿逢沖破']
-    expect(answer.citations.some((citation) => forcedAnchors.some((quote) => citation.text.includes(quote)))).toBe(false)
+  it('缺盘时不假装排盘：引用本门总纲并说明缺生辰，不冒充盘面结论', () => {
+    const answer = localAnswer(
+      masterById('meihua')!,
+      { question: '我是否应该主动寻找新机会？', domain: 'career', askedAt: 1_735_689_600_000 },
+      [fact],
+      1,
+    )
+    const duan = answer.sections.find((section) => section.key === 'duan')!.lines.join('\n')
+    expect(duan).toContain('这次盘面没有排出来')
+    expect(answer.sections.find((section) => section.key === 'duan')!.lines.some((line) => line.includes('未排盘说明'))).toBe(false)
+    expect(duan).toContain('我是否应该主动寻找新机会')
+    // 缺盘时引的是已核的本门总纲，不编造卦象
+    expect(answer.citations.some((citation) => citation.text.includes('占卜之道，要變通'))).toBe(true)
+    expect(duan).not.toContain('本卦泽火革')
   })
 
   it('本地回答不依赖网络：fetch 失败仍可生成', async () => {

@@ -7,7 +7,6 @@ import { calculateZiwei, type ZiweiChart } from '../core/ziwei'
 import { checkSafety, domainNotice, isBlocking } from '../core/safety'
 import { masterById } from '../masters/registry'
 import { generateLocalAnswer } from '../ai/reading'
-import { saveClaims, saveMatch } from './store'
 
 /**
  * 取盘面事实：有生辰才排八字，梅花永远按时辰起卦。任一内核失败不阻断另一路。
@@ -24,14 +23,14 @@ import { saveClaims, saveMatch } from './store'
  * 但门派读象需要完整的十神分布、本互变三卦、十二宫与四化 —— 那些在
  * 摘要里已经被丢掉。只传摘要，读象层就只能写套话。
  */
-export interface ChartBundle {
+interface ChartBundle {
   facts: ChartFact[]
   bazi?: BaziChart
   meihua?: Cast
   ziwei?: ZiweiChart
 }
 
-export async function chartsForRequest(request: AskRequest): Promise<ChartBundle> {
+async function chartsForRequest(request: AskRequest): Promise<ChartBundle> {
   const bundle: ChartBundle = { facts: [] }
 
   if (request.birth) {
@@ -58,11 +57,6 @@ export async function chartsForRequest(request: AskRequest): Promise<ChartBundle
   return bundle
 }
 
-/** 兼容旧签名：只要事实 */
-export async function factsForRequest(request: AskRequest): Promise<ChartFact[]> {
-  return (await chartsForRequest(request)).facts
-}
-
 async function matchId(request: AskRequest, masterIds: [MasterId, MasterId]): Promise<string> {
   const fingerprint = JSON.stringify({ question: request.question.trim(), domain: request.domain, birth: request.birth ?? null, askedAt: request.askedAt, masterIds })
   const subtle = globalThis.crypto?.subtle
@@ -75,7 +69,7 @@ async function matchId(request: AskRequest, masterIds: [MasterId, MasterId]): Pr
 /**
  * 盲测匿名性靠两条保证，缺一不可：
  *  1. 甲乙位置随机（`shuffleForBlind`），固定顺序会让用户记住"甲永远是子平"；
- *  2. 先答的大师把用过的断语 id 传给后答的（`seen`），避免两份答案撞句。
+ *  2. 甲乙位置随机后，两位大师的解读分别由各自门派盘面生成，互不串词。
  */
 export function shuffleForBlind<T>(items: [T, T], random: () => number = Math.random): [T, T] {
   return random() < 0.5 ? [items[0], items[1]] : [items[1], items[0]]
@@ -91,25 +85,15 @@ export class SafetyBlockError extends Error {
   }
 }
 
-export interface BlindMatchOptions {
+interface BlindMatchOptions {
   /** 注入确定性随机源，测试用；生产默认 Math.random */
   random?: () => number
-  /**
-   * 跨会话已展示过的断语 id。
-   *
-   * 盲测内部本来就有"同场互斥"，但那只在一次调用内有效：今天问过的问题，
-   * 明天再问会原样重复。把历史 seen 传进来，引擎会降权（match.ts 里 -0.25），
-   * 既不会立刻复读，也不会因为完全排除而导致句库耗尽。
-   */
-  seen?: string[]
 }
 
 /**
  * 纯计算：生成一场盲测，不写任何存储。
  *
- * 浏览器端在拿到结果后再 saveMatch/saveClaims；CLI 与服务端直接消费返回值。
- * 这样同一份盲测逻辑在三种宿主里跑的是同一段代码，不存在"网页版和命令行版
- * 算出来不一样"的可能。
+ * Web 与 Agent 服务端都直接消费同一份返回值，保证两处会诊逻辑一致。
  */
 export async function composeBlindMatch(
   request: AskRequest,
@@ -125,8 +109,8 @@ export async function composeBlindMatch(
 
   /*
    * 非阻断级别的边界提示（医疗 / 财务 / 法律 / 未成年）。
-   * 写进回答对象里，而不是只让 Web 页面自己拼 —— CLI、HTTP、MCP 都从
-   * 这里拿结果，放在这里才是"四个宿主共用同一网关"。
+   * 写进回答对象里，而不是只让页面自己拼 —— Web 与 Agent 服务端都从
+   * 这里拿结果，放在这里才是"两个入口共用同一网关"。
    */
   const notice = domainNotice(verdict.level)
 
@@ -139,21 +123,15 @@ export async function composeBlindMatch(
   const facts = bundle.facts
 
   const answers: MasterAnswer[] = []
-  const usedStatements: string[] = []
+  const charts = {
+    ...(bundle.bazi ? { bazi: bundle.bazi } : {}),
+    ...(bundle.meihua ? { meihua: bundle.meihua } : {}),
+    ...(bundle.ziwei ? { ziwei: bundle.ziwei } : {}),
+  }
   for (const masterId of displayIds) {
     const master = masterById(masterId)
     if (!master || master.status !== 'active') continue
-    // 同场互斥 + 跨会话历史合并去重
-    const seen = [...new Set([...usedStatements, ...(options.seen ?? [])])]
-    const answer = await generateLocalAnswer(master, request, facts, id, {
-      seen,
-      charts: {
-        ...(bundle.bazi ? { bazi: bundle.bazi } : {}),
-        ...(bundle.meihua ? { meihua: bundle.meihua } : {}),
-        ...(bundle.ziwei ? { ziwei: bundle.ziwei } : {}),
-      },
-    })
-    usedStatements.push(...answer.statementIds)
+    const answer = await generateLocalAnswer(master, request, facts, id, { charts })
     answers.push(answer)
     onAnswer?.(masterId, answer)
   }
@@ -161,8 +139,8 @@ export async function composeBlindMatch(
 
   /*
    * 把边界提示挂到每份回答上。挂两份而不是挂在 match 上，
-   * 是因为导出报告与 MCP 都是逐条回答渲染的；挂在 match 上等于只有
-   * Web 的卡片看得到。
+   * 是因为报告页与分享页都按回答逐条渲染；挂在 match 上等于只有
+   * 提问当下的卡片看得到。
    */
   const withNotice = answers.map((answer) => (notice ? { ...answer, notice } : answer))
 
@@ -173,17 +151,4 @@ export async function composeBlindMatch(
     answers: [withNotice[0]!, withNotice[1]!],
     createdAt: request.askedAt,
   }
-}
-
-/** 浏览器入口：计算 + 写入本机存储 */
-export async function runBlindMatch(
-  request: AskRequest,
-  masterIds: [MasterId, MasterId],
-  onAnswer?: (masterId: MasterId, answer: MasterAnswer) => void,
-  options: BlindMatchOptions = {},
-): Promise<BlindMatch> {
-  const match = await composeBlindMatch(request, masterIds, onAnswer, options)
-  saveMatch(match)
-  saveClaims(match.answers.flatMap((answer) => answer.claims))
-  return match
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 useHead({
   title: '关于 Augur · 做什么与不做什么',
-  meta: [{ name: 'description', content: 'Augur 是以传统文化研究为底座的问事会诊平台：确定性排盘、三师盲测会诊、古籍引文回查、应验簿校准与可替换 Agent 模块。' }],
+  meta: [{ name: 'description', content: 'Augur 是以传统文化研究为底座的问事会诊平台：确定性排盘、两师盲测会诊、古籍引文回查、应验簿校准与可替换 Agent 模块。' }],
 })
 
 const stacks = [

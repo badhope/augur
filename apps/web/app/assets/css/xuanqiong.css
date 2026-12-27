@@ -71,10 +71,6 @@ html[data-theme='dark'] .nebula-amber {
   opacity: 0.55;
 }
 
-html[data-theme='dark'] .cursor-aura {
-  background: radial-gradient(420px circle at var(--mx, 62%) var(--my, 26%), rgba(216, 179, 107, 0.1), rgba(42, 64, 132, 0.07) 34%, transparent 64%);
-}
-
 /* ── 顶部导航 ─────────────────────────────────────────────── */
 html[data-theme='dark'] .site-header {
   background: linear-gradient(180deg, rgba(4, 8, 17, 0.94), rgba(5, 10, 22, 0.78));
@@ -107,10 +103,6 @@ html[data-theme='dark'] .brand-name {
 
 html[data-theme='dark'] .brand-sub {
   color: #8fd1c4;
-}
-
-html[data-theme='dark'] .nav-link {
-  color: #c4bdb0;
 }
 
 html[data-theme='dark'] .nav-link:hover,
@@ -717,3 +709,4 @@ html[data-theme='dark'] .celestial-backdrop .astrolabe-backdrop {
     transition: none;
   }
 }
+

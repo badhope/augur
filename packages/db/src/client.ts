@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { schema } from './schema'
 
-export type AugurDb = BetterSQLite3Database<typeof schema>
+type AugurDb = BetterSQLite3Database<typeof schema>
 
 const DDL = `
 CREATE TABLE IF NOT EXISTS "user" (
@@ -181,7 +181,7 @@ CREATE INDEX IF NOT EXISTS "audit_created_idx" ON "audit_logs" ("created_at");
 `
 
 /** 从当前目录向上寻找 monorepo 根，保证 dev / 构建 / 启动落在同一个数据库文件 */
-export function resolveDbPath(): string {
+function resolveDbPath(): string {
   if (process.env.AUGUR_DB_PATH) return resolve(process.env.AUGUR_DB_PATH)
   let dir = process.cwd()
   for (let depth = 0; depth < 7; depth++) {
@@ -201,7 +201,7 @@ export function resolveDbPath(): string {
   return resolve(process.cwd(), '.data', 'augur.sqlite')
 }
 
-export function applySchema(sqlite: Database.Database): void {
+function applySchema(sqlite: Database.Database): void {
   sqlite.pragma('journal_mode = WAL')
   sqlite.pragma('synchronous = NORMAL')
   sqlite.pragma('busy_timeout = 5000')
@@ -209,7 +209,7 @@ export function applySchema(sqlite: Database.Database): void {
   sqlite.exec(DDL)
 }
 
-export function createDb(path: string = resolveDbPath()): { db: AugurDb; sqlite: Database.Database; path: string } {
+function createDb(path: string = resolveDbPath()): { db: AugurDb; sqlite: Database.Database; path: string } {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
   const sqlite = new Database(path)
   applySchema(sqlite)
@@ -227,18 +227,6 @@ export function getDb(): AugurDb {
 export function getSqlite(): Database.Database {
   singleton ??= createDb()
   return singleton.sqlite
-}
-
-/** 仅测试使用：关闭单例，下一次 getDb 重新连接 */
-export function resetDbSingleton(): void {
-  if (singleton) {
-    try {
-      singleton.sqlite.close()
-    } catch {
-      /* ignore */
-    }
-  }
-  singleton = null
 }
 
 export { schema }
