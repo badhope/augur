@@ -4,6 +4,13 @@
 
 <script setup lang="ts">
 import * as THREE from 'three'
+import {
+  HERO_LITE_FRAME_INTERVAL,
+  readHeroDeviceProfile,
+  resolveHeroQualityTier,
+  shouldEnableRuntimeLite,
+  type HeroQualityTier,
+} from '~/utils/heroQuality'
 
 const props = defineProps<{ wuxing?: string }>()
 const emit = defineEmits<{ ready: []; unavailable: [] }>()
@@ -96,15 +103,33 @@ let spinBoost = 0
 let pointerVel = { x: 0, y: 0 }
 let orbitState = { yaw: 0, pitch: 0, vyaw: 0, vpitch: 0, targetYaw: 0, targetPitch: 0 }
 let dragState = { active: false, moved: false, touch: false, startX: 0, startY: 0, lastX: 0, lastY: 0, lastT: 0, velX: 0 }
-let qualitySamples = 0
-let qualityTime = 0
 let qualityReduced = false
+let qualityTier: HeroQualityTier = 'high'
+let runtimeLite = false
+let constellationGroup: THREE.Group | null = null
+let frameIndex = 0
+let perfProbeRaf = 0
+let perfProbeLast = 0
+let perfProbeSamples = 0
+let perfProbeTotal = 0
+let perfProbeGraceUntil = 0
 const camBase = { x: -0.95, y: 2.42, z: 10.3, lx: -0.95, ly: 2.32, lz: 0 }
 const disposables: Array<{ dispose: () => void }> = []
 
 function track<T extends { dispose: () => void }>(item: T): T {
   disposables.push(item)
   return item
+}
+
+/** 画质档几何分段：轻量档使用低面数，保留轮廓与构图 */
+function seg(high: number, lite: number): number {
+  return qualityTier === 'lite' ? lite : high
+}
+
+/** 轻量档 / 运行期降档统一 1x DPR，避免高 DPR 屏幕的像素填充压力 */
+function pixelRatioCap(): number {
+  if (qualityTier === 'lite' || runtimeLite || qualityReduced) return 1
+  return isNarrow ? 1.15 : 1.65
 }
 
 function mulberry32(seed: number) {
@@ -119,14 +144,18 @@ function mulberry32(seed: number) {
 }
 
 function canvasTexture(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+  const lite = qualityTier === 'lite'
+  const scale = lite ? 0.5 : 1
   const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
+  // 轻量档：程序化底纹统一半分辨率（绘制坐标保持逻辑尺寸），降低显存与上传开销
+  canvas.width = Math.max(16, Math.round(width * scale))
+  canvas.height = Math.max(16, Math.round(height * scale))
   const ctx = canvas.getContext('2d')!
+  if (scale !== 1) ctx.scale(canvas.width / width, canvas.height / height)
   draw(ctx)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 4
+  texture.anisotropy = lite ? 1 : 4
   return track(texture)
 }
 
@@ -708,45 +737,62 @@ async function upgradeHeroTextures(materials: ReturnType<typeof createMaterials>
 }
 
 function createMaterials() {
+  const lite = qualityTier === 'lite'
   const bronzeTex = makeBronzeTexture()
-  const metalBump = makeMetalBump()
+  // 轻量档：不生成/绑定凹凸贴图，降低片元与纹理采样成本；保留古铜底纹与弱环境反射
+  const metalBump = lite ? null : makeMetalBump()
   const stoneTex = makeStoneTexture()
-  const stone = new THREE.MeshStandardMaterial({ color: 0xffffff, map: stoneTex, roughness: 0.86, metalness: 0.12 })
-  const stoneDark = new THREE.MeshStandardMaterial({ color: 0xbac8d1, map: stoneTex, roughness: 0.95, metalness: 0.06 })
+  const stone = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: stoneTex,
+    roughness: lite ? 0.9 : 0.86,
+    metalness: lite ? 0.06 : 0.12,
+    envMapIntensity: lite ? 0.3 : 1,
+  })
+  const stoneDark = new THREE.MeshStandardMaterial({
+    color: 0xbac8d1,
+    map: stoneTex,
+    roughness: lite ? 0.96 : 0.95,
+    metalness: lite ? 0.04 : 0.06,
+    envMapIntensity: lite ? 0.26 : 1,
+  })
   const bronze = new THREE.MeshStandardMaterial({
     color: 0xbda382,
     map: bronzeTex,
     bumpMap: metalBump,
-    bumpScale: 0.045,
-    roughness: 0.5,
-    metalness: 0.86,
+    bumpScale: lite ? 0 : 0.045,
+    roughness: lite ? 0.62 : 0.5,
+    metalness: lite ? 0.72 : 0.86,
     emissive: 0x120904,
     emissiveIntensity: 0.2,
+    envMapIntensity: lite ? 0.6 : 1,
     side: THREE.DoubleSide,
   })
   const bronzeDark = new THREE.MeshStandardMaterial({
     color: 0x8f7b64,
     map: bronzeTex,
     bumpMap: metalBump,
-    bumpScale: 0.04,
-    roughness: 0.52,
-    metalness: 0.9,
+    bumpScale: lite ? 0 : 0.04,
+    roughness: lite ? 0.66 : 0.52,
+    metalness: lite ? 0.76 : 0.9,
     emissive: 0x120904,
     emissiveIntensity: 0.24,
+    envMapIntensity: lite ? 0.55 : 1,
     side: THREE.DoubleSide,
   })
   const gold = new THREE.MeshStandardMaterial({
     color: 0xa57a42,
     bumpMap: metalBump,
-    bumpScale: 0.018,
-    roughness: 0.34,
-    metalness: 0.9,
+    bumpScale: lite ? 0 : 0.018,
+    roughness: lite ? 0.44 : 0.34,
+    metalness: lite ? 0.8 : 0.9,
     emissive: 0x241607,
     emissiveIntensity: 0.28,
+    envMapIntensity: lite ? 0.7 : 1,
     side: THREE.DoubleSide,
   })
-  const roof = new THREE.MeshStandardMaterial({ color: 0x0b1820, roughness: 0.62, metalness: 0.32, envMapIntensity: 0.35 })
-  const wood = new THREE.MeshStandardMaterial({ color: 0x26170f, roughness: 0.78, metalness: 0.15, envMapIntensity: 0.3 })
+  const roof = new THREE.MeshStandardMaterial({ color: 0x0b1820, roughness: 0.62, metalness: lite ? 0.16 : 0.32, envMapIntensity: lite ? 0.15 : 0.35 })
+  const wood = new THREE.MeshStandardMaterial({ color: 0x26170f, roughness: 0.78, metalness: 0.15, envMapIntensity: lite ? 0.12 : 0.3 })
   const lantern = new THREE.MeshBasicMaterial({ color: 0xff8a55 })
   const rock = new THREE.MeshStandardMaterial({ color: 0x070d13, roughness: 1, metalness: 0, envMapIntensity: 0.12 })
   for (const m of [stone, stoneDark, bronze, bronzeDark, gold, roof, wood, lantern, rock]) track(m)
@@ -766,11 +812,11 @@ function buildRing(
   const spin = new THREE.Group()
   orient.add(spin)
 
-  const bandGeo = track(new THREE.CylinderGeometry(radius, radius, width, 128, 1, true))
+  const bandGeo = track(new THREE.CylinderGeometry(radius, radius, width, seg(128, 48), 1, true))
   const band = new THREE.Mesh(bandGeo, materials.bronze)
   spin.add(band)
 
-  const rimGeo = track(new THREE.TorusGeometry(radius, Math.max(0.022, width * 0.1), 8, 128))
+  const rimGeo = track(new THREE.TorusGeometry(radius, Math.max(0.022, width * 0.1), seg(8, 5), seg(128, 48)))
   for (const y of [-width / 2, width / 2]) {
     const rim = new THREE.Mesh(rimGeo, materials.gold)
     rim.rotation.x = Math.PI / 2
@@ -779,7 +825,7 @@ function buildRing(
   }
 
   if (glyphMap) {
-    const glyphGeo = track(new THREE.CylinderGeometry(radius + 0.012, radius + 0.012, width * 0.9, 128, 1, true))
+    const glyphGeo = track(new THREE.CylinderGeometry(radius + 0.012, radius + 0.012, width * 0.9, seg(128, 48), 1, true))
     const glyphMat = track(
       new THREE.MeshBasicMaterial({
         map: glyphMap,
@@ -828,16 +874,16 @@ function buildPlatform(materials: ReturnType<typeof createMaterials>, lanternGlo
     { rTop: 3.62, rBottom: 3.8, h: 0.34, y: -0.75, mat: materials.stoneDark },
   ]
   for (const tier of tiers) {
-    const geo = track(new THREE.CylinderGeometry(tier.rTop, tier.rBottom, tier.h, 72, 1))
+    const geo = track(new THREE.CylinderGeometry(tier.rTop, tier.rBottom, tier.h, seg(72, 32), 1))
     const mesh = new THREE.Mesh(geo, tier.mat)
     mesh.position.y = tier.y
     group.add(mesh)
-    const trim = new THREE.Mesh(track(new THREE.TorusGeometry(tier.rTop - 0.01, 0.026, 6, 96)), materials.gold)
+    const trim = new THREE.Mesh(track(new THREE.TorusGeometry(tier.rTop - 0.01, 0.026, seg(6, 4), seg(96, 44))), materials.gold)
     trim.rotation.x = Math.PI / 2
     trim.position.y = tier.y + tier.h / 2
     trim.material = materials.bronzeDark
     group.add(trim)
-    const belt = new THREE.Mesh(track(new THREE.TorusGeometry(tier.rBottom * 0.992, 0.018, 6, 96)), materials.gold)
+    const belt = new THREE.Mesh(track(new THREE.TorusGeometry(tier.rBottom * 0.992, 0.018, seg(6, 4), seg(96, 44))), materials.gold)
     belt.rotation.x = Math.PI / 2
     belt.position.y = tier.y - tier.h * 0.2
     group.add(belt)
@@ -845,16 +891,16 @@ function buildPlatform(materials: ReturnType<typeof createMaterials>, lanternGlo
 
   // 台面同心刻环
   for (const r of [0.72, 1.28, 1.84, 2.25]) {
-    const ring = new THREE.Mesh(track(new THREE.TorusGeometry(r, 0.018, 6, 96)), materials.bronzeDark)
+    const ring = new THREE.Mesh(track(new THREE.TorusGeometry(r, 0.018, seg(6, 4), seg(96, 44))), materials.bronzeDark)
     ring.rotation.x = Math.PI / 2
     ring.position.y = 0.086
     group.add(ring)
   }
 
   // 栏杆：留出正面台阶缺口
-  const postCount = 22
+  const postCount = qualityTier === 'lite' ? 14 : 22
   const postGeo = track(new THREE.BoxGeometry(0.11, 0.44, 0.11))
-  const capGeo = track(new THREE.SphereGeometry(0.075, 10, 8))
+  const capGeo = track(new THREE.SphereGeometry(0.075, seg(10, 6), seg(8, 5)))
   for (let i = 0; i < postCount; i += 1) {
     const angle = (i / postCount) * Math.PI * 2
     // 正面（+Z）留出约 40 度缺口给台阶
@@ -882,7 +928,7 @@ function buildPlatform(materials: ReturnType<typeof createMaterials>, lanternGlo
   }
   // 弧形栏杆分段
   for (const side of [-1, 1]) {
-    const railGeo = track(new THREE.TorusGeometry(2.32, 0.032, 6, 60, Math.PI * 0.72))
+    const railGeo = track(new THREE.TorusGeometry(2.32, 0.032, seg(6, 4), seg(60, 28), Math.PI * 0.72))
     const rail = new THREE.Mesh(railGeo, materials.bronzeDark)
     rail.rotation.x = Math.PI / 2
     rail.rotation.z = side > 0 ? Math.PI * 0.16 : Math.PI * 0.16 + Math.PI * 1.28
@@ -918,30 +964,31 @@ function buildPlatform(materials: ReturnType<typeof createMaterials>, lanternGlo
     { rTop: 0.78, rBottom: 0.6, h: 0.18, y: 1.22 },
   ]
   for (const part of pedestalParts) {
-    const geo = track(new THREE.CylinderGeometry(part.rTop, part.rBottom, part.h, 24, 1))
+    const geo = track(new THREE.CylinderGeometry(part.rTop, part.rBottom, part.h, seg(24, 12), 1))
     const mesh = new THREE.Mesh(geo, materials.stone)
     mesh.position.y = part.y
     group.add(mesh)
   }
   for (const y of [0.28, 0.5, 0.9, 1.12, 1.32]) {
-    const ring = new THREE.Mesh(track(new THREE.TorusGeometry(0.86 - Math.abs(y - 0.5) * 0.36, 0.035, 8, 48)), materials.gold)
+    const ring = new THREE.Mesh(track(new THREE.TorusGeometry(0.86 - Math.abs(y - 0.5) * 0.36, 0.035, seg(8, 5), seg(48, 24))), materials.gold)
     ring.rotation.x = Math.PI / 2
     ring.position.y = y
     group.add(ring)
   }
   // 基座竖向铜肋
-  for (let i = 0; i < 10; i += 1) {
-    const angle = (i / 10) * Math.PI * 2
+  const ribCount = qualityTier === 'lite' ? 6 : 10
+  for (let i = 0; i < ribCount; i += 1) {
+    const angle = (i / ribCount) * Math.PI * 2
     const rib = new THREE.Mesh(track(new THREE.BoxGeometry(0.055, 0.56, 0.075)), materials.bronzeDark)
     rib.position.set(Math.cos(angle) * 0.61, 0.8, Math.sin(angle) * 0.61)
     rib.rotation.y = -angle
     group.add(rib)
   }
   // 顶部承托盘
-  const dish = new THREE.Mesh(track(new THREE.CylinderGeometry(0.95, 0.72, 0.14, 32, 1)), materials.bronzeDark)
+  const dish = new THREE.Mesh(track(new THREE.CylinderGeometry(0.95, 0.72, 0.14, seg(32, 16), 1)), materials.bronzeDark)
   dish.position.y = 1.38
   group.add(dish)
-  const dishRim = new THREE.Mesh(track(new THREE.TorusGeometry(0.95, 0.038, 8, 64)), materials.gold)
+  const dishRim = new THREE.Mesh(track(new THREE.TorusGeometry(0.95, 0.038, seg(8, 5), seg(64, 28))), materials.gold)
   dishRim.rotation.x = Math.PI / 2
   dishRim.position.y = 1.44
   group.add(dishRim)
@@ -954,9 +1001,9 @@ function buildPlatform(materials: ReturnType<typeof createMaterials>, lanternGlo
       new THREE.Vector3(side * 1.58, 1.98, 0.04),
       new THREE.Vector3(side * 1.68, 2.62, 0.02),
     ])
-    const tube = new THREE.Mesh(track(new THREE.TubeGeometry(curve, 36, 0.052, 8, false)), materials.bronze)
+    const tube = new THREE.Mesh(track(new THREE.TubeGeometry(curve, seg(36, 16), 0.052, seg(8, 4), false)), materials.bronze)
     group.add(tube)
-    const finial = new THREE.Mesh(track(new THREE.SphereGeometry(0.095, 12, 10)), materials.gold)
+    const finial = new THREE.Mesh(track(new THREE.SphereGeometry(0.095, seg(12, 8), seg(10, 6))), materials.gold)
     finial.position.set(side * 1.68, 2.62, 0.02)
     group.add(finial)
   }
@@ -966,7 +1013,7 @@ function buildPlatform(materials: ReturnType<typeof createMaterials>, lanternGlo
     const pole = new THREE.Mesh(track(new THREE.CylinderGeometry(0.035, 0.05, 0.72, 8)), materials.bronzeDark)
     pole.position.set(x, 0.44, z)
     group.add(pole)
-    const lamp = new THREE.Mesh(track(new THREE.SphereGeometry(0.075, 12, 10)), materials.lantern)
+    const lamp = new THREE.Mesh(track(new THREE.SphereGeometry(0.075, seg(12, 8), seg(10, 6))), materials.lantern)
     lamp.position.set(x, 0.84, z)
     group.add(lamp)
     const lampGlow = new THREE.Sprite(
@@ -976,9 +1023,11 @@ function buildPlatform(materials: ReturnType<typeof createMaterials>, lanternGlo
     lampGlow.scale.setScalar(0.62)
     group.add(lampGlow)
     pavilionLights.push(lampGlow)
-    const light = new THREE.PointLight(0xff8b4d, 3.2, 3.2, 2)
-    light.position.set(x, 0.92, z)
-    group.add(light)
+    if (qualityTier !== 'lite') {
+      const light = new THREE.PointLight(0xff8b4d, 3.2, 3.2, 2)
+      light.position.set(x, 0.92, z)
+      group.add(light)
+    }
   }
 
   return group
@@ -1002,16 +1051,16 @@ function makePagodaRoof(radius: number, height: number) {
 function buildPavilion(materials: ReturnType<typeof createMaterials>, lanternGlowTex: THREE.Texture, scale: number) {
   const pavilion = new THREE.Group()
 
-  const base = new THREE.Mesh(track(new THREE.CylinderGeometry(1.0, 1.12, 0.26, 20)), materials.stoneDark)
+  const base = new THREE.Mesh(track(new THREE.CylinderGeometry(1.0, 1.12, 0.26, seg(20, 12))), materials.stoneDark)
   base.position.y = 0.13
   pavilion.add(base)
-  const baseTrim = new THREE.Mesh(track(new THREE.TorusGeometry(1.02, 0.03, 6, 30)), materials.bronzeDark)
+  const baseTrim = new THREE.Mesh(track(new THREE.TorusGeometry(1.02, 0.03, seg(6, 4), seg(30, 16))), materials.bronzeDark)
   baseTrim.rotation.x = Math.PI / 2
   baseTrim.position.y = 0.27
   pavilion.add(baseTrim)
 
   // 四根立柱
-  const colGeo = track(new THREE.CylinderGeometry(0.075, 0.09, 1.15, 10))
+  const colGeo = track(new THREE.CylinderGeometry(0.075, 0.09, 1.15, seg(10, 6)))
   for (const [x, z] of [[-0.62, -0.62], [0.62, -0.62], [-0.62, 0.62], [0.62, 0.62]] as const) {
     const col = new THREE.Mesh(colGeo, materials.wood)
     col.position.set(x, 0.82, z)
@@ -1026,7 +1075,7 @@ function buildPavilion(materials: ReturnType<typeof createMaterials>, lanternGlo
   pavilion.add(roofLower)
   for (let i = 0; i < 4; i += 1) {
     const angle = Math.PI / 4 + (i * Math.PI) / 2
-    const tip = new THREE.Mesh(track(new THREE.SphereGeometry(0.045, 8, 6)), materials.gold)
+    const tip = new THREE.Mesh(track(new THREE.SphereGeometry(0.045, seg(8, 5), seg(6, 4))), materials.gold)
     tip.position.set(Math.cos(angle) * 1.2, 1.38, Math.sin(angle) * 1.2)
     pavilion.add(tip)
   }
@@ -1040,7 +1089,7 @@ function buildPavilion(materials: ReturnType<typeof createMaterials>, lanternGlo
   roofUpper.rotation.y = Math.PI / 4
   roofUpper.position.y = 1.76
   pavilion.add(roofUpper)
-  const spire = new THREE.Mesh(track(new THREE.SphereGeometry(0.08, 10, 8)), materials.gold)
+  const spire = new THREE.Mesh(track(new THREE.SphereGeometry(0.08, seg(10, 6), seg(8, 5))), materials.gold)
   spire.position.y = 2.22
   pavilion.add(spire)
   const spireTip = new THREE.Mesh(track(new THREE.ConeGeometry(0.035, 0.22, 8)), materials.gold)
@@ -1089,10 +1138,10 @@ function buildPavilion(materials: ReturnType<typeof createMaterials>, lanternGlo
     const pivot = new THREE.Group()
     pivot.position.set(hx, 1.27, hz)
     const arm = new THREE.Group()
-    const chain = new THREE.Mesh(track(new THREE.CylinderGeometry(0.008, 0.008, 0.3, 5)), materials.bronzeDark)
+    const chain = new THREE.Mesh(track(new THREE.CylinderGeometry(0.008, 0.008, 0.3, seg(5, 4))), materials.bronzeDark)
     chain.position.y = -0.15
     arm.add(chain)
-    const lampBall = new THREE.Mesh(track(new THREE.SphereGeometry(0.055, 10, 8)), materials.lantern)
+    const lampBall = new THREE.Mesh(track(new THREE.SphereGeometry(0.055, seg(10, 6), seg(8, 5))), materials.lantern)
     lampBall.position.y = -0.31
     arm.add(lampBall)
     const glowMat = track(
@@ -1137,7 +1186,7 @@ function buildEnergyRibbons() {
   ]
   defs.forEach((def, i) => {
     const curve = new THREE.CatmullRomCurve3(def.pts.map((p) => new THREE.Vector3(p[0]!, p[1]!, p[2]!)), true, 'catmullrom', 0.5)
-    const geo = track(new THREE.TubeGeometry(curve, 160, def.radius, 6, true))
+    const geo = track(new THREE.TubeGeometry(curve, seg(160, 64), def.radius, seg(6, 4), true))
     const mat = track(new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: def.opacity, depthWrite: false, blending: THREE.AdditiveBlending }))
     const mesh = new THREE.Mesh(geo, mat)
     group.add(mesh)
@@ -1154,14 +1203,16 @@ function buildEnergyRibbons() {
       amp: 0.052 - i * 0.012,
     })
     energyRibbonMats.push({ mat, base: def.opacity, phase: i * 1.9 })
-    // 光带上的两点灵光
-    for (const t of [0.18 + i * 0.1, 0.66 + i * 0.07]) {
-      const p = curve.getPointAt(t % 1)
-      const glowTex = makeGlowTexture('rgba(160,244,230,0.85)', 'rgba(70,190,190,0.35)')
-      const glow = new THREE.Sprite(track(new THREE.SpriteMaterial({ map: glowTex, color: 0x8ef0e2, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })))
-      glow.position.copy(p)
-      glow.scale.setScalar(0.34)
-      group.add(glow)
+    // 光带上的两点灵光（轻量档省略附加 Sprite，减少透明叠绘）
+    if (qualityTier !== 'lite') {
+      for (const t of [0.18 + i * 0.1, 0.66 + i * 0.07]) {
+        const p = curve.getPointAt(t % 1)
+        const glowTex = makeGlowTexture('rgba(160,244,230,0.85)', 'rgba(70,190,190,0.35)')
+        const glow = new THREE.Sprite(track(new THREE.SpriteMaterial({ map: glowTex, color: 0x8ef0e2, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })))
+        glow.position.copy(p)
+        glow.scale.setScalar(0.34)
+        group.add(glow)
+      }
     }
   })
   return group
@@ -1180,7 +1231,7 @@ function buildMountains() {
     const phases = Array.from({ length: 5 }, () => rand() * Math.PI * 2)
     const shape = new THREE.Shape()
     const width = 44
-    const steps = 88
+    const steps = seg(88, 40)
     shape.moveTo(-width / 2, -4)
     for (let i = 0; i <= steps; i += 1) {
       const t = i / steps
@@ -1225,7 +1276,7 @@ function buildMountains() {
 }
 
 function buildStars(starTex: THREE.Texture) {
-  const count = lowPower ? 900 : 2400
+  const count = qualityTier === 'lite' ? 420 : lowPower ? 900 : 2400
   const rand = mulberry32(99)
   const positions = new Float32Array(count * 3)
   const colors = new Float32Array(count * 3)
@@ -1247,7 +1298,7 @@ function buildStars(starTex: THREE.Texture) {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   const mat = track(
     new THREE.PointsMaterial({
-      size: lowPower ? 0.24 : 0.21,
+      size: qualityTier === 'lite' ? 0.27 : lowPower ? 0.24 : 0.21,
       map: starTex,
       vertexColors: true,
       transparent: true,
@@ -1262,7 +1313,7 @@ function buildStars(starTex: THREE.Texture) {
 }
 
 function buildBrightStars(starTex: THREE.Texture) {
-  const count = lowPower ? 16 : 34
+  const count = qualityTier === 'lite' ? 10 : lowPower ? 16 : 34
   const rand = mulberry32(733)
   const positions = new Float32Array(count * 3)
   const colors = new Float32Array(count * 3)
@@ -1283,7 +1334,7 @@ function buildBrightStars(starTex: THREE.Texture) {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   const mat = track(
     new THREE.PointsMaterial({
-      size: lowPower ? 0.55 : 0.48,
+      size: qualityTier === 'lite' ? 0.58 : lowPower ? 0.55 : 0.48,
       map: starTex,
       vertexColors: true,
       transparent: true,
@@ -1297,6 +1348,7 @@ function buildBrightStars(starTex: THREE.Texture) {
 }
 
 function buildConstellations() {
+  if (qualityTier === 'lite') return new THREE.Group()
   const rand = mulberry32(521)
   const group = new THREE.Group()
   const mat = track(
@@ -1325,7 +1377,7 @@ function buildConstellations() {
 }
 
 function buildOrbitDust(starTex: THREE.Texture) {
-  const count = lowPower ? 68 : 165
+  const count = qualityTier === 'lite' ? 32 : lowPower ? 68 : 165
   const rand = mulberry32(311)
   const positions = new Float32Array(count * 3)
   const velocities = new Float32Array(count * 3)
@@ -1355,7 +1407,7 @@ function buildOrbitDust(starTex: THREE.Texture) {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   const mat = track(
     new THREE.PointsMaterial({
-      size: lowPower ? 0.125 : 0.095,
+      size: qualityTier === 'lite' ? 0.14 : lowPower ? 0.125 : 0.095,
       map: starTex,
       vertexColors: true,
       transparent: true,
@@ -1372,7 +1424,7 @@ function buildOrbitDust(starTex: THREE.Texture) {
 
 /** 星云穹顶：先透明，高清贴图就绪后渐显并极慢旋转 */
 function buildNebulaDome() {
-  const geo = track(new THREE.SphereGeometry(45.2, 64, 32))
+  const geo = track(new THREE.SphereGeometry(45.2, seg(64, 32), seg(32, 16)))
   nebulaMat = track(
     new THREE.MeshBasicMaterial({
       color: 0xffffff,
@@ -1388,11 +1440,42 @@ function buildNebulaDome() {
   return mesh
 }
 
+/** 轻量档专用低分辨率星云天穹：不加载 2048×1024 高清全景，也不生成 PMREM 环境反射 */
+function makeLiteNebulaTexture() {
+  return canvasTexture(512, 256, (ctx) => {
+    const base = ctx.createLinearGradient(0, 0, 512, 256)
+    base.addColorStop(0, '#040819')
+    base.addColorStop(0.5, '#0c1e3a')
+    base.addColorStop(1, '#14354a')
+    ctx.fillStyle = base
+    ctx.fillRect(0, 0, 512, 256)
+    const blobs: Array<[string, number, number, number, number]> = [
+      ['rgba(70,96,196,0.44)', 300, 88, 160, 68],
+      ['rgba(44,150,150,0.30)', 140, 152, 150, 62],
+      ['rgba(190,96,56,0.22)', 402, 182, 132, 54],
+      ['rgba(110,84,176,0.30)', 210, 58, 124, 50],
+    ]
+    for (const [color, cx, cy, rx, ry] of blobs) {
+      ctx.save()
+      ctx.translate(cx, cy)
+      ctx.scale(1, ry / rx)
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx)
+      g.addColorStop(0, color)
+      g.addColorStop(1, 'rgba(0,0,0,0)')
+      ctx.fillStyle = g
+      ctx.beginPath()
+      ctx.arc(0, 0, rx, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
+  })
+}
+
 /** 偶发流星：两条顶点的加色线段，沿背景斜划而过 */
 function buildMeteors() {
   const group = new THREE.Group()
   meteors = []
-  const count = lowPower ? 2 : 3
+  const count = qualityTier === 'lite' ? 1 : lowPower ? 2 : 3
   const nowSec = performance.now() * 0.001
   for (let i = 0; i < count; i += 1) {
     const geo = track(new THREE.BufferGeometry())
@@ -1461,7 +1544,7 @@ function updateMeteors(dt: number, nowSec: number) {
 }
 
 function buildSky() {
-  const geo = track(new THREE.SphereGeometry(46, 32, 20))
+  const geo = track(new THREE.SphereGeometry(46, seg(32, 16), seg(20, 10)))
   const mat = track(
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
@@ -1543,7 +1626,7 @@ function buildEclipseOrb(materials: ReturnType<typeof createMaterials>) {
     spinCoronaSpeeds.push(def.speed)
   }
 
-  const coreGeo = track(new THREE.SphereGeometry(0.56, 48, 36))
+  const coreGeo = track(new THREE.SphereGeometry(0.56, seg(48, 24), seg(36, 16)))
   eclipseMat = track(
     new THREE.ShaderMaterial({
       uniforms: { uTime: { value: 0 } },
@@ -1583,18 +1666,18 @@ function buildEclipseOrb(materials: ReturnType<typeof createMaterials>) {
   // 太极图圆盘正对镜头
   const yinYangTex = makeYinYangTexture()
   const yinYangMat = track(new THREE.MeshBasicMaterial({ map: yinYangTex, transparent: true, depthWrite: false, toneMapped: false }))
-  const yinYang = new THREE.Mesh(track(new THREE.CircleGeometry(0.335, 64)), yinYangMat)
+  const yinYang = new THREE.Mesh(track(new THREE.CircleGeometry(0.335, seg(64, 32))), yinYangMat)
   yinYang.position.z = 0.545
   group.add(yinYang)
 
   // 内层小铜环
-  const innerRing = buildRing(0.78, 0.075, [1.28, 0.2, 0.35], -0.1, null, 24, materials)
+  const innerRing = buildRing(0.78, 0.075, [1.28, 0.2, 0.35], -0.1, null, seg(24, 12), materials)
   group.add(innerRing)
 
   // 点击共振时的两道脉冲环（初始隐藏，由 triggerPulse 唤醒）
   pulseRings = []
   for (let i = 0; i < 2; i += 1) {
-    const ringGeo = track(new THREE.TorusGeometry(1.06 + i * 0.16, 0.011, 6, 96))
+    const ringGeo = track(new THREE.TorusGeometry(1.06 + i * 0.16, 0.011, seg(6, 4), seg(96, 40)))
     const ringMat = track(
       new THREE.MeshBasicMaterial({
         color: i === 0 ? 0xf3c87d : 0x6fe8d8,
@@ -1624,18 +1707,31 @@ function buildEclipseOrb(materials: ReturnType<typeof createMaterials>) {
 
 
 function setupScene(host: HTMLElement) {
+  // 先按设备能力选初始画质档：低端手机/省流模式直接走轻量 WebGL 档，高配设备走完整档再由帧率探针决定是否降档
+  const profile = readHeroDeviceProfile()
+  qualityTier = resolveHeroQualityTier(profile)
+  runtimeLite = false
+  qualityReduced = false
+  host.dataset.quality = qualityTier
+  host.dataset.qualityReason = 'device'
+  host.classList.toggle('is-lite', qualityTier === 'lite')
+
   scene = new THREE.Scene()
   scene.fog = new THREE.FogExp2(0x081522, 0.014)
 
   const width = host.clientWidth || window.innerWidth
   const height = host.clientHeight || 800
   isNarrow = width < 900
-  lowPower = isNarrow || window.devicePixelRatio < 1 || window.innerWidth < 1200
+  lowPower = qualityTier === 'lite' || isNarrow || window.devicePixelRatio < 1 || window.innerWidth < 1200
 
   camera = new THREE.PerspectiveCamera(isNarrow ? 44 : 35, width / height, 0.1, 90)
 
-  renderer = new THREE.WebGLRenderer({ antialias: !lowPower, alpha: false, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isNarrow ? 1.15 : 1.65))
+  renderer = new THREE.WebGLRenderer({
+    antialias: qualityTier !== 'lite' && !lowPower,
+    alpha: false,
+    powerPreference: qualityTier === 'lite' ? 'default' : 'high-performance',
+  })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qualityTier === 'lite' ? 1 : isNarrow ? 1.15 : 1.65))
   renderer.setSize(width, height, false)
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -1653,11 +1749,18 @@ function setupScene(host: HTMLElement) {
   scene.add(buildSky())
   nebulaDome = buildNebulaDome()
   scene.add(nebulaDome)
+  if (qualityTier === 'lite' && nebulaMat) {
+    // 轻量档用半分辨率程序化星云代替高清全景与 PMREM，保留夜色层次而不加载大图
+    nebulaMat.map = makeLiteNebulaTexture()
+    nebulaMat.opacity = 0.58
+    nebulaMat.needsUpdate = true
+  }
   const starTex = makeStarTexture()
   starField = buildStars(starTex)
   scene.add(starField)
   scene.add(buildBrightStars(starTex))
-  scene.add(buildConstellations())
+  constellationGroup = buildConstellations()
+  scene.add(constellationGroup)
   scene.add(buildMeteors())
 
   // 右上角旋涡星系
@@ -1767,7 +1870,8 @@ function setupScene(host: HTMLElement) {
     { radius: 2.02, width: 0.085, orientation: [0.62, -0.28, 0.32], speed: 0.024, glyph: 1, ticks: 96 },
   ]
   for (const def of ringDefs) {
-    const ring = buildRing(def.radius, def.width, def.orientation, def.speed, glyphTextures[def.glyph] ?? glyphTextures[0]!, def.ticks, materials)
+    const ticks = qualityTier === 'lite' ? Math.ceil(def.ticks / 2) : def.ticks
+    const ring = buildRing(def.radius, def.width, def.orientation, def.speed, glyphTextures[def.glyph] ?? glyphTextures[0]!, ticks, materials)
     armillary.add(ring)
   }
 
@@ -1785,11 +1889,11 @@ function setupScene(host: HTMLElement) {
     orient.rotation.set(def.orientation[0], def.orientation[1], def.orientation[2])
     const spin = new THREE.Group()
     orient.add(spin)
-    const torus = new THREE.Mesh(track(new THREE.TorusGeometry(def.radius, 0.018, 6, 128)), materials.gold)
+    const torus = new THREE.Mesh(track(new THREE.TorusGeometry(def.radius, 0.018, seg(6, 4), seg(128, 56))), materials.gold)
     torus.rotation.x = Math.PI / 2
     spin.add(torus)
     if (def.bead) {
-      const bead = new THREE.Mesh(track(new THREE.SphereGeometry(0.07, 12, 10)), materials.lantern)
+      const bead = new THREE.Mesh(track(new THREE.SphereGeometry(0.07, seg(12, 8), seg(10, 6))), materials.lantern)
       bead.position.set(def.radius, 0, 0)
       spin.add(bead)
       const beadGlow = new THREE.Sprite(
@@ -1821,9 +1925,12 @@ function setupScene(host: HTMLElement) {
   if (accent) rimLight.color.setHex(accent)
   rimLight.position.set(5, 3, -4)
   scene.add(rimLight)
-  const frontWarm = new THREE.PointLight(0xffb070, 5, 7, 2)
-  frontWarm.position.set(1.2, 2.6, 3.2)
-  scene.add(frontWarm)
+  if (qualityTier !== 'lite') {
+    // 轻量档减少实时点光源，保留环境光 + 主光 + 轮廓光与日食核心光
+    const frontWarm = new THREE.PointLight(0xffb070, 5, 7, 2)
+    frontWarm.position.set(1.2, 2.6, 3.2)
+    scene.add(frontWarm)
+  }
 
   layoutCamera(width, height)
 }
@@ -1973,21 +2080,9 @@ function renderFrame(now: number) {
   lastTime = now
   const t = now * 0.001
 
-  // 自适应降载：连续偏慢时下调像素比，优先保帧率与交互手感
-  if (!qualityReduced && !lowPower) {
-    qualityTime += rawDt
-    qualitySamples += 1
-    if (qualitySamples >= 90) {
-      if (qualityTime / qualitySamples > 0.034) {
-        qualityReduced = true
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.1))
-        const host = hostRef.value
-        if (host) renderer.setSize(host.clientWidth || window.innerWidth, host.clientHeight || 800, false)
-      }
-      qualitySamples = 0
-      qualityTime = 0
-    }
-  }
+  frameIndex += 1
+  const liteActive = qualityTier === 'lite' || runtimeLite
+  // 运行期降档由独立的帧率探针触发（见 perfProbe / applyRuntimeLite），优先保帧率与交互手感
 
   // 指针视差：弹簧阻尼代替简单插值，带一点惯性与回弹
   pointerVel.x += ((pointerTarget.x - pointer.x) * 26 - pointerVel.x * 9.5) * dt
@@ -2051,10 +2146,10 @@ function renderFrame(now: number) {
   // 星空背景与星云穹顶：缓慢自转，高清星云就绪后渐显
   if (starField) starField.rotation.y = t * 0.006
   if (nebulaDome) nebulaDome.rotation.y = t * 0.0028
-  if (nebulaMat?.map) nebulaMat.opacity += (0.92 - nebulaMat.opacity) * Math.min(1, dt * 1.8)
+  if (nebulaMat?.map) nebulaMat.opacity += ((qualityTier === 'lite' ? 0.62 : 0.92) - nebulaMat.opacity) * Math.min(1, dt * 1.8)
 
-  // 环绕微粒：中心引力 + 粘滞阻尼实时积分，点击时获得径向冲量
-  if (orbitMotes) {
+  // 环绕微粒：中心引力 + 粘滞阻尼实时积分，点击时获得径向冲量（轻量档隔帧积分）
+  if (orbitMotes && (!liteActive || frameIndex % 2 === 0)) {
     const { positions, velocities, count, points } = orbitMotes
     const mu = 0.58
     const damp = 1 - 0.006 * dt
@@ -2102,6 +2197,7 @@ function renderFrame(now: number) {
     energyRibbons.rotation.y += dt * 0.11
     energyRibbons.rotation.z = Math.sin(t * 0.17) * 0.06
   }
+  if (!liteActive || frameIndex % 2 === 0) {
   for (const wave of ribbonWaves) {
     const attr = wave.mesh.geometry.getAttribute('position') as THREE.BufferAttribute
     const arr = attr.array as Float32Array
@@ -2118,6 +2214,7 @@ function renderFrame(now: number) {
       arr[i + 2] = wave.base[i + 2]! + wave.normals[i + 2]! * value
     }
     attr.needsUpdate = true
+  }
   }
   for (let i = 0; i < energyRibbonMats.length; i += 1) {
     const item = energyRibbonMats[i]!
@@ -2151,11 +2248,11 @@ function renderFrame(now: number) {
 
   renderer.render(scene, camera)
 
-  if (lowPower) {
-    // 移动端限制约 30fps
+  if (lowPower || runtimeLite) {
+    // 移动端 / 轻量档 / 运行期降档约 30fps，给低端机留出主线程与合成余量
     setTimeout(() => {
       if (!disposed) raf = window.requestAnimationFrame(renderFrame)
-    }, 28)
+    }, HERO_LITE_FRAME_INTERVAL)
   } else {
     raf = window.requestAnimationFrame(renderFrame)
   }
@@ -2178,14 +2275,102 @@ function onResize() {
   const width = host.clientWidth || window.innerWidth
   const height = host.clientHeight || 800
   renderer.setSize(width, height, false)
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, width < 900 ? 1.15 : 1.65))
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCap()))
   layoutCamera(width, height)
   if (visible && !document.hidden) renderer.render(scene!, camera)
 }
 
+function resetPerfProbeWindow() {
+  perfProbeLast = 0
+  perfProbeSamples = 0
+  perfProbeTotal = 0
+}
+
+function stopPerfProbe() {
+  if (perfProbeRaf) window.cancelAnimationFrame(perfProbeRaf)
+  perfProbeRaf = 0
+  perfProbeLast = 0
+}
+
+/** 帧率探针：高画质档启动 2.2s 后连续采样 60 帧，平均帧间隔超过 38ms 自动降至轻量渲染档 */
+function perfProbe(now: number) {
+  perfProbeRaf = 0
+  if (disposed || runtimeLite || qualityReduced || qualityTier === 'lite') return
+  if (!visible || document.hidden) {
+    perfProbeLast = 0
+    perfProbeRaf = window.requestAnimationFrame(perfProbe)
+    return
+  }
+  if (!perfProbeLast) {
+    perfProbeLast = now
+  } else {
+    const delta = now - perfProbeLast
+    perfProbeLast = now
+    // 忽略切后台/休眠造成的超长间隔（≥2s）；持续重帧仍纳入统计并触发降档
+    if (now >= perfProbeGraceUntil && delta > 0 && delta < 2000) {
+      perfProbeTotal += delta
+      perfProbeSamples += 1
+      if (perfProbeSamples >= 30) {
+        if (shouldEnableRuntimeLite(perfProbeSamples, perfProbeTotal / perfProbeSamples)) {
+          applyRuntimeLite('fps')
+          return
+        }
+        // 未超阈值则开启下一个 30 帧观测窗口，避免旧样本稀释新的卡顿
+        perfProbeSamples = 0
+        perfProbeTotal = 0
+      }
+    }
+  }
+  perfProbeRaf = window.requestAnimationFrame(perfProbe)
+}
+
+function startPerfProbe() {
+  if (disposed || qualityTier === 'lite' || runtimeLite || perfProbeRaf) return
+  resetPerfProbeWindow()
+  perfProbeGraceUntil = performance.now() + 2200
+  perfProbeRaf = window.requestAnimationFrame(perfProbe)
+}
+
+/** 运行期自动降档：像素比降至 1x、约 30fps、关闭环境反射并隐藏次级特效与隔帧更新 */
+function applyRuntimeLite(reason: 'fps' | 'device' = 'fps') {
+  if (runtimeLite || disposed) return
+  runtimeLite = true
+  qualityReduced = true
+  stopPerfProbe()
+  const host = hostRef.value
+  if (host) {
+    host.dataset.quality = 'lite'
+    host.dataset.qualityReason = reason
+    host.classList.add('is-runtime-lite')
+  }
+  if (renderer && host) {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1))
+    renderer.setSize(host.clientWidth || window.innerWidth, host.clientHeight || 800, false)
+  }
+  if (scene) scene.environment = null
+  if (galaxySprite) galaxySprite.visible = false
+  if (nebulaDome) nebulaDome.visible = false
+  if (constellationGroup) constellationGroup.visible = false
+  for (let i = 0; i < cloudSprites.length; i += 1) {
+    if (i % 2 === 1) cloudSprites[i]!.visible = false
+  }
+  for (let i = 0; i < mistSprites.length; i += 1) {
+    if (i % 2 === 1) mistSprites[i]!.visible = false
+  }
+  for (const meteor of meteors) {
+    meteor.line.visible = false
+    meteor.active = false
+  }
+}
+
 function onVisibilityChange() {
-  if (document.hidden) stopLoop()
-  else if (visible) startLoop()
+  if (document.hidden) {
+    stopLoop()
+    resetPerfProbeWindow()
+  } else if (visible) {
+    startLoop()
+    if (qualityTier === 'high' && !runtimeLite && !perfProbeRaf) startPerfProbe()
+  }
 }
 
 onMounted(() => {
@@ -2237,17 +2422,23 @@ onMounted(() => {
 
   // 先渲染一帧再淡入，避免首帧闪烁；高清贴图与星云背景随后异步升级
   renderer.render(scene, camera)
-  if (sceneMaterials) void upgradeHeroTextures(sceneMaterials)
+  if (sceneMaterials && qualityTier !== 'lite') void upgradeHeroTextures(sceneMaterials)
   requestAnimationFrame(() => {
     ready.value = true
     emit('ready')
     startLoop()
+    if (qualityTier === 'high') startPerfProbe()
   })
 })
 
 onBeforeUnmount(() => {
   disposed = true
   stopLoop()
+  stopPerfProbe()
+  runtimeLite = false
+  qualityTier = 'high'
+  constellationGroup = null
+  frameIndex = 0
   if (pointerRaf) window.cancelAnimationFrame(pointerRaf)
   heroEl?.removeEventListener('pointermove', onPointerMove)
   heroEl?.removeEventListener('pointerleave', resetPointer)

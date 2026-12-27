@@ -1,6 +1,6 @@
 # Augur 平台设计（已落地版本）
 
-> 状态：已上线版本 v0.11.0（2026-12-28），正式入口 https://augur.badhope.top
+> 状态：已上线版本 v0.12.0（2026-12-28），正式入口 https://augur.badhope.top
 
 Augur 是一个以传统文化研究为底座的 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的“大师”各自给出本地规则回答，标注分歧、古籍引证与可验证断言；需要时再调用独立的 Mastra AI 会诊模块补充一段克制的整理意见。
 
@@ -81,7 +81,7 @@ augur/
 ### 3.3 前端视觉与主题
 
 - 全站唯一主题「玄穹观星台」暗夜：`apps/web/app/assets/css/` 下 `main.css` / `day.css` 提供结构与组件排版基线，`nav.css` 负责多级导航与移动抽屉，`theme-dark.css` 提供全站暗夜底座，`xuanqiong.css` 叠加鎏金／朱砂／青玉 token 与首页响应式收束；旧主题切换入口与旧星盘节点已清理。
-- 3D 景深与动效：首页主视觉只保留 `HeroCosmos3D.vue` 真实 WebGL 场景（7 层古铜环带（二十八宿/干支八卦/道生一铭文刻字）、八卦纹、青玉灵气带、日冕射线与太极日食核心、观星台/双阁/暖光窗、旋涡星系/云海/星河/亮星与星座连线）；v0.5.0 起首帧后异步升级 2048px 古铜（albedo / bump / roughness）与青石（albedo / bump）高清 PBR 贴图（`public/images/hero/`，失败自动保留程序化底纹），叠加 2048×1024 星云穹顶并烘成 PMREM 环境贴图驱动金属与石材反射；物理与交互包括檐角悬灯单摆、中心引力积分环绕微粒、灵气带沿法线行波、偶发流星、弹簧阻尼相机 / 环组、右侧观星区拖拽轨道（松手弹性回正、甩动给环组角动量）与轻点「星盘共鸣」脉冲环、脉冲光与微粒径向冲量；右上角竖排提示「拖动观星 · 点击共鸣」，窄屏与减少动态偏好下隐藏，加载失败/无 WebGL 回退由最终 3D 实拍生成的三档响应式图；连续慢帧时自适应下调像素比。`HeroCosmos.vue` 挂载后立即异步加载 Three 分包，就绪前只显示玄夜星穹 CSS 底，不再展示旧静态海报或做新旧交叉淡入；仅无 WebGL / 减少动态偏好 / 上下文丢失时回退到新 3D 场景实拍生成的 `hero-3d-fallback` 响应式图；旧 `xuanqiong-hero*` 资源与旧 CSS 星轨/星尘层、隐藏的 `OrbitalSeal` 节点已删除。`CelestialBackdrop.vue` 提供全站星图与流星；`plugins/cosmic-effects.client.ts` 负责卡片 3D 倾斜与滚动显现（触屏与减少动态偏好下关闭）。五份样式经 Vite 合并压缩为一个入口 CSS，Nitro 预压缩 br/gzip；静态资源分级缓存，公共只读 API 配置短时 HTTP 缓存，私有 API 默认 `private, no-store`；公共内容页使用 Nitro SWR 缓存并内置 TTL 缓存与认证启动预热。
+- 3D 景深与动效：首页主视觉只保留 `HeroCosmos3D.vue` 真实 WebGL 场景（7 层古铜环带（二十八宿/干支八卦/道生一铭文刻字）、八卦纹、青玉灵气带、日冕射线与太极日食核心、观星台/双阁/暖光窗、旋涡星系/云海/星河/亮星与星座连线）；v0.5.0 起首帧后异步升级 2048px 古铜（albedo / bump / roughness）与青石（albedo / bump）高清 PBR 贴图（`public/images/hero/`，失败自动保留程序化底纹），叠加 2048×1024 星云穹顶并烘成 PMREM 环境贴图驱动金属与石材反射；物理与交互包括檐角悬灯单摆、中心引力积分环绕微粒、灵气带沿法线行波、偶发流星、弹簧阻尼相机 / 环组、右侧观星区拖拽轨道（松手弹性回正、甩动给环组角动量）与轻点「星盘共鸣」脉冲环、脉冲光与微粒径向冲量；右上角竖排提示「拖动观星 · 点击共鸣」，窄屏与减少动态偏好下隐藏，加载失败/无 WebGL 回退由最终 3D 实拍生成的三档响应式图；连续慢帧时自适应下调像素比。`HeroCosmos.vue` 挂载后立即异步加载 Three 分包，就绪前只显示玄夜星穹 CSS 底，不再展示旧静态海报或做新旧交叉淡入；v0.12.0 起 `HeroCosmos3D.vue` 通过 `utils/heroQuality.ts` 按设备能力自动分档：`saveData`、`deviceMemory ≤ 4`、`hardwareConcurrency ≤ 4` 或未知内存的小屏触屏设备（核心数 ≤ 6）使用独立轻量 WebGL 档（低面数几何、半分辨率程序化底纹与星云天穹、1x DPR、约 30fps、不加载 6 张高清 PBR/全景大图与 PMREM），其余设备走高画质档并由独立 rAF 帧率探针按 30 帧窗口监测，平均帧间隔 > 38ms 时自动调用 `applyRuntimeLite('fps')` 降档（像素比 1x、约 30fps、关闭环境反射、隐藏星系/星座/流星/部分云雾、隔帧更新微粒与灵气带）；`heroEl` 上以 `dataset.quality` / `dataset.qualityReason` 标记当前档位；仅无 WebGL / 减少动态偏好（仍最优先）/ 上下文丢失时回退到新 3D 场景实拍生成的 `hero-3d-fallback` 响应式图；旧 `xuanqiong-hero*` 资源与旧 CSS 星轨/星尘层、隐藏的 `OrbitalSeal` 节点已删除。`CelestialBackdrop.vue` 提供全站星图与流星；`plugins/cosmic-effects.client.ts` 负责卡片 3D 倾斜与滚动显现（触屏与减少动态偏好下关闭）。五份样式经 Vite 合并压缩为一个入口 CSS，Nitro 预压缩 br/gzip；静态资源分级缓存，公共只读 API 配置短时 HTTP 缓存，私有 API 默认 `private, no-store`；公共内容页使用 Nitro SWR 缓存并内置 TTL 缓存与认证启动预热。
 - 五份样式由 `apps/web/nuxt.config.ts` 统一引入，Vite 合并压缩为单一入口样式。
 - 图标使用 `AugurIcon.vue` 的 24 个线性 SVG；首页、报告、典籍、排盘均有对应 SVG / 图形组件。
 - 桌面端与 390px 移动端均做过真实浏览器截图验收，包含首页、报告页与主要内页。
