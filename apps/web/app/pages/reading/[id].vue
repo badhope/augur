@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { citationBookMap, citationHref } from '~/utils/citation'
+import type { PosterReadingInput } from '~/utils/reportPoster'
 
 interface ChartFactView {
   kind: string
@@ -196,6 +197,39 @@ const sharing = ref(false)
 const shareError = ref('')
 const requestOrigin = useRequestURL().origin
 const shareUrl = computed(() => (detail.value?.share?.path ? new URL(detail.value.share.path, requestOrigin).href : ''))
+
+const posterReading = computed<PosterReadingInput | null>(() => {
+  const d = detail.value
+  if (!d) return null
+  return {
+    question: d.question,
+    domain: d.domain,
+    createdAt: d.createdAt,
+    askedGanzhi: d.askedGanzhi ?? null,
+    notice: notice.value,
+    facts: uniqueFacts.value.map((fact) => ({ kind: fact.kind, title: fact.title, summary: fact.summary })),
+    answers: d.match.answers.map((answer) => ({
+      id: answer.id,
+      masterId: answer.masterId,
+      sections: answer.sections,
+      ...(answer.fallbackReason ? { fallbackReason: answer.fallbackReason } : {}),
+    })),
+    citations: allCitations.value.map((citation) => ({
+      book: citation.book,
+      ...(citation.loc ? { loc: citation.loc } : {}),
+      text: citation.text,
+      masterId: citation.masterId,
+    })),
+    claims: d.claims.map((claim) => ({
+      id: claim.id,
+      masterId: claim.masterId,
+      text: claim.text,
+      dueAt: claim.dueAt,
+      status: claim.status,
+    })),
+    ...(shareUrl.value ? { shareUrl: shareUrl.value } : {}),
+  }
+})
 
 function selectShareInput(event: Event) {
   const input = event.target as HTMLInputElement | null
@@ -422,6 +456,7 @@ function formatAgentNote(note: string) {
           <button v-if="detail.canShare && detail.share" type="button" class="btn btn-ghost btn-sm" :disabled="sharing" @click="revokeShare">
             停止分享
           </button>
+          <ReportPosterExport :reading="posterReading" :filename="`reading-${detail.id}`" />
           <button type="button" class="btn btn-outline btn-sm" @click="printReport">打印 / 存为 PDF</button>
           <NuxtLink to="/divine" class="btn btn-outline btn-sm">再问一件事</NuxtLink>
         </div>

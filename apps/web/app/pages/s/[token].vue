@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { citationBookMap, citationHref } from '~/utils/citation'
+import type { PosterReadingInput } from '~/utils/reportPoster'
 
 interface ChartFactView {
   kind: string
@@ -86,6 +87,40 @@ const allCitations = computed(() => {
   return list
 })
 
+const requestOrigin = useRequestURL().origin
+const posterReading = computed<PosterReadingInput | null>(() => {
+  const d = detail.value
+  if (!d) return null
+  return {
+    question: d.question,
+    domain: d.domain,
+    createdAt: d.createdAt,
+    askedGanzhi: d.askedGanzhi ?? null,
+    notice: notice.value,
+    facts: uniqueFacts.value.map((fact) => ({ kind: fact.kind, title: fact.title, summary: fact.summary })),
+    answers: d.match.answers.map((answer) => ({
+      id: answer.id,
+      masterId: answer.masterId,
+      sections: answer.sections,
+      ...(answer.fallbackReason ? { fallbackReason: answer.fallbackReason } : {}),
+    })),
+    citations: allCitations.value.map((citation) => ({
+      book: citation.book,
+      ...(citation.loc ? { loc: citation.loc } : {}),
+      text: citation.text,
+      masterId: citation.masterId,
+    })),
+    claims: d.claims.map((claim) => ({
+      id: claim.id,
+      masterId: claim.masterId,
+      text: claim.text,
+      dueAt: claim.dueAt,
+      status: claim.status,
+    })),
+    shareUrl: `${requestOrigin}/s/${token}`,
+  }
+})
+
 function sectionLineClass(line: string) {
   return line.startsWith('>') ? 'quote-line' : ''
 }
@@ -119,6 +154,7 @@ function cleanLine(line: string) {
         </div>
         <div class="reading-actions no-print" style="margin-top: 18px">
           <NuxtLink to="/divine" class="btn btn-primary btn-sm">我也问一件事</NuxtLink>
+          <ReportPosterExport :reading="posterReading" :filename="`share-${token}`" />
           <NuxtLink to="/oracle" class="btn btn-outline btn-sm">去摇一签</NuxtLink>
           <NuxtLink to="/library" class="btn btn-outline btn-sm">典籍阅览室</NuxtLink>
         </div>
