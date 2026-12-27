@@ -47,6 +47,12 @@ export const ChartMeihuaSchema = z.object({
   at: z.number().int().optional(),
 })
 
+export const ChartCompareSchema = z.object({
+  mode: z.enum(['bazi', 'ziwei']).default('bazi'),
+  a: ChartBaziSchema,
+  b: ChartBaziSchema,
+})
+
 export const ORACLE_THEMES = [
   { value: 'general', label: '随缘', hint: '不设主题，只看此刻气象' },
   { value: 'career', label: '前程', hint: '工作、选择与行动' },
