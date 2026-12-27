@@ -34,6 +34,19 @@ interface AnswerView {
   fallbackReason?: string
 }
 
+interface FollowUpItem {
+  id: string
+  question: string
+  domain: string
+  createdAt: string
+  match: {
+    id: string
+    request: { question: string; domain: string; askedAt: number }
+    masterIds: string[]
+    answers: AnswerView[]
+  }
+}
+
 interface ClaimView {
   id: string
   readingId: string
@@ -79,6 +92,16 @@ const { data: res, error, refresh } = await useFetch<{ ok: boolean; data: Detail
   key: `reading-${id}`,
 })
 const detail = computed(() => res.value?.data ?? null)
+const { data: followUpRes, refresh: refreshFollowUps } = await useFetch<{
+  ok: boolean
+  data: { items: FollowUpItem[]; remaining: number; limit: number }
+}>(`/api/readings/${id}/followups`, { key: `reading-followups-${id}` })
+const followUps = computed(() => followUpRes.value?.data.items ?? [])
+const followUpRemaining = computed(() => followUpRes.value?.data.remaining ?? 3)
+const followUpLimit = computed(() => followUpRes.value?.data.limit ?? 3)
+const followUpQuestion = ref('')
+const followUpBusy = ref(false)
+const followUpError = ref('')
 const { data: libraryBooks } = await useFetch<{ ok: boolean; data: { books: Array<{ id: string; title: string }> } }>('/api/library/books')
 const citationBookIds = computed(() => citationBookMap(libraryBooks.value?.data.books ?? []))
 
@@ -135,6 +158,7 @@ const tocItems = computed(() => {
   const items: Array<{ id: string; label: string }> = []
   if (uniqueFacts.value.length) items.push({ id: 'facts', label: '盘面速览' })
   items.push({ id: 'masters', label: '两师会诊' })
+  items.push({ id: 'followups', label: '同一盘追问' })
   if (allCitations.value.length) items.push({ id: 'citations', label: '古籍引文' })
   items.push({ id: 'claims', label: '可验证断言' })
   items.push({ id: 'vote', label: '投票' })
@@ -324,6 +348,30 @@ async function runAgent() {
   }
 }
 
+function followUpSections(answer: AnswerView) {
+  const linesOf = (key: string) => answer.sections.find((section) => section.key === key)?.lines ?? []
+  return { duan: linesOf('duan'), xing: linesOf('xing') }
+}
+
+async function submitFollowUp() {
+  const question = followUpQuestion.value.trim()
+  if (question.length < 2 || followUpBusy.value || followUpRemaining.value <= 0) return
+  followUpBusy.value = true
+  followUpError.value = ''
+  try {
+    await $fetch(`/api/readings/${id}/followups`, {
+      method: 'POST',
+      body: { question, domain: detail.value?.domain },
+    })
+    followUpQuestion.value = ''
+    await refreshFollowUps()
+  } catch (error) {
+    followUpError.value = errorMessage(error, '追问暂时失败，请稍后再试')
+  } finally {
+    followUpBusy.value = false
+  }
+}
+
 function sectionLineClass(line: string) {
   return line.startsWith('>') ? 'quote-line' : ''
 }
@@ -510,6 +558,76 @@ function formatAgentNote(note: string) {
             </div>
           </div>
         </article>
+      </section>
+
+      <!-- 同一盘追问 -->
+      <section id="followups" class="report-section no-print">
+        <div class="report-section-head">
+          <div>
+            <p class="eyebrow">同一张盘 · 继续追问</p>
+            <h2 class="report-title">还有一层没问清？</h2>
+            <p class="report-sub">沿用这份报告的生辰盘面与两位先生，只换问题、不重排；追问仅自己可见，不进入只读分享与应验簿。</p>
+          </div>
+          <span class="report-hint">还可追问 {{ followUpRemaining }} / {{ followUpLimit }} 次</span>
+        </div>
+
+        <div v-if="followUps.length" class="followup-list">
+          <article v-for="(item, index) in followUps" :key="item.id" class="followup-item">
+            <header class="followup-head">
+              <span class="followup-no">追问 {{ index + 1 }}</span>
+              <strong>{{ item.question }}</strong>
+              <time>{{ formatDateTime(item.createdAt) }}</time>
+            </header>
+            <div class="followup-answers">
+              <div v-for="answer in item.match.answers" :key="answer.id" class="followup-answer">
+                <div class="followup-master">
+                  <span class="master-glyph" :class="masterMeta(answer.masterId).classKey">{{ masterMeta(answer.masterId).glyph }}</span>
+                  <div>
+                    <strong>{{ masterMeta(answer.masterId).name }}</strong>
+                    <em>{{ masterMeta(answer.masterId).school }}</em>
+                  </div>
+                </div>
+                <div v-if="followUpSections(answer).duan.length" class="followup-copy">
+                  <p v-for="(line, li) in followUpSections(answer).duan" :key="li" :class="{ 'is-lead': li === 0 }">{{ cleanLine(line) }}</p>
+                </div>
+                <div v-if="followUpSections(answer).xing.length" class="followup-advice">
+                  <span class="answer-kicker">行动建议</span>
+                  <p v-for="(line, li) in followUpSections(answer).xing" :key="li">{{ cleanLine(line) }}</p>
+                </div>
+                <div v-if="answer.citations?.length" class="followup-cites">
+                  <span class="answer-kicker">所据古籍</span>
+                  <div v-for="(citation, ci) in answer.citations" :key="ci" class="followup-cite">
+                    <span>《{{ citation.book }}》{{ citation.loc }}：{{ citation.text }}</span>
+                    <NuxtLink :to="citationHref(citation.book, citation.text, citationBookIds)" class="citation-check-link">回原文核对</NuxtLink>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <form v-if="detail.canShare" class="followup-form" @submit.prevent="submitFollowUp">
+          <label class="followup-label" for="followup-question">基于同一张盘，再问一句</label>
+          <textarea
+            id="followup-question"
+            v-model="followUpQuestion"
+            class="input followup-input"
+            rows="2"
+            maxlength="200"
+            :disabled="followUpBusy || followUpRemaining <= 0"
+            placeholder="例如：如果下个月还没消息，我该先做哪一步？"
+          />
+          <div class="followup-foot">
+            <span class="form-hint">
+              {{ followUpRemaining > 0 ? `问题请尽量问一件具体的事 · ${followUpQuestion.length}/200` : '本次追问次数已用完，可以另开一份新的问事' }}
+            </span>
+            <button type="submit" class="btn btn-primary" :disabled="followUpBusy || followUpQuestion.trim().length < 2 || followUpRemaining <= 0">
+              {{ followUpBusy ? '正在推演…' : '继续追问' }}
+            </button>
+          </div>
+          <p v-if="followUpError" class="notice-box warn followup-error" role="alert">{{ followUpError }}</p>
+        </form>
+        <p v-else class="report-sub">只读查看他人报告时不能继续追问。</p>
       </section>
 
       <!-- 引文 -->

@@ -1772,3 +1772,44 @@ input[type='search']::-webkit-search-decoration {
   transform: translateX(-50%);
 }
 
+
+/* 应验提醒：导航角标 */
+.nav-group-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: #e25b3f;
+  box-shadow: 0 0 8px rgba(226, 91, 63, 0.85);
+}
+
+.nav-reminder-pill {
+  display: inline-flex;
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border: 1px solid rgba(226, 91, 63, 0.34);
+  border-radius: 999px;
+  background: rgba(226, 91, 63, 0.14);
+  color: #ffc2ad;
+  font-size: 11px;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.drawer-reminder-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border: 1px solid rgba(226, 91, 63, 0.34);
+  border-radius: 999px;
+  background: rgba(226, 91, 63, 0.13);
+  color: #ffc2ad;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1.45;
+  vertical-align: 1px;
+}

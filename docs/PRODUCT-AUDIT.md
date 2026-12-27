@@ -1,6 +1,6 @@
 # Augur 产品深挖与功能路线（2026-12-27）
 
-> 对应版本：v0.5.0 · 正式入口 https://augur.badhope.top
+> 对应版本：v0.6.0 · 正式入口 https://augur.badhope.top
 
 这份文档回答三个问题：**现在有什么、观星台与问事模块应该补什么、下一步按什么顺序做**。原则是先补「事实—视角—验证」主闭环，再补装饰与扩展；不把演示壳写成已有能力。
 
@@ -10,11 +10,11 @@
 
 | 模块 | 当前已落地 | 主要入口 |
 | --- | --- | --- |
-| 问事会诊 | 问题 + 领域 + 可选生辰/档案；安全网关前置；确定性排盘（八字/紫微/梅花）；两师盲测、各自本门读象；缺盘说明；古籍引文回链；可验证断言；投票；只读分享 | `/divine`、`/reading/:id`、`/s/:token` |
+| 问事会诊 | 问题 + 领域 + 可选生辰/档案；安全网关前置；确定性排盘（八字/紫微/梅花）；两师盲测、各自本门读象；缺盘说明；**同一盘追问（最多 3 次，加密存储，仅自己可见）**；古籍引文回链；可验证断言；投票；只读分享 | `/divine`、`/reading/:id`、`/s/:token` |
 | 确定性排盘 | 子平八字、紫微斗数、梅花易数三套内核；真太阳时；历法干支 / 今日一卦；保存与载入盘面 | `/chart`、`/api/today` |
 | AI 会诊补充 | 可选的 Mastra Agent，4 个只读工具（八字/紫微/梅花/语料）；主备模型回退、超时/空返回降级、进程内 harness 观测与 7 例离线评测；未配置模型时全站本地运行 | `/api/consult`、`/admin` |
 | 典籍与知识库 | 12 部公版古籍全文（约 187 万字）；繁简归一检索、分章阅读、命中定位；13 条知识词条 / 6 大分类；引文逐条回原文核对 | `/library`、`/knowledge` |
-| 应验簿与榜单 | 断言到期回填（已应验 / 未应验 / 说不清）、搜索筛选排序、逾期概览；三位已启用先生公开榜单（ELO + 威尔逊下界，小样本明确标注） | `/ledger`、`/masters` |
+| 应验簿与榜单 | 断言到期回填（已应验 / 未应验 / 说不清）、搜索筛选排序、逾期概览、**全站近 7 天到期 / 逾期提醒角标**；三位已启用先生公开榜单（ELO + 威尔逊下界，小样本明确标注） | `/ledger`、`/masters` |
 | 个人与分享 | 邮箱密码注册登录；匿名 `tj_vid`；出生档案加密保存；问事记录筛选与只读分享管理；敏感数据 AES-256-GCM | `/me`、`/login` |
 | 摇签娱乐 | 16 支原创签文 + 梅花报数起卦；按主题/问法匹配签池与「可行一步」；不登录不存记录；可选问题过安全网关 | `/oracle` |
 | 玄穹观星台 3D | 真实 Three.js 场景：7 层古铜铭文环、太极日食核心、观星台与双阁、青玉灵气带、云海/远山/星河；无 WebGL / 减少动态偏好回退新场景实拍图 | `/` 首屏 |
@@ -60,6 +60,14 @@
 - `apps/web/public/images/hero/*`：古铜 / 青石 PBR 贴图与星云全景（共约 266KB，首帧后异步加载）。
 - `apps/web/public/images/hero-3d-fallback*`：由最终 3D 场景实拍生成的新回退图。
 - `apps/web/tests/hero.test.ts`：新增贴图资源、环境反射与物理/交互回归检查。
+
+### v0.6.0 新增
+
+- `packages/db/src/schema.ts`、`packages/db/src/client.ts`：新增 `reading_followups` 表与幂等 DDL。
+- `packages/shared/src/index.ts`：新增 `FollowUpCreateSchema`（2–200 字、领域可选白名单）。
+- `apps/web/server/utils/readings.ts`、`apps/web/server/api/readings/:id/followups.get.ts|post.ts`：同一盘追问读写、权限、安全网关、3 次上限与加密入库。
+- `apps/web/app/pages/reading/[id].vue`、`xuanqiong.css`：追问区、追问表单与双师紧凑回答卡片；只读查看时隐藏表单。
+- `apps/web/server/api/ledger/summary.get.ts`、`apps/web/app/composables/useLedgerReminder.ts`、`SiteHeader.vue`、`MobileDrawer.vue`、`ledger.vue`、`nav.css`：全站到期 / 逾期提醒角标。
 
 ---
 
