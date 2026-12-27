@@ -60,6 +60,67 @@ export const AccountDeleteSchema = z.object({
   confirm: z.literal(ACCOUNT_DELETE_CONFIRM),
 })
 
+/** 书架：收藏书目 + 最近阅读进度（本地存储与云端同步共用） */
+export const LIBRARY_SHELF_LIMITS = {
+  favorites: 24,
+  recentBooks: 16,
+  noteChars: 1000,
+  quoteChars: 500,
+} as const
+
+export const LibraryShelfProgressSchema = z.object({
+  chapterId: z.string().trim().min(1).max(120),
+  chapterTitle: z.string().trim().min(1).max(200),
+  updatedAt: z.number().int().nonnegative(),
+})
+
+export const LibraryShelfSchema = z.object({
+  favorites: z
+    .array(z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/))
+    .max(LIBRARY_SHELF_LIMITS.favorites),
+  progress: z
+    .record(
+      z.string().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/),
+      LibraryShelfProgressSchema,
+    )
+    .refine((value) => Object.keys(value).length <= LIBRARY_SHELF_LIMITS.recentBooks, {
+      message: '最近阅读最多保留 16 本',
+    }),
+})
+
+/** 章节划线：颜色只接受三种主色 */
+export const ANNOTATION_COLORS = ['gold', 'jade', 'cinnabar'] as const
+export type AnnotationColor = (typeof ANNOTATION_COLORS)[number]
+
+/** 章节划线笔记：quote 必须与章节原文偏移一致；笔记可为空 */
+export const ChapterAnnotationCreateSchema = z
+  .object({
+    bookId: z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/),
+    chapterId: z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/),
+    quote: z
+      .string()
+      .trim()
+      .min(2, '划线至少选择两个字')
+      .max(LIBRARY_SHELF_LIMITS.quoteChars, '单条划线最长 500 字，请缩短范围'),
+    startOffset: z.number().int().min(0).max(5_000_000),
+    endOffset: z.number().int().min(0).max(5_000_000),
+    note: z.string().trim().max(LIBRARY_SHELF_LIMITS.noteChars, '笔记请控制在 1000 字以内').default(''),
+    color: z.enum(ANNOTATION_COLORS).default('gold'),
+  })
+  .refine((value) => value.endOffset > value.startOffset, {
+    message: '划线范围不合法',
+    path: ['endOffset'],
+  })
+
+export const ChapterAnnotationUpdateSchema = z
+  .object({
+    note: z.string().trim().max(LIBRARY_SHELF_LIMITS.noteChars, '笔记请控制在 1000 字以内').optional(),
+    color: z.enum(ANNOTATION_COLORS).optional(),
+  })
+  .refine((value) => value.note !== undefined || value.color !== undefined, {
+    message: '没有需要更新的内容',
+  })
+
 export const ORACLE_THEMES = [
   { value: 'general', label: '随缘', hint: '不设主题，只看此刻气象' },
   { value: 'career', label: '前程', hint: '工作、选择与行动' },

@@ -41,7 +41,15 @@ const router = useRouter()
 const { data: booksRes } = await useFetch<{ ok: boolean; data: { totalChars: number; books: BookItem[] } }>('/api/library/books')
 const books = computed(() => booksRes.value?.data.books ?? [])
 const totalChars = computed(() => booksRes.value?.data.totalChars ?? 0)
-const { shelf: libraryShelf, ready: shelfReady } = useLibraryShelf()
+const { shelf: libraryShelf, ready: shelfReady, syncMode, syncing, syncError, ensureSync } = useLibraryShelf()
+const { user } = useCurrentUser()
+const shelfSyncLabel = computed(() => {
+  if (!user.value) return '匿名 · 仅保存在本机'
+  if (syncMode.value === 'cloud') return syncing.value ? '云端同步中…' : '云端已同步'
+  if (syncing.value) return '正在同步书架…'
+  if (syncError.value) return '已存本机 · 云端待重试'
+  return '登录后云端同步'
+})
 const recentReadings = computed(() =>
   recentShelfReadings(libraryShelf.value, 3)
     .map((entry) => ({ ...entry, book: books.value.find((book) => book.id === entry.bookId) ?? null }))
@@ -264,7 +272,17 @@ onMounted(() => {
             <p class="eyebrow">我的书架</p>
             <h2 class="section-title">接着读，或者回到收藏</h2>
           </div>
-          <span class="tag tag-gold">仅保存在本机</span>
+          <div class="library-shelf-status">
+            <span class="tag" :class="syncMode === 'cloud' ? 'tag-jade' : 'tag-gold'">{{ shelfSyncLabel }}</span>
+            <button
+              v-if="user && syncMode !== 'cloud' && syncError"
+              type="button"
+              class="btn btn-ghost btn-sm library-shelf-retry"
+              @click="ensureSync(true)"
+            >
+              重试同步
+            </button>
+          </div>
         </div>
         <div class="library-shelf-grid">
           <NuxtLink

@@ -1,6 +1,6 @@
 # Augur 平台设计（已落地版本）
 
-> 状态：已上线版本 v0.10.0（2026-12-27），正式入口 https://augur.badhope.top
+> 状态：已上线版本 v0.11.0（2026-12-28），正式入口 https://augur.badhope.top
 
 Augur 是一个以传统文化研究为底座的 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的“大师”各自给出本地规则回答，标注分歧、古籍引证与可验证断言；需要时再调用独立的 Mastra AI 会诊模块补充一段克制的整理意见。
 
@@ -57,12 +57,13 @@ augur/
 | `/reading/:id` | 会诊报告 | 盘面速览、两师页签（一次展开一位，断语大字号、行动建议/可验断言侧栏、盘面事实与所据古籍默认折叠）、**同一盘追问**（沿用原盘与两位先生，最多 3 次，加密入 `reading_followups`，不进只读分享与应验簿）、双栏古籍引文、可验证断言、投票、AI 会诊补充；本人可生成/撤销只读链接 |
 | `/s/:token` | 只读分享 | 凭随机令牌阅读报告；跳过出生日期、时刻、真太阳时与农历生日，不开放投票与修改 |
 | `/chart` | 排盘工作台 | 八字、紫微、梅花排盘与保存/载入盘面 |
-| `/library` | 典籍阅览室 | 12 部古籍检索、书目筛选、热门检索词、按书目均衡展示结果与引文回链，命中时推荐知识库相关词条 |
+| `/library` | 典籍阅览室 | 12 部古籍检索、书目筛选、热门检索词、按书目均衡展示结果与引文回链，命中时推荐知识库相关词条；「我的书架」展示最近阅读与收藏，匿名仅本机，登录后与云端同步（带同步状态标签与失败重试） |
+| `/library/:book/:chapter` | 章节阅读 | 分章正文、字号记忆、章节筛选、桌面侧栏/手机目录抽屉、检索命中导航；支持拖选原文三色划线（鎏金/青玉/朱砂）、仅划线或写笔记弹窗、点击已有划线查看/改色/改笔记/二次确认删除、本章「笔记 N」抽屉跳转；搜索高亮与划线可叠加显示 |
 | `/knowledge` | 知识库 | 13 条可回查术语词条、6 大分类、白话解释、三点要点、常见误读与古籍原文；支持分类与关键词筛选 |
 | `/masters` | 三师榜 | 三位大师介绍、公开榜单与样本不足提示 |
 | `/articles` | 方法论文章 | 7 篇原创文章，经内容门禁检查 |
 | `/ledger` | 应验簿 | 断言列表与命中 / 未中 / 说不清回填；全站 `GET /api/ledger/summary` 提供近 7 天到期 / 已逾期数量，导航「手记」红点、菜单项与移动抽屉展示待回填提醒 |
-| `/me` | 个人中心 | 问事记录、加密出生档案、统计与账号管理；「数据与隐私」支持导出 JSON 数据包与注销账号（勾选 + 确认口令二次确认，事务清理，脱敏审计） |
+| `/me` | 个人中心 | 问事记录、加密出生档案、统计与账号管理；「数据与隐私」支持导出 JSON 数据包（含云端书架与章节笔记）与注销账号（勾选 + 确认口令二次确认，事务清理，脱敏审计） |
 | `/login` | 登录 / 注册 | 邮箱密码注册登录，不含手机号与第三方社交登录 |
 | `/admin` | 运营后台 | 用量、报告、安全命中与审计信息；用户搜索/分页/角色筛选、查看用户活跃统计、按权限调整角色并写入审计日志 |
 | `/about` | 关于 | 平台定位、流程、架构与边界声明 |
@@ -116,12 +117,13 @@ Web 端报告页展示 `agentNote`、古籍片段与一行 harness 摘要（整�
 
 ## 5. 数据与安全
 
-- **SQLite 表**：`user`、`session`、`account`、`verification`、`profiles`、`readings`、`reading_shares`、`reading_followups`、`claims`、`votes`、`saved_charts`、`articles`、`usage_events`、`safety_events`、`audit_logs`。
-- **加密**：出生信息、完整会诊报告、个人盘面使用 AES-256-GCM 加密入库，密钥来自 `AUGUR_ENCRYPTION_KEY`（未配置时回退 `BETTER_AUTH_SECRET`，生产必须配置独立强密钥）。
+- **SQLite 表**：`user`、`session`、`account`、`verification`、`profiles`、`readings`、`reading_shares`、`reading_followups`、`claims`、`votes`、`saved_charts`、`library_shelves`、`chapter_annotations`、`articles`、`usage_events`、`safety_events`、`audit_logs`。
+- **加密**：出生信息、完整会诊报告、个人盘面、云端书架、章节划线笔记（原文摘录、偏移、颜色与笔记）使用 AES-256-GCM 加密入库，密钥来自 `AUGUR_ENCRYPTION_KEY`（未配置时回退 `BETTER_AUTH_SECRET`，生产必须配置独立强密钥）。
 - **访问控制**：`/api/readings/:id` 仅本人账号、当前访客设备 Cookie 或管理员可读；匿名记录用 `tj_vid` 安全 Cookie 关联。分享仅本人可创建/撤销，令牌存于 `reading_shares`（一报告一令牌），公开接口与页面不返回出生信息、个人投票与账号归属。
 - **安全事件**：只记录等级、分类与身份哈希，不存问题原文。
 - **管理员**：`AUGUR_ADMIN_EMAILS` 或 `npm run promote-admin -w @augur/db -- <email>`。`/admin` 支持用户搜索、分页、角色筛选与角色调整：运营仅可查看，管理员可调整普通用户与运营，只有站长可授予管理员；站长、环境变量管理员与本人账号受保护，调整会写入 `audit_logs`。
-- **数据可携带与账号注销（v0.10.0）**：`GET /api/account/export` 只导出当前登录账号名下数据（出生档案、问事报告与追问、应验记录、票选、已存盘面；解密后的自有数据，不含 `visitorId` / `voterKey` / `matchEnc` 等内部列）；`POST /api/account/delete` 必须提交与 `ACCOUNT_DELETE_CONFIRM` 完全一致的确认口令「注销我的账号」，否则返回 400 `CONFIRM_REQUIRED`；删除在 SQLite 事务内完成，清理账号名下读数、分享、追问、应验、票选、盘面、会话与登录凭据，并写 `account.delete` 审计日志（仅用户哈希、删除计数，不含邮箱与原始资料）；管理员 / 站长 / 环境管理员受保护返回 403 `ADMIN_ACCOUNT_PROTECTED`；当前设备未绑定账号的匿名记录不随账号删除；注销后旧会话、旧密码与旧分享链接立即失效。
+- **云端书架与章节划线笔记（v0.11.0）**：匿名书架只存本机 localStorage（`augur-library-shelf-v1`、归属 key `augur-library-shelf-owner-v1`）；登录后首次同步将本机匿名收藏与阅读进度和云端合并（收藏并集上限 24、进度按 `updatedAt` 取较新并保留最近 16 本）迁移上云，此后 350ms 防抖 `PUT /api/library/shelf` 上传整份书架；刷新/换设备以云端为准，失败保留本机并可重试，登出清理本机账号书架缓存。章节划线存 `chapter_annotations`（`bookId`/`chapterId` 明文、payload 加密），API：`GET /api/library/annotations?book&chapter`、`POST /api/library/annotations`、`PATCH/DELETE /api/library/annotations/:id`，均需登录且按 `userId` 校验所有权；新建时服务端用与前端一致的段落规范文本校验 `canonical.slice(startOffset, endOffset) === quote`（不符 400 `INVALID_RANGE`），与已有划线重叠返回 409 `ANNOTATION_OVERLAP`，每章上限 100 条（`ANNOTATION_LIMIT`），笔记上限 1000 字、单条划线 2–500 字、颜色仅 `gold|jade|cinnabar`；匿名用户可选中正文但只看到登录提示。
+- **数据可携带与账号注销（v0.10.0）**：`GET /api/account/export` 只导出当前登录账号名下数据（出生档案、问事报告与追问、应验记录、票选、已存盘面、云端书架与章节笔记；解密后的自有数据，不含 `visitorId` / `voterKey` / `matchEnc` 等内部列）；`POST /api/account/delete` 必须提交与 `ACCOUNT_DELETE_CONFIRM` 完全一致的确认口令「注销我的账号」，否则返回 400 `CONFIRM_REQUIRED`；删除在 SQLite 事务内完成，清理账号名下读数、分享、追问、应验、票选、盘面、云端书架、章节笔记、会话与登录凭据，并写 `account.delete` 审计日志（仅用户哈希、删除计数，不含邮箱与原始资料）；管理员 / 站长 / 环境管理员受保护返回 403 `ADMIN_ACCOUNT_PROTECTED`；当前设备未绑定账号的匿名记录不随账号删除；注销后旧会话、旧密码与旧分享链接立即失效。
 - **文案边界**：不承诺“必应验”“100% 准确”，不提供医疗诊断、法律意见或投资建议；自伤 / 他伤相关内容直接阻断并给出求助渠道。
 
 ### 5.1 站点发现与 SEO

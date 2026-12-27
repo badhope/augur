@@ -20,7 +20,7 @@ interface MeStats {
 interface MePayload {
   user: { id: string; name: string; email: string; role: string; createdAt: string | null } | null
   stats: MeStats
-  owned?: { readings: number; followups: number; claims: number; profiles: number; savedCharts: number }
+  owned?: { readings: number; followups: number; claims: number; profiles: number; savedCharts: number; annotations?: number }
 }
 interface ReadingRow {
   id: string
@@ -113,6 +113,8 @@ interface AccountExportSummary {
     shares: number
     profiles: number
     savedCharts: number
+    annotations: number
+    shelves: number
   }
 }
 const exporting = ref(false)
@@ -137,7 +139,7 @@ async function exportMyData() {
     link.remove()
     setTimeout(() => URL.revokeObjectURL(url), 2000)
     const c = payload.counts
-    exportNotice.value = `已导出：档案 ${c.profiles} 份、报告 ${c.readings} 份、追问 ${c.followups} 条、应验记录 ${c.claims} 条、票选 ${c.votes} 条、已存盘面 ${c.savedCharts} 张。文件含解密后的个人内容，请妥善保管。`
+    exportNotice.value = `已导出：档案 ${c.profiles} 份、报告 ${c.readings} 份、追问 ${c.followups} 条、应验记录 ${c.claims} 条、票选 ${c.votes} 条、已存盘面 ${c.savedCharts} 张、章节笔记 ${c.annotations} 条。文件含解密后的个人内容，请妥善保管。`
   } catch (error) {
     exportError.value = errorMessage(error, '导出失败，请稍后再试')
   } finally {
@@ -570,6 +572,7 @@ async function revokeReadingShare(row: ReadingRow) {
             <li>出生档案：称呼、性别、日期、时间、经度与同意时间</li>
             <li>问事报告：问题、盘面事实、两师回答、引文、追问与分享状态</li>
             <li>应验记录、票选记录与已保存盘面</li>
+            <li>云端书架（收藏与最近阅读）与章节划线笔记</li>
           </ul>
           <div class="privacy-actions">
             <button type="button" class="btn btn-primary btn-sm" :disabled="exporting" @click="exportMyData">
@@ -587,6 +590,7 @@ async function revokeReadingShare(row: ReadingRow) {
             <li>出生档案、已保存盘面与登录凭据</li>
             <li>问事报告、同一盘追问与只读分享链接</li>
             <li>应验记录与票选记录（公开榜单票数随之变化）</li>
+            <li>云端书架、最近阅读进度与章节划线笔记</li>
           </ul>
           <div class="privacy-actions">
             <button type="button" class="btn btn-outline btn-sm privacy-danger-btn" @click="openDeleteDialog">注销账号…</button>
@@ -618,7 +622,7 @@ async function revokeReadingShare(row: ReadingRow) {
               <li>{{ me?.owned?.profiles ?? me?.stats.profiles ?? 0 }} 份出生档案</li>
               <li>{{ me?.owned?.readings ?? 0 }} 份问事报告{{ me?.owned?.followups ? `（含 ${me.owned.followups} 条追问）` : '' }}及只读分享链接</li>
               <li>{{ me?.owned?.claims ?? me?.stats.claims?.total ?? 0 }} 条应验记录与票选记录（公开榜单票数随之变化）</li>
-              <li>{{ me?.owned?.savedCharts ?? me?.stats.savedCharts ?? 0 }} 张已保存盘面与登录凭据</li>
+              <li>{{ me?.owned?.savedCharts ?? me?.stats.savedCharts ?? 0 }} 张已保存盘面、{{ me?.owned?.annotations ?? 0 }} 条章节笔记、云端书架与登录凭据</li>
             </ul>
             <p class="form-hint">当前设备未绑定账号的匿名记录不随账号删除。以上数据删除后无法恢复。</p>
             <label class="form-check" style="margin-top: 12px">

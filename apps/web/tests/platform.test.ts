@@ -5,9 +5,12 @@ import {
   AccountDeleteSchema,
   BirthSchema,
   ChartCompareSchema,
+  ChapterAnnotationCreateSchema,
+  ChapterAnnotationUpdateSchema,
   ClaimUpdateSchema,
   DOMAIN_LABEL,
   FollowUpCreateSchema,
+  LibraryShelfSchema,
   DOMAIN_OPTIONS,
   ProfileSaveSchema,
   ReadingCreateSchema,
@@ -123,6 +126,34 @@ describe('共享契约与中文标签', () => {
     expect(AccountDeleteSchema.safeParse({ confirm: '注销' }).success).toBe(false)
     expect(AccountDeleteSchema.safeParse({ confirm: '注销我的账号 ' }).success).toBe(false)
     expect(AccountDeleteSchema.safeParse({}).success).toBe(false)
+  })
+
+  it('云端书架契约限制收藏上限、最近 16 本与合法书目 id', () => {
+    expect(LibraryShelfSchema.safeParse({ favorites: ['suwen'], progress: {} }).success).toBe(true)
+    expect(
+      LibraryShelfSchema.safeParse({
+        favorites: ['suwen'],
+        progress: { suwen: { chapterId: 'ch1', chapterTitle: '上古天真论', updatedAt: 100 } },
+      }).success,
+    ).toBe(true)
+    expect(LibraryShelfSchema.safeParse({ favorites: ['bad id'], progress: {} }).success).toBe(false)
+    expect(LibraryShelfSchema.safeParse({ favorites: Array.from({ length: 25 }, (_, i) => `b${i}`), progress: {} }).success).toBe(false)
+    const progress = Object.fromEntries(Array.from({ length: 17 }, (_, i) => [`b${i}`, { chapterId: 'ch1', chapterTitle: '篇', updatedAt: i }]))
+    expect(LibraryShelfSchema.safeParse({ favorites: [], progress }).success).toBe(false)
+  })
+
+  it('章节划线契约校验偏移、字数与颜色，更新至少给一项', () => {
+    const base = { bookId: 'suwen', chapterId: 'ch1', quote: '道可道', startOffset: 0, endOffset: 3 }
+    expect(ChapterAnnotationCreateSchema.parse(base)).toMatchObject({ note: '', color: 'gold' })
+    expect(ChapterAnnotationCreateSchema.safeParse({ ...base, endOffset: 0 }).success).toBe(false)
+    expect(ChapterAnnotationCreateSchema.safeParse({ ...base, quote: '一', endOffset: 1 }).success).toBe(false)
+    expect(ChapterAnnotationCreateSchema.safeParse({ ...base, color: 'blue' }).success).toBe(false)
+    expect(ChapterAnnotationCreateSchema.safeParse({ ...base, note: '字'.repeat(1001) }).success).toBe(false)
+    expect(ChapterAnnotationCreateSchema.safeParse({ ...base, bookId: 'bad id' }).success).toBe(false)
+    expect(ChapterAnnotationUpdateSchema.safeParse({}).success).toBe(false)
+    expect(ChapterAnnotationUpdateSchema.safeParse({ note: '已改' }).success).toBe(true)
+    expect(ChapterAnnotationUpdateSchema.safeParse({ color: 'jade' }).success).toBe(true)
+    expect(ChapterAnnotationUpdateSchema.safeParse({ note: '字'.repeat(1001) }).success).toBe(false)
   })
 
   it('票选与应验回填状态只接受白名单值', () => {
