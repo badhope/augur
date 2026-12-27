@@ -42,6 +42,54 @@ let pointer = { x: 0, y: 0 }
 let pendingPointer: PointerEvent | null = null
 let pointerRaf = 0
 let disposed = false
+let sceneMaterials: ReturnType<typeof createMaterials> | null = null
+let nebulaDome: THREE.Mesh | null = null
+let nebulaMat: THREE.MeshBasicMaterial | null = null
+let envTarget: THREE.WebGLRenderTarget | null = null
+let highResRequested = false
+let orbitMotes: { points: THREE.Points; positions: Float32Array; velocities: Float32Array; count: number } | null = null
+interface HangingLantern {
+  arm: THREE.Group
+  angle: number
+  vel: number
+  length: number
+  phase: number
+  glow: THREE.SpriteMaterial | null
+}
+let hangingLanterns: HangingLantern[] = []
+interface RibbonWave {
+  mesh: THREE.Mesh
+  base: Float32Array
+  normals: Float32Array
+  uvs: Float32Array
+  phase: number
+  speed: number
+  amp: number
+}
+let ribbonWaves: RibbonWave[] = []
+let pulseRings: Array<{ mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }> = []
+interface Meteor {
+  line: THREE.Line
+  mat: THREE.LineBasicMaterial
+  positions: Float32Array
+  active: boolean
+  t: number
+  dur: number
+  start: THREE.Vector3
+  dir: THREE.Vector3
+  speed: number
+  next: number
+}
+let meteors: Meteor[] = []
+let pulseState = { active: false, t: 0, energy: 0 }
+let armSpring = { x: 0, z: 0, vx: 0, vz: 0 }
+let spinBoost = 0
+let pointerVel = { x: 0, y: 0 }
+let orbitState = { yaw: 0, pitch: 0, vyaw: 0, vpitch: 0, targetYaw: 0, targetPitch: 0 }
+let dragState = { active: false, moved: false, touch: false, startX: 0, startY: 0, lastX: 0, lastY: 0, lastT: 0, velX: 0 }
+let qualitySamples = 0
+let qualityTime = 0
+let qualityReduced = false
 const camBase = { x: -0.95, y: 2.42, z: 10.3, lx: -0.95, ly: 2.32, lz: 0 }
 const disposables: Array<{ dispose: () => void }> = []
 
@@ -544,12 +592,118 @@ function makeYinYangTexture() {
   })
 }
 
+function heroAsset(name: string): string {
+  return `/images/hero/${name}`
+}
+
+function loadHeroTexture(name: string, srgb: boolean): Promise<THREE.Texture> {
+  return new Promise((resolve, reject) => {
+    new THREE.TextureLoader().load(
+      heroAsset(name),
+      (texture) => {
+        if (disposed) {
+          texture.dispose()
+          reject(new Error('disposed'))
+          return
+        }
+        texture.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
+        texture.wrapS = THREE.RepeatWrapping
+        texture.wrapT = THREE.RepeatWrapping
+        texture.anisotropy = Math.min(8, renderer?.capabilities.getMaxAnisotropy() ?? 4)
+        resolve(texture)
+      },
+      undefined,
+      () => reject(new Error(`hero texture failed: ${name}`)),
+    )
+  })
+}
+
+/**
+ * 首帧后再异步换成 2048px 高清贴图与环境反射：
+ * - 古铜环带：albedo + bump + roughness 三张 PBR 贴图；
+ * - 青石台：albedo + bump；
+ * - 背景：2048×1024 星云全景，同时烘成 PMREM 环境贴图给金属提供真实反射。
+ * 加载失败时保留现有程序化底纹，不阻塞首屏与交互。
+ */
+async function upgradeHeroTextures(materials: ReturnType<typeof createMaterials>) {
+  if (highResRequested || disposed) return
+  highResRequested = true
+  const safe = async (name: string, srgb = true) => {
+    try {
+      const texture = await loadHeroTexture(name, srgb)
+      if (disposed) {
+        texture.dispose()
+        return null
+      }
+      return track(texture)
+    } catch {
+      return null
+    }
+  }
+  const [bronzeMap, bronzeBump, bronzeRough, stoneMap, stoneBump, skyMap] = await Promise.all([
+    safe('bronze-albedo.webp', true),
+    safe('bronze-bump.webp', false),
+    safe('bronze-rough.webp', false),
+    safe('stone-albedo.webp', true),
+    safe('stone-bump.webp', false),
+    safe('sky-nebula.webp', true),
+  ])
+  if (disposed || !scene) return
+  if (bronzeMap) {
+    for (const material of [materials.bronze, materials.bronzeDark]) {
+      material.map = bronzeMap
+      if (bronzeBump) {
+        material.bumpMap = bronzeBump
+        material.bumpScale = material === materials.bronze ? 0.058 : 0.05
+      }
+      if (bronzeRough) material.roughnessMap = bronzeRough
+      material.roughness = material === materials.bronze ? 0.6 : 0.66
+      material.metalness = 0.94
+      material.envMapIntensity = material === materials.bronze ? 1.35 : 1.15
+      material.needsUpdate = true
+    }
+  }
+  materials.gold.roughness = 0.28
+  materials.gold.metalness = 0.96
+  materials.gold.envMapIntensity = 1.55
+  materials.gold.needsUpdate = true
+  if (stoneMap) {
+    for (const material of [materials.stone, materials.stoneDark]) {
+      material.map = stoneMap
+      if (stoneBump) {
+        material.bumpMap = stoneBump
+        material.bumpScale = material === materials.stone ? 0.075 : 0.065
+      }
+      material.roughness = material === materials.stone ? 0.84 : 0.9
+      material.metalness = 0.08
+      material.envMapIntensity = material === materials.stone ? 0.48 : 0.42
+      material.needsUpdate = true
+    }
+  }
+  if (skyMap) {
+    if (nebulaMat) {
+      nebulaMat.map = skyMap
+      nebulaMat.needsUpdate = true
+    }
+    try {
+      const pmrem = new THREE.PMREMGenerator(renderer!)
+      envTarget = pmrem.fromEquirectangular(skyMap)
+      track(envTarget)
+      scene.environment = envTarget.texture
+      ;(scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = 0.9
+      pmrem.dispose()
+    } catch {
+      /* 环境反射失败不影响主场景 */
+    }
+  }
+}
+
 function createMaterials() {
   const bronzeTex = makeBronzeTexture()
   const metalBump = makeMetalBump()
   const stoneTex = makeStoneTexture()
   const stone = new THREE.MeshStandardMaterial({ color: 0xffffff, map: stoneTex, roughness: 0.86, metalness: 0.12 })
-  const stoneDark = new THREE.MeshStandardMaterial({ color: 0x9ca9b1, map: stoneTex, roughness: 0.95, metalness: 0.06 })
+  const stoneDark = new THREE.MeshStandardMaterial({ color: 0xbac8d1, map: stoneTex, roughness: 0.95, metalness: 0.06 })
   const bronze = new THREE.MeshStandardMaterial({
     color: 0xbda382,
     map: bronzeTex,
@@ -582,10 +736,10 @@ function createMaterials() {
     emissiveIntensity: 0.28,
     side: THREE.DoubleSide,
   })
-  const roof = new THREE.MeshStandardMaterial({ color: 0x0b1820, roughness: 0.62, metalness: 0.32 })
-  const wood = new THREE.MeshStandardMaterial({ color: 0x26170f, roughness: 0.78, metalness: 0.15 })
+  const roof = new THREE.MeshStandardMaterial({ color: 0x0b1820, roughness: 0.62, metalness: 0.32, envMapIntensity: 0.35 })
+  const wood = new THREE.MeshStandardMaterial({ color: 0x26170f, roughness: 0.78, metalness: 0.15, envMapIntensity: 0.3 })
   const lantern = new THREE.MeshBasicMaterial({ color: 0xff8a55 })
-  const rock = new THREE.MeshStandardMaterial({ color: 0x070d13, roughness: 1, metalness: 0 })
+  const rock = new THREE.MeshStandardMaterial({ color: 0x070d13, roughness: 1, metalness: 0, envMapIntensity: 0.12 })
   for (const m of [stone, stoneDark, bronze, bronzeDark, gold, roof, wood, lantern, rock]) track(m)
   return { stone, stoneDark, bronze, bronzeDark, gold, roof, wood, lantern, rock, bronzeTex }
 }
@@ -920,6 +1074,30 @@ function buildPavilion(materials: ReturnType<typeof createMaterials>, lanternGlo
   pavilion.add(glow)
   pavilionLights.push(glow)
 
+  // 檐角悬灯：由简化的单摆方程驱动，随微风轻摆，点击星盘时受到共振冲击
+  const hangSpots: Array<[number, number]> = [[-0.86, 0.86], [0.86, 0.86]]
+  for (const [hx, hz] of hangSpots) {
+    const pivot = new THREE.Group()
+    pivot.position.set(hx, 1.27, hz)
+    const arm = new THREE.Group()
+    const chain = new THREE.Mesh(track(new THREE.CylinderGeometry(0.008, 0.008, 0.3, 5)), materials.bronzeDark)
+    chain.position.y = -0.15
+    arm.add(chain)
+    const lampBall = new THREE.Mesh(track(new THREE.SphereGeometry(0.055, 10, 8)), materials.lantern)
+    lampBall.position.y = -0.31
+    arm.add(lampBall)
+    const glowMat = track(
+      new THREE.SpriteMaterial({ map: lanternGlowTex, color: 0xffa060, transparent: true, opacity: 0.62, depthWrite: false, blending: THREE.AdditiveBlending }),
+    )
+    const lampGlow = new THREE.Sprite(glowMat)
+    lampGlow.position.y = -0.31
+    lampGlow.scale.setScalar(0.62)
+    arm.add(lampGlow)
+    pivot.add(arm)
+    pavilion.add(pivot)
+    hangingLanterns.push({ arm, angle: hx > 0 ? 0.09 : -0.07, vel: 0, length: 0.31, phase: scale * 3.1 + hx * 2.3 + hz, glow: glowMat })
+  }
+
   pavilion.scale.setScalar(scale)
   return pavilion
 }
@@ -927,6 +1105,7 @@ function buildPavilion(materials: ReturnType<typeof createMaterials>, lanternGlo
 /** 青玉灵气带：绕浑天仪旋行的青碧光带，呼应概念图的灵光流转 */
 function buildEnergyRibbons() {
   const group = new THREE.Group()
+  ribbonWaves = []
   const defs: Array<{ pts: number[][]; radius: number; color: number; opacity: number }> = [
     {
       radius: 0.048,
@@ -951,7 +1130,20 @@ function buildEnergyRibbons() {
     const curve = new THREE.CatmullRomCurve3(def.pts.map((p) => new THREE.Vector3(p[0]!, p[1]!, p[2]!)), true, 'catmullrom', 0.5)
     const geo = track(new THREE.TubeGeometry(curve, 160, def.radius, 6, true))
     const mat = track(new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: def.opacity, depthWrite: false, blending: THREE.AdditiveBlending }))
-    group.add(new THREE.Mesh(geo, mat))
+    const mesh = new THREE.Mesh(geo, mat)
+    group.add(mesh)
+    const posAttr = geo.getAttribute('position') as THREE.BufferAttribute
+    const normAttr = geo.getAttribute('normal') as THREE.BufferAttribute
+    const uvAttr = geo.getAttribute('uv') as THREE.BufferAttribute
+    ribbonWaves.push({
+      mesh,
+      base: new Float32Array(posAttr.array as Float32Array),
+      normals: new Float32Array(normAttr.array as Float32Array),
+      uvs: new Float32Array(uvAttr.array as Float32Array),
+      phase: i * 1.7,
+      speed: 1.05 + i * 0.26,
+      amp: 0.052 - i * 0.012,
+    })
     energyRibbonMats.push({ mat, base: def.opacity, phase: i * 1.9 })
     // 光带上的两点灵光
     for (const t of [0.18 + i * 0.1, 0.66 + i * 0.07]) {
@@ -1124,18 +1316,26 @@ function buildConstellations() {
 }
 
 function buildOrbitDust(starTex: THREE.Texture) {
-  const count = lowPower ? 60 : 120
+  const count = lowPower ? 68 : 165
   const rand = mulberry32(311)
   const positions = new Float32Array(count * 3)
+  const velocities = new Float32Array(count * 3)
   const colors = new Float32Array(count * 3)
   const palette = [new THREE.Color('#ffe6ae'), new THREE.Color('#f08a6d'), new THREE.Color('#d8b36b'), new THREE.Color('#8fe0cf')]
+  const orbitalMu = 0.58
   for (let i = 0; i < count; i += 1) {
     const angle = rand() * Math.PI * 2
-    const radius = 1.65 + rand() * 0.85
-    const height = (rand() - 0.5) * 1.7
+    const radius = 1.38 + rand() * 1.18
+    const height = (rand() - 0.5) * 1.5
+    const r = Math.sqrt(radius * radius + height * height)
+    const speed = Math.sqrt(orbitalMu / Math.max(0.8, r)) * (0.86 + rand() * 0.22)
     positions[i * 3] = Math.cos(angle) * radius
     positions[i * 3 + 1] = height
     positions[i * 3 + 2] = Math.sin(angle) * radius
+    // 近圆轨道初速度：切向为主，加一点径向和垂直扰动，随后由中心引力逐步积分
+    velocities[i * 3] = -Math.sin(angle) * speed + (rand() - 0.5) * 0.04
+    velocities[i * 3 + 1] = (rand() - 0.5) * 0.07
+    velocities[i * 3 + 2] = Math.cos(angle) * speed + (rand() - 0.5) * 0.04
     const color = palette[Math.floor(rand() * palette.length)]!
     colors[i * 3] = color.r
     colors[i * 3 + 1] = color.g
@@ -1146,17 +1346,109 @@ function buildOrbitDust(starTex: THREE.Texture) {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   const mat = track(
     new THREE.PointsMaterial({
-      size: lowPower ? 0.12 : 0.09,
+      size: lowPower ? 0.125 : 0.095,
       map: starTex,
       vertexColors: true,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.92,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       sizeAttenuation: true,
     }),
   )
-  return new THREE.Points(geo, mat)
+  const points = new THREE.Points(geo, mat)
+  orbitMotes = { points, positions, velocities, count }
+  return points
+}
+
+/** 星云穹顶：先透明，高清贴图就绪后渐显并极慢旋转 */
+function buildNebulaDome() {
+  const geo = track(new THREE.SphereGeometry(45.2, 64, 32))
+  nebulaMat = track(
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      side: THREE.BackSide,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      fog: false,
+    }),
+  )
+  const mesh = new THREE.Mesh(geo, nebulaMat)
+  mesh.renderOrder = -9
+  return mesh
+}
+
+/** 偶发流星：两条顶点的加色线段，沿背景斜划而过 */
+function buildMeteors() {
+  const group = new THREE.Group()
+  meteors = []
+  const count = lowPower ? 2 : 3
+  const nowSec = performance.now() * 0.001
+  for (let i = 0; i < count; i += 1) {
+    const geo = track(new THREE.BufferGeometry())
+    const positions = new Float32Array(6)
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    const mat = track(
+      new THREE.LineBasicMaterial({ color: 0xffe3b0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }),
+    )
+    const line = new THREE.Line(geo, mat)
+    line.frustumCulled = false
+    line.visible = false
+    group.add(line)
+    meteors.push({
+      line,
+      mat,
+      positions,
+      active: false,
+      t: 0,
+      dur: 1,
+      start: new THREE.Vector3(),
+      dir: new THREE.Vector3(),
+      speed: 18,
+      next: nowSec + 2.4 + i * 3.6 + Math.random() * 2,
+    })
+  }
+  return group
+}
+
+function updateMeteors(dt: number, nowSec: number) {
+  for (const meteor of meteors) {
+    if (!meteor.active) {
+      if (nowSec > meteor.next) {
+        meteor.active = true
+        meteor.t = 0
+        meteor.dur = 0.85 + Math.random() * 0.45
+        meteor.start.set(8 + Math.random() * 8, 5.2 + Math.random() * 3.6, -16 - Math.random() * 7)
+        meteor.dir.set(-0.72 - Math.random() * 0.26, -0.34 - Math.random() * 0.14, 0.1 + Math.random() * 0.1).normalize()
+        meteor.speed = 17 + Math.random() * 9
+        meteor.line.visible = true
+        meteor.next = nowSec + 6.5 + Math.random() * 8
+      }
+      continue
+    }
+    meteor.t += dt
+    const progress = meteor.t / meteor.dur
+    if (progress >= 1) {
+      meteor.active = false
+      meteor.line.visible = false
+      meteor.mat.opacity = 0
+      continue
+    }
+    const travel = meteor.speed * meteor.t
+    const headX = meteor.start.x + meteor.dir.x * travel
+    const headY = meteor.start.y + meteor.dir.y * travel
+    const headZ = meteor.start.z + meteor.dir.z * travel
+    const tailLen = 1.15 + progress * 0.9
+    meteor.positions[0] = headX - meteor.dir.x * tailLen
+    meteor.positions[1] = headY - meteor.dir.y * tailLen
+    meteor.positions[2] = headZ - meteor.dir.z * tailLen
+    meteor.positions[3] = headX
+    meteor.positions[4] = headY
+    meteor.positions[5] = headZ
+    meteor.line.geometry.attributes.position!.needsUpdate = true
+    meteor.mat.opacity = Math.sin(progress * Math.PI) * 0.7
+  }
 }
 
 function buildSky() {
@@ -1201,7 +1493,9 @@ function buildSky() {
       `,
     }),
   )
-  return new THREE.Mesh(geo, mat)
+  const skyMesh = new THREE.Mesh(geo, mat)
+  skyMesh.renderOrder = -10
+  return skyMesh
 }
 
 function buildEclipseOrb(materials: ReturnType<typeof createMaterials>) {
@@ -1288,6 +1582,28 @@ function buildEclipseOrb(materials: ReturnType<typeof createMaterials>) {
   const innerRing = buildRing(0.78, 0.075, [1.28, 0.2, 0.35], -0.1, null, 24, materials)
   group.add(innerRing)
 
+  // 点击共振时的两道脉冲环（初始隐藏，由 triggerPulse 唤醒）
+  pulseRings = []
+  for (let i = 0; i < 2; i += 1) {
+    const ringGeo = track(new THREE.TorusGeometry(1.06 + i * 0.16, 0.011, 6, 96))
+    const ringMat = track(
+      new THREE.MeshBasicMaterial({
+        color: i === 0 ? 0xf3c87d : 0x6fe8d8,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        depthTest: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    )
+    const ringMesh = new THREE.Mesh(ringGeo, ringMat)
+    ringMesh.position.z = 0.25
+    ringMesh.visible = false
+    ringMesh.renderOrder = 8
+    group.add(ringMesh)
+    pulseRings.push({ mesh: ringMesh, mat: ringMat })
+  }
+
   const light = new THREE.PointLight(0xff6b3d, 12, 6, 2)
   light.position.z = 0.2
   group.add(light)
@@ -1319,14 +1635,21 @@ function setupScene(host: HTMLElement) {
   host.appendChild(renderer.domElement)
 
   const materials = createMaterials()
+  sceneMaterials = materials
+  hangingLanterns = []
+  pulseRings = []
+  meteors = []
 
   // 天空、星云、远山
   scene.add(buildSky())
+  nebulaDome = buildNebulaDome()
+  scene.add(nebulaDome)
   const starTex = makeStarTexture()
   starField = buildStars(starTex)
   scene.add(starField)
   scene.add(buildBrightStars(starTex))
   scene.add(buildConstellations())
+  scene.add(buildMeteors())
 
   // 右上角旋涡星系
   const galaxyTex = makeGalaxyTexture()
@@ -1549,76 +1872,271 @@ function resetPointer() {
   pointerTarget.y = 0
 }
 
+function isHeroControl(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null
+  return Boolean(el && typeof el.closest === 'function' && el.closest('a, button, input, textarea, select, label, form, [contenteditable="true"]'))
+}
+
+function triggerPulse() {
+  pulseState.active = true
+  pulseState.t = 0
+  pulseState.energy = 1
+  spinBoost = Math.max(-1.1, Math.min(1.1, spinBoost + 0.34))
+  armSpring.vx += (Math.random() - 0.5) * 0.38
+  armSpring.vz += (Math.random() - 0.5) * 0.28
+  for (const lantern of hangingLanterns) lantern.vel += (Math.random() - 0.5) * 1.25
+  if (orbitMotes) {
+    const { positions, velocities, count } = orbitMotes
+    for (let i = 0; i < count; i += 1) {
+      const i3 = i * 3
+      const x = positions[i3]!
+      const y = positions[i3 + 1]!
+      const z = positions[i3 + 2]!
+      const r = Math.max(0.4, Math.sqrt(x * x + y * y + z * z))
+      const kick = 0.2 + Math.random() * 0.12
+      velocities[i3] = velocities[i3]! + (x / r) * kick
+      velocities[i3 + 1] = velocities[i3 + 1]! + (y / r) * kick
+      velocities[i3 + 2] = velocities[i3 + 2]! + (z / r) * kick
+    }
+  }
+  for (const ring of pulseRings) ring.mesh.visible = true
+}
+
+function onHeroPointerDown(event: PointerEvent) {
+  if (!heroEl || event.button !== 0 || isHeroControl(event.target)) return
+  const rect = heroEl.getBoundingClientRect()
+  if (!rect.width) return
+  // 只在右侧观星区域接管拖拽，不干扰左侧标题、输入框与文字选择
+  if (event.clientX < rect.left + rect.width * (isNarrow ? 0.36 : 0.46)) return
+  dragState.active = true
+  dragState.moved = false
+  dragState.touch = event.pointerType === 'touch'
+  dragState.startX = dragState.lastX = event.clientX
+  dragState.startY = dragState.lastY = event.clientY
+  dragState.lastT = performance.now()
+  dragState.velX = 0
+}
+
+function onDragPointerMove(event: PointerEvent) {
+  if (!dragState.active || dragState.touch) return
+  const dx = event.clientX - dragState.lastX
+  const dy = event.clientY - dragState.lastY
+  if (Math.hypot(event.clientX - dragState.startX, event.clientY - dragState.startY) > 6) dragState.moved = true
+  if (dragState.moved) {
+    const elapsed = Math.max(8, performance.now() - dragState.lastT) / 1000
+    dragState.velX = dx / elapsed
+    orbitState.targetYaw = Math.max(-0.42, Math.min(0.42, orbitState.targetYaw - dx * 0.0022))
+    orbitState.targetPitch = Math.max(-0.16, Math.min(0.16, orbitState.targetPitch + dy * 0.0012))
+  }
+  dragState.lastX = event.clientX
+  dragState.lastY = event.clientY
+  dragState.lastT = performance.now()
+}
+
+function onDragPointerUp(event: PointerEvent) {
+  if (!dragState.active) return
+  const moved = dragState.moved
+  dragState.active = false
+  if (!moved) {
+    if (!isHeroControl(event.target)) triggerPulse()
+    return
+  }
+  spinBoost = Math.max(-0.8, Math.min(0.8, spinBoost + Math.max(-0.6, Math.min(0.6, -dragState.velX * 0.0011))))
+  orbitState.targetYaw = 0
+  orbitState.targetPitch = 0
+}
+
+function onDragPointerCancel() {
+  if (!dragState.active) return
+  dragState.active = false
+  orbitState.targetYaw = 0
+  orbitState.targetPitch = 0
+}
+
 function renderFrame(now: number) {
   raf = 0
   if (disposed || !renderer || !scene || !camera) return
   if (!visible || document.hidden) return
-  const dt = Math.min(0.05, (now - (lastTime || now)) / 1000)
+  const rawDt = Math.max(0.001, (now - (lastTime || now)) / 1000)
+  const dt = Math.min(0.05, rawDt)
   lastTime = now
+  const t = now * 0.001
 
-  pointer.x += (pointerTarget.x - pointer.x) * Math.min(1, dt * 3.5)
-  pointer.y += (pointerTarget.y - pointer.y) * Math.min(1, dt * 3.5)
+  // 自适应降载：连续偏慢时下调像素比，优先保帧率与交互手感
+  if (!qualityReduced && !lowPower) {
+    qualityTime += rawDt
+    qualitySamples += 1
+    if (qualitySamples >= 90) {
+      if (qualityTime / qualitySamples > 0.034) {
+        qualityReduced = true
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.1))
+        const host = hostRef.value
+        if (host) renderer.setSize(host.clientWidth || window.innerWidth, host.clientHeight || 800, false)
+      }
+      qualitySamples = 0
+      qualityTime = 0
+    }
+  }
 
+  // 指针视差：弹簧阻尼代替简单插值，带一点惯性与回弹
+  pointerVel.x += ((pointerTarget.x - pointer.x) * 26 - pointerVel.x * 9.5) * dt
+  pointerVel.y += ((pointerTarget.y - pointer.y) * 26 - pointerVel.y * 9.5) * dt
+  pointer.x += pointerVel.x * dt
+  pointer.y += pointerVel.y * dt
+
+  // 拖拽轨道：按住有跟随刚度，松手后弹性回正
+  const orbitK = dragState.active ? 18 : 5.4
+  const orbitDamp = dragState.active ? 6.5 : 4.2
+  orbitState.vyaw += ((orbitState.targetYaw - orbitState.yaw) * orbitK - orbitState.vyaw * orbitDamp) * dt
+  orbitState.vpitch += ((orbitState.targetPitch - orbitState.pitch) * orbitK - orbitState.vpitch * orbitDamp) * dt
+  orbitState.yaw += orbitState.vyaw * dt
+  orbitState.pitch += orbitState.vpitch * dt
+
+  if (pulseState.active) {
+    pulseState.t += dt
+    if (pulseState.t > 2.2) pulseState.active = false
+  }
+  pulseState.energy *= Math.exp(-dt * 2.2)
+  const pulseEnergy = pulseState.active ? pulseState.energy : 0
+
+  // 浑天仪：阻尼弹簧倾斜 + 惯性自转
+  const targetTiltX = pointer.y * 0.035 + orbitState.pitch * 0.16 + Math.sin(t * 0.11) * 0.004
+  const targetTiltZ = -pointer.x * 0.035 - orbitState.yaw * 0.12
+  armSpring.vx += ((targetTiltX - armSpring.x) * 22 - armSpring.vx * 6.5) * dt
+  armSpring.vz += ((targetTiltZ - armSpring.z) * 22 - armSpring.vz * 6.5) * dt
+  armSpring.x += armSpring.vx * dt
+  armSpring.z += armSpring.vz * dt
+  spinBoost *= Math.exp(-dt * 1.15)
   if (armillary) {
-    armillary.rotation.y += dt * 0.055
-    armillary.rotation.x = pointer.y * 0.035
-    armillary.rotation.z = -pointer.x * 0.035
+    armillary.rotation.y += dt * (0.055 + spinBoost)
+    armillary.rotation.x = armSpring.x
+    armillary.rotation.z = armSpring.z
   }
   for (const item of spinGroups) {
-    item.group.rotation.y += dt * item.speed
+    item.group.rotation.y += dt * item.speed * (1 + pulseEnergy * 0.8)
   }
-  if (eclipseMat) eclipseMat.uniforms.uTime!.value = now * 0.001
+  if (eclipseMat) eclipseMat.uniforms.uTime!.value = t
   if (eclipseGlow) {
-    const pulse = 1 + Math.sin(now * 0.0014) * 0.06
+    const pulse = 1 + Math.sin(t * 1.4) * 0.06 + pulseEnergy * 0.22
     eclipseGlow.scale.set(3.8 * pulse, 3.8 * pulse, 1)
   }
-  if (eclipseLight) eclipseLight.intensity = 11 + Math.sin(now * 0.0017) * 2.2
+  if (eclipseLight) eclipseLight.intensity = 11 + Math.sin(t * 1.7) * 2.2 + pulseEnergy * 10
   if (eclipseOrb) {
-    const s = 1 + Math.sin(now * 0.0012) * 0.015
-    eclipseOrb.scale.setScalar(s)
+    eclipseOrb.scale.setScalar(1 + Math.sin(t * 1.2) * 0.015 + pulseEnergy * 0.03)
   }
-  if (starField) starField.rotation.y = now * 0.000006
-  if (orbitDust) {
-    orbitDust.rotation.y = -now * 0.00007
-    orbitDust.rotation.x = Math.sin(now * 0.0002) * 0.1
+  for (let i = 0; i < pulseRings.length; i += 1) {
+    const ring = pulseRings[i]!
+    const progress = (pulseState.t - i * 0.13) / 1.08
+    if (pulseState.active && progress >= 0 && progress < 1) {
+      ring.mesh.visible = true
+      ring.mesh.scale.setScalar(0.72 + progress * 2.25)
+      ring.mat.opacity = Math.sin(progress * Math.PI) * (1 - progress * 0.25) * 0.78
+    } else {
+      ring.mesh.visible = false
+      ring.mat.opacity = 0
+    }
   }
+
+  // 星空背景与星云穹顶：缓慢自转，高清星云就绪后渐显
+  if (starField) starField.rotation.y = t * 0.006
+  if (nebulaDome) nebulaDome.rotation.y = t * 0.0028
+  if (nebulaMat?.map) nebulaMat.opacity += (0.92 - nebulaMat.opacity) * Math.min(1, dt * 1.8)
+
+  // 环绕微粒：中心引力 + 粘滞阻尼实时积分，点击时获得径向冲量
+  if (orbitMotes) {
+    const { positions, velocities, count, points } = orbitMotes
+    const mu = 0.58
+    const damp = 1 - 0.006 * dt
+    for (let i = 0; i < count; i += 1) {
+      const i3 = i * 3
+      const px = positions[i3]!
+      const py = positions[i3 + 1]!
+      const pz = positions[i3 + 2]!
+      const r2 = px * px + py * py + pz * pz + 0.34
+      const f = mu / (r2 * Math.sqrt(r2))
+      const vx = (velocities[i3]! - px * f * dt) * damp
+      const vy = (velocities[i3 + 1]! - py * f * dt) * damp
+      const vz = (velocities[i3 + 2]! - pz * f * dt) * damp
+      velocities[i3] = vx
+      velocities[i3 + 1] = vy
+      velocities[i3 + 2] = vz
+      positions[i3] = px + vx * dt
+      positions[i3 + 1] = py + vy * dt
+      positions[i3 + 2] = pz + vz * dt
+    }
+    points.geometry.getAttribute('position').needsUpdate = true
+  }
+
   for (let i = 0; i < mistSprites.length; i += 1) {
     const mist = mistSprites[i]!
-    mist.position.x += Math.sin(now * 0.00012 + i * 1.8) * dt * 0.035
+    mist.position.x += Math.sin(t * 0.12 + i * 1.8) * dt * 0.035
   }
   for (let i = 0; i < pavilionLights.length; i += 1) {
     const glow = pavilionLights[i]!
     const mat = glow.material as THREE.SpriteMaterial
-    mat.opacity = 0.44 + Math.sin(now * 0.002 + i * 1.3) * 0.12
+    mat.opacity = 0.44 + Math.sin(t * 2 + i * 1.3) * 0.12
   }
   for (let i = 0; i < eclipseCorona.length; i += 1) {
     const corona = eclipseCorona[i]!
     const mat = corona.material as THREE.SpriteMaterial
     mat.rotation += dt * (spinCoronaSpeeds[i] ?? 0.03)
-    const s = (i === 0 ? 4.7 : 3.4) * (1 + Math.sin(now * 0.0011 + i * 1.6) * 0.045)
+    const s = (i === 0 ? 4.7 : 3.4) * (1 + Math.sin(t * 1.1 + i * 1.6) * 0.045 + pulseEnergy * 0.1)
     corona.scale.set(s, s, 1)
   }
   for (let i = 0; i < cloudSprites.length; i += 1) {
     const cloud = cloudSprites[i]!
-    cloud.position.x += Math.sin(now * 0.00009 + i * 1.3) * dt * 0.12
+    cloud.position.x += Math.sin(t * 0.09 + i * 1.3) * dt * 0.12
   }
   if (energyRibbons) {
-    energyRibbons.rotation.y = now * 0.00011
-    energyRibbons.rotation.z = Math.sin(now * 0.00017) * 0.06
+    energyRibbons.rotation.y += dt * 0.11
+    energyRibbons.rotation.z = Math.sin(t * 0.17) * 0.06
+  }
+  for (const wave of ribbonWaves) {
+    const attr = wave.mesh.geometry.getAttribute('position') as THREE.BufferAttribute
+    const arr = attr.array as Float32Array
+    const amp = wave.amp * (1 + pulseEnergy * 0.6)
+    for (let i = 0; i < arr.length; i += 3) {
+      const vi = i / 3
+      const u = wave.uvs[vi * 2] ?? 0
+      const value =
+        (Math.sin(u * Math.PI * 2 * 3 - t * wave.speed + wave.phase) * 0.72 +
+          Math.sin(u * Math.PI * 2 * 5 + t * wave.speed * 0.6 + wave.phase * 1.7) * 0.28) *
+        amp
+      arr[i] = wave.base[i]! + wave.normals[i]! * value
+      arr[i + 1] = wave.base[i + 1]! + wave.normals[i + 1]! * value
+      arr[i + 2] = wave.base[i + 2]! + wave.normals[i + 2]! * value
+    }
+    attr.needsUpdate = true
   }
   for (let i = 0; i < energyRibbonMats.length; i += 1) {
     const item = energyRibbonMats[i]!
-    item.mat.opacity = item.base * (0.72 + 0.28 * Math.sin(now * 0.0013 + item.phase))
+    item.mat.opacity = item.base * (0.72 + 0.28 * Math.sin(t * 1.3 + item.phase) + pulseEnergy * 0.5)
   }
+  // 檐角悬灯：单摆方程 θ'' = -(g/L)sinθ - cθ' + 风扰
+  for (const lantern of hangingLanterns) {
+    const wind =
+      Math.sin(t * 0.65 + lantern.phase) * 0.45 +
+      Math.sin(t * 1.1 + lantern.phase * 2.3) * 0.16 +
+      pulseEnergy * 0.9
+    const acc = -(5.8 / lantern.length) * Math.sin(lantern.angle) - 0.7 * lantern.vel + wind
+    lantern.vel += acc * dt
+    lantern.angle = Math.max(-0.55, Math.min(0.55, lantern.angle + lantern.vel * dt))
+    lantern.arm.rotation.z = lantern.angle
+    lantern.arm.rotation.x = lantern.angle * 0.4
+    if (lantern.glow) lantern.glow.opacity = 0.48 + Math.sin(t * 2.1 + lantern.phase) * 0.12
+  }
+  updateMeteors(dt, t)
   if (galaxySprite) {
     const gm = galaxySprite.material as THREE.SpriteMaterial
-    gm.rotation = -0.3 + now * 0.0000035
+    gm.rotation = -0.3 + t * 0.0035
   }
 
-  camera.position.x = camBase.x + pointer.x * 0.28
-  camera.position.y = camBase.y - pointer.y * 0.16
-  camera.position.z = camBase.z
-  camera.lookAt(camBase.lx + pointer.x * 0.08, camBase.ly - pointer.y * 0.04, camBase.lz)
+  // 相机：拖拽轨道 + 指针视差
+  const camDepth = camBase.z - camBase.lz
+  camera.position.x = camBase.lx + Math.sin(orbitState.yaw) * camDepth + pointer.x * 0.28
+  camera.position.z = camBase.lz + Math.cos(orbitState.yaw) * camDepth
+  camera.position.y = camBase.y + orbitState.pitch * 1.7 - pointer.y * 0.16
+  camera.lookAt(camBase.lx + pointer.x * 0.08, camBase.ly - pointer.y * 0.04 + orbitState.pitch * 0.15, camBase.lz)
 
   renderer.render(scene, camera)
 
@@ -1683,6 +2201,10 @@ onMounted(() => {
 
   heroEl?.addEventListener('pointermove', onPointerMove, { passive: true })
   heroEl?.addEventListener('pointerleave', resetPointer, { passive: true })
+  heroEl?.addEventListener('pointerdown', onHeroPointerDown, { passive: true })
+  window.addEventListener('pointermove', onDragPointerMove, { passive: true })
+  window.addEventListener('pointerup', onDragPointerUp, { passive: true })
+  window.addEventListener('pointercancel', onDragPointerCancel, { passive: true })
   window.addEventListener('resize', onResize, { passive: true })
   document.addEventListener('visibilitychange', onVisibilityChange)
 
@@ -1702,8 +2224,9 @@ onMounted(() => {
     intersectionObserver.observe(host)
   }
 
-  // 先渲染一帧再淡入，避免首帧闪烁
+  // 先渲染一帧再淡入，避免首帧闪烁；高清贴图与星云背景随后异步升级
   renderer.render(scene, camera)
+  if (sceneMaterials) void upgradeHeroTextures(sceneMaterials)
   requestAnimationFrame(() => {
     ready.value = true
     emit('ready')
@@ -1717,6 +2240,10 @@ onBeforeUnmount(() => {
   if (pointerRaf) window.cancelAnimationFrame(pointerRaf)
   heroEl?.removeEventListener('pointermove', onPointerMove)
   heroEl?.removeEventListener('pointerleave', resetPointer)
+  heroEl?.removeEventListener('pointerdown', onHeroPointerDown)
+  window.removeEventListener('pointermove', onDragPointerMove)
+  window.removeEventListener('pointerup', onDragPointerUp)
+  window.removeEventListener('pointercancel', onDragPointerCancel)
   window.removeEventListener('resize', onResize)
   document.removeEventListener('visibilitychange', onVisibilityChange)
   resizeObserver?.disconnect()
@@ -1744,5 +2271,15 @@ onBeforeUnmount(() => {
   energyRibbons = null
   energyRibbonMats = []
   galaxySprite = null
+  sceneMaterials = null
+  nebulaDome = null
+  nebulaMat = null
+  envTarget = null
+  orbitMotes = null
+  hangingLanterns = []
+  ribbonWaves = []
+  pulseRings = []
+  meteors = []
+  dragState.active = false
 })
 </script>
