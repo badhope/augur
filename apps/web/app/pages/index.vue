@@ -15,6 +15,11 @@ interface TodayPayload {
     dayGan: string
     dayWuxing: string
     zodiac: string
+    lunar: string
+    solarTerm?: string
+    solarTermAt?: string
+    nextSolarTerm?: string
+    nextSolarTermAt?: string
   } | null
   ben: string
   hu: string
@@ -198,7 +203,16 @@ const bookSeals = ['三', '滴', '紫', '梅']
   <div class="home-page">
     <!-- Hero -->
     <section class="home-hero">
-      <HeroCosmos />
+      <HeroCosmos :wuxing="today?.ganzhi?.dayWuxing" />
+      <aside v-if="today?.ganzhi" class="hero-sky-rail" aria-label="今日天文历法">
+        <span class="hero-sky-rail-kicker">今日 · {{ today.ganzhi.solarTerm || '观星' }}</span>
+        <strong>{{ today.ganzhi.pillars.year }}年 · {{ today.ganzhi.pillars.month }}月 · {{ today.ganzhi.pillars.day }}日</strong>
+        <em>{{ today.ganzhi.dayGan }}{{ today.ganzhi.dayWuxing }}日主 · {{ today.ganzhi.zodiac }}年 · {{ today.ganzhi.lunar }}</em>
+        <span v-if="today.ganzhi.nextSolarTerm" class="hero-sky-rail-next">
+          下一节气 {{ today.ganzhi.nextSolarTerm }} · {{ today.ganzhi.nextSolarTermAt?.slice(5, 10) }}
+        </span>
+        <span class="hero-sky-rail-hint">拖动观星 · 点击共鸣</span>
+      </aside>
       <div class="container">
         <StarMansionRibbon />
         <div class="home-hero-grid">

@@ -71,10 +71,12 @@ describe('观星台高清材质、背景与物理交互（v0.5.0）', () => {
     for (const token of ['hangingLanterns', 'orbitMotes', 'ribbonWaves', 'triggerPulse', 'onHeroPointerDown', 'updateMeteors', 'qualityReduced']) {
       expect(source, token).toContain(token)
     }
-    const hero = readFileSync(resolve(root, 'app/components/HeroCosmos.vue'), 'utf8')
-    expect(hero).toContain('hero-cosmos__hint')
+    const page = readFileSync(resolve(root, 'app/pages/index.vue'), 'utf8')
+    expect(page).toContain('hero-sky-rail')
+    expect(page).toContain('today.ganzhi.solarTerm')
+    expect(source).toContain('WUXING_RIM_ACCENT')
     const css = readFileSync(resolve(root, 'app/assets/css/xuanqiong.css'), 'utf8')
-    expect(css).toContain('.hero-cosmos__hint')
+    expect(css).toContain('.hero-sky-rail')
     expect(css).toContain('prefers-reduced-motion')
   })
 })

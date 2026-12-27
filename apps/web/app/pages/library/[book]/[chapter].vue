@@ -20,6 +20,7 @@ const searchBookLink = computed(() => ({
   },
 }))
 const fontSize = ref<'sm' | 'md' | 'lg'>('md')
+const { shelf: libraryShelf, toggleBook: toggleShelfBook, markChapter: markShelfChapter } = useLibraryShelf()
 const readerRef = ref<HTMLElement | null>(null)
 const currentMatch = ref(0)
 const chapterQuery = ref('')
@@ -30,6 +31,13 @@ const { data: res, error, refresh } = await useFetch<{ ok: boolean; data: Chapte
 })
 
 const data = computed(() => res.value?.data ?? null)
+const isBookFavorite = computed(() => Boolean(data.value && libraryShelf.value.favorites.includes(data.value.book.id)))
+function toggleFavoriteBook() {
+  if (data.value) toggleShelfBook(data.value.book.id)
+}
+function rememberReading() {
+  if (data.value) markShelfChapter(data.value.book.id, data.value.chapter.id, data.value.chapter.title)
+}
 if ((error.value || !data.value) && useRequestEvent()) setResponseStatus(useRequestEvent()!, 404)
 
 const filteredChapters = computed(() => {
@@ -89,6 +97,7 @@ watch(
     if (!nextId || nextId === prevId) return
     currentMatch.value = 0
     chapterQuery.value = ''
+    rememberReading()
     if (queryKeyword.value) window.setTimeout(() => void scrollToMatch(0), 160)
   },
 )
@@ -98,6 +107,7 @@ onMounted(() => {
     const saved = window.localStorage.getItem('augur-reader-size')
     if (saved === 'sm' || saved === 'md' || saved === 'lg') fontSize.value = saved
   } catch {}
+  rememberReading()
   if (queryKeyword.value) window.setTimeout(() => void scrollToMatch(0), 160)
 })
 
@@ -229,6 +239,15 @@ useHead({
                 <button type="button" class="btn btn-outline btn-sm" @click="stepMatch(1)">下一处</button>
               </template>
             </template>
+            <button
+              type="button"
+              class="btn btn-outline btn-sm shelf-toggle-btn"
+              :class="{ active: isBookFavorite }"
+              :aria-pressed="isBookFavorite"
+              @click="toggleFavoriteBook"
+            >
+              {{ isBookFavorite ? '★ 已收藏' : '☆ 收藏本书' }}
+            </button>
             <NuxtLink :to="searchBookLink" class="btn btn-ghost btn-sm">检索本书</NuxtLink>
           </div>
         </div>
