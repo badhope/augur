@@ -1,4 +1,4 @@
-import { getDb, claims, profiles, eq, or, sql } from '@augur/db'
+import { getDb, claims, profiles, readings, readingFollowups, savedCharts, eq, or, inArray, count, sql } from '@augur/db'
 import { getSessionUser } from '../utils/auth'
 import { apiOk, voterKeyOf } from '../utils/response'
 
@@ -31,13 +31,45 @@ export default defineEventHandler(async (event) => {
 
   let profileCount = 0
   let savedChartCount = 0
+  let owned = { readings: 0, followups: 0, claims: 0, profiles: 0, savedCharts: 0 }
   if (user) {
-    profileCount = db.select({ n: sql<number>`count(*)` }).from(profiles).where(eq(profiles.userId, user.id)).get()?.n ?? 0
-    savedChartCount =
-      db.get<{ n: number }>(sql`SELECT COUNT(*) AS n FROM saved_charts WHERE user_id = ${user.id}`)?.n ?? 0
+    profileCount = Number(
+      db.select({ n: count() }).from(profiles).where(eq(profiles.userId, user.id)).get()?.n ?? 0,
+    )
+    savedChartCount = Number(
+      db.select({ n: count() }).from(savedCharts).where(eq(savedCharts.userId, user.id)).get()?.n ?? 0,
+    )
+    const ownedReadingIds = db
+      .select({ id: readings.id })
+      .from(readings)
+      .where(eq(readings.userId, user.id))
+      .all()
+      .map((row) => row.id)
+    const ownedClaimCount = ownedReadingIds.length
+      ? Number(
+          db.select({ n: count() }).from(claims).where(or(eq(claims.userId, user.id), inArray(claims.readingId, ownedReadingIds))).get()?.n ?? 0,
+        )
+      : Number(db.select({ n: count() }).from(claims).where(eq(claims.userId, user.id)).get()?.n ?? 0)
+    const ownedFollowupCount = ownedReadingIds.length
+      ? Number(
+          db
+            .select({ n: count() })
+            .from(readingFollowups)
+            .where(or(eq(readingFollowups.userId, user.id), inArray(readingFollowups.readingId, ownedReadingIds)))
+            .get()?.n ?? 0,
+        )
+      : Number(db.select({ n: count() }).from(readingFollowups).where(eq(readingFollowups.userId, user.id)).get()?.n ?? 0)
+    owned = {
+      readings: ownedReadingIds.length,
+      followups: ownedFollowupCount,
+      claims: ownedClaimCount,
+      profiles: Number(profileCount),
+      savedCharts: Number(savedChartCount),
+    }
   }
 
   return apiOk({
+    owned,
     user: user
       ? { id: user.id, name: user.name, email: user.email, role: user.role, createdAt: user.createdAt?.toISOString() ?? null }
       : null,
