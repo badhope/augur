@@ -6,9 +6,10 @@ import {
   type AskRequest,
   type BlindMatch,
   type MasterId,
+  type ReadingDomain,
   type GanzhiSnapshot,
 } from './core-bridge'
-import { getDb, readings, readingShares, claims, votes, safetyEvents, usageEvents, eq, or, desc, inArray } from '@augur/db'
+import { getDb, readings, readingShares, readingFollowups, claims, votes, safetyEvents, usageEvents, eq, or, asc, desc, inArray } from '@augur/db'
 import type { H3Event } from 'h3'
 import { decryptJson, encryptJson, hashIdentity, newId } from './crypto'
 import { getSessionUser, isAdminRole, type SessionUser } from './auth'
@@ -208,6 +209,175 @@ export async function buildReadingDetail(event: H3Event, id: string): Promise<Re
     owner: Boolean(user && row.userId === user.id),
     canShare: canShareReading(row, user, getVisitorId(event)),
     share: shareRow ? { token: shareRow.token, path: `/s/${shareRow.token}` } : null,
+  }
+}
+
+/** 同一份报告最多允许追问的次数：防止把单份报告当无限问答接口 */
+export const MAX_READING_FOLLOWUPS = 3
+
+export interface FollowUpView {
+  id: string
+  question: string
+  domain: string
+  createdAt: string
+  match: BlindMatch
+}
+
+interface FollowUpPayload {
+  question: string
+  domain: string
+  match: BlindMatch
+}
+
+function stripBirthFromMatch(match: BlindMatch): BlindMatch {
+  const { birth: _birth, ...request } = match.request
+  return { ...match, request }
+}
+
+function decryptFollowUp(row: typeof readingFollowups.$inferSelect): FollowUpView {
+  let payload: FollowUpPayload
+  try {
+    payload = decryptJson<FollowUpPayload>(row.payloadEnc)
+  } catch {
+    apiFail(500, 'DECRYPT_FAILED', '追问内容无法解密，请检查 AUGUR_ENCRYPTION_KEY 是否变更')
+  }
+  return {
+    id: row.id,
+    question: payload.question,
+    domain: payload.domain,
+    createdAt: row.createdAt.toISOString(),
+    match: stripBirthFromMatch(payload.match),
+  }
+}
+
+export async function listReadingFollowups(
+  event: H3Event,
+  id: string,
+): Promise<{ items: FollowUpView[]; remaining: number; limit: number }> {
+  const { row } = await getOwnedReading(event, id)
+  const db = getDb()
+  const rows = db
+    .select()
+    .from(readingFollowups)
+    .where(eq(readingFollowups.readingId, row.id))
+    .orderBy(asc(readingFollowups.createdAt))
+    .all()
+  return {
+    items: rows.map(decryptFollowUp),
+    remaining: Math.max(0, MAX_READING_FOLLOWUPS - rows.length),
+    limit: MAX_READING_FOLLOWUPS,
+  }
+}
+
+/**
+ * 同一张盘继续追问：沿用原报告的出生信息、两位先生与排盘内核，只换问题。
+ * 追问完整内容加密存储，不写入原报告的可验断言与公开分享。
+ */
+export async function createReadingFollowup(
+  event: H3Event,
+  id: string,
+  input: { question: string; domain?: ReadingDomain },
+): Promise<{ item: FollowUpView; remaining: number; limit: number }> {
+  const { row, user } = await getOwnedReading(event, id)
+  const visitorId = getVisitorId(event)
+  if (!canShareReading(row, user, visitorId)) {
+    apiFail(403, 'READING_READONLY', '这份报告只读，不能继续追问')
+  }
+  const db = getDb()
+  const existing = db
+    .select({ id: readingFollowups.id })
+    .from(readingFollowups)
+    .where(eq(readingFollowups.readingId, row.id))
+    .all()
+  if (existing.length >= MAX_READING_FOLLOWUPS) {
+    apiFail(400, 'FOLLOWUP_LIMIT', `同一份报告最多追问 ${MAX_READING_FOLLOWUPS} 次，可以另开一份新的问事`)
+  }
+
+  let original: BlindMatch
+  try {
+    original = decryptJson<BlindMatch>(row.matchEnc)
+  } catch {
+    apiFail(500, 'DECRYPT_FAILED', '原报告内容无法解密，请检查 AUGUR_ENCRYPTION_KEY 是否变更')
+  }
+
+  const verdict = checkSafety(input.question)
+  if (isBlocking(verdict)) {
+    db.insert(safetyEvents)
+      .values({
+        id: newId('sf'),
+        userHash: hashIdentity(user ? `user:${user.id}` : visitorId),
+        level: verdict.level,
+        category: verdict.level,
+        createdAt: new Date(),
+      })
+      .run()
+    apiFail(422, 'SAFETY_BLOCK', verdict.message ?? '这类问题不适合用术数回答。', { level: verdict.level })
+  }
+
+  const askedAt = Date.now()
+  const domain = (input.domain ?? original.request.domain) as ReadingDomain
+  const pair: [MasterId, MasterId] = [original.masterIds[0]!, original.masterIds[1]!]
+  const request: AskRequest = {
+    question: input.question,
+    domain,
+    askedAt,
+    ...(original.request.birth ? { birth: original.request.birth } : {}),
+  }
+  let match: BlindMatch
+  try {
+    match = await composeBlindMatch(request, pair)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '追问生成失败'
+    if (message.includes('不适') || error?.constructor?.name === 'SafetyBlockError') {
+      apiFail(422, 'SAFETY_BLOCK', message, { level: 'crisis' })
+    }
+    console.error('[reading] 追问生成失败：', error)
+    apiFail(500, 'READING_FAILED', '追问生成失败，请稍后再试或换一种问法')
+  }
+
+  const followId = newId('fu')
+  const now = new Date()
+  try {
+    db.transaction((tx) => {
+      tx.insert(readingFollowups)
+        .values({
+          id: followId,
+          readingId: row.id,
+          visitorId,
+          userId: user?.id ?? null,
+          payloadEnc: encryptJson({ question: input.question, domain, match } satisfies FollowUpPayload),
+          createdAt: now,
+        })
+        .run()
+      tx.insert(usageEvents)
+        .values({
+          id: newId('us'),
+          userId: user?.id ?? null,
+          kind: 'followup',
+          model: 'local-rules-v2',
+          tokensIn: 0,
+          tokensOut: 0,
+          cost: 0,
+          meta: JSON.stringify({ domain, masters: pair, parentReadingId: row.id }),
+          createdAt: now,
+        })
+        .run()
+    })
+  } catch (error) {
+    console.error('[reading] 追问入库失败：', error)
+    apiFail(500, 'STORAGE_FAILED', '追问保存失败，请稍后再试')
+  }
+
+  return {
+    item: {
+      id: followId,
+      question: input.question,
+      domain,
+      createdAt: now.toISOString(),
+      match: stripBirthFromMatch(match),
+    },
+    remaining: Math.max(0, MAX_READING_FOLLOWUPS - existing.length - 1),
+    limit: MAX_READING_FOLLOWUPS,
   }
 }
 

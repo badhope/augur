@@ -5,6 +5,7 @@ import { NAV_GROUPS, UTILITY_NAV, isNavItemActive } from '~/utils/navigation'
 const route = useRoute()
 const { user } = useCurrentUser()
 const { open, closeDrawer } = useNavDrawer()
+const { reminder: ledgerReminder, reminderCount: ledgerReminderCount } = useLedgerReminder()
 const closeBtn = ref<HTMLButtonElement | null>(null)
 const drawerRef = ref<HTMLElement | null>(null)
 
@@ -120,7 +121,12 @@ onBeforeUnmount(() => {
                   >
                     <span class="drawer-link-glyph">{{ item.glyph }}</span>
                     <span class="drawer-link-copy">
-                      <strong>{{ item.label }}</strong>
+                      <strong>
+                        {{ item.label }}
+                        <em v-if="item.id === 'ledger' && ledgerReminderCount > 0" class="drawer-reminder-pill">
+                          {{ ledgerReminder.overdue > 0 ? `${ledgerReminder.overdue} 条已逾期` : `${ledgerReminder.dueSoon} 条近 7 天到期` }}
+                        </em>
+                      </strong>
                       <span>{{ item.desc }}</span>
                     </span>
                     <AugurIcon name="arrow" class="drawer-link-arrow" />

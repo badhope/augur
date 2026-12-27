@@ -34,6 +34,7 @@ interface LedgerStats {
 }
 
 const { user, refresh: refreshUser } = useCurrentUser()
+const { refreshLedgerReminder } = useLedgerReminder()
 const loading = ref(true)
 const errorText = ref('')
 const rows = ref<LedgerRow[]>([])
@@ -54,6 +55,7 @@ async function load() {
     const res = await $fetch<{ ok: boolean; data: { stats: LedgerStats; items: LedgerRow[] } }>('/api/ledger')
     rows.value = res.data.items
     stats.value = res.data.stats
+    void refreshLedgerReminder()
   } catch (error) {
     errorText.value = errorMessage(error, '应验簿读取失败，请稍后再试')
   } finally {
