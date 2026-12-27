@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   emptyLibraryShelf,
+  mergeLibraryShelf,
   parseLibraryShelf,
   recentShelfReadings,
   recordShelfReading,
@@ -40,6 +41,21 @@ describe('本地书架与阅读进度', () => {
     expect(Object.keys(shelf.progress)).toHaveLength(16)
     const recent = recentShelfReadings(shelf, 2)
     expect(recent.map((item) => item.bookId)).toEqual(['book-19', 'book-18'])
+  })
+
+  it('合并书架：收藏取并集去重，进度按更新时间取较新', () => {
+    let local = emptyLibraryShelf()
+    local = toggleShelfFavorite(local, 'suwen')
+    local = recordShelfReading(local, 'suwen', 'ch1', '旧章节', 100)
+    local = recordShelfReading(local, 'lingshu', 'ch2', '灵枢篇', 300)
+    let remote = emptyLibraryShelf()
+    remote = toggleShelfFavorite(remote, 'meihua-yishu')
+    remote = toggleShelfFavorite(remote, 'suwen')
+    remote = recordShelfReading(remote, 'suwen', 'ch9', '新章节', 500)
+    const merged = mergeLibraryShelf(local, remote)
+    expect(merged.favorites.slice(0, 3)).toEqual(['suwen', 'meihua-yishu'])
+    expect(merged.progress.suwen).toMatchObject({ chapterId: 'ch9', chapterTitle: '新章节', updatedAt: 500 })
+    expect(merged.progress.lingshu).toMatchObject({ chapterId: 'ch2', updatedAt: 300 })
   })
 
   it('序列化与解析可往返', () => {

@@ -10,6 +10,7 @@ export interface LibraryShelf {
 }
 
 export const LIBRARY_SHELF_KEY = 'augur-library-shelf-v1'
+export const LIBRARY_SHELF_OWNER_KEY = 'augur-library-shelf-owner-v1'
 const MAX_FAVORITES = 24
 const MAX_RECENT_BOOKS = 16
 
@@ -86,4 +87,23 @@ export function recentShelfReadings(shelf: LibraryShelf, limit = 3): RecentReadi
     .map(([bookId, item]) => ({ bookId, chapterId: item.chapterId, chapterTitle: item.chapterTitle, updatedAt: item.updatedAt }))
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, Math.max(0, limit))
+}
+
+/** 合并两份书架：收藏取并集（本机在前），阅读进度按 updatedAt 取较新者，保留最近 16 本 */
+export function mergeLibraryShelf(local: LibraryShelf, remote: LibraryShelf): LibraryShelf {
+  const favorites = [...new Set([...local.favorites, ...remote.favorites])].slice(0, MAX_FAVORITES)
+  const mergedProgress: Record<string, ShelfProgress> = {}
+  for (const source of [remote.progress, local.progress]) {
+    for (const [bookId, item] of Object.entries(source)) {
+      if (!bookId) continue
+      const existing = mergedProgress[bookId]
+      if (!existing || item.updatedAt > existing.updatedAt) mergedProgress[bookId] = { ...item }
+    }
+  }
+  const progress = Object.fromEntries(
+    Object.entries(mergedProgress)
+      .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
+      .slice(0, MAX_RECENT_BOOKS),
+  )
+  return { favorites, progress }
 }

@@ -198,6 +198,35 @@ export const savedCharts = sqliteTable(
   (table) => [index('saved_charts_user_idx').on(table.userId, table.createdAt)],
 )
 
+/** 书架云端同步：收藏书目与最近阅读进度加密保存，每用户一行 */
+export const libraryShelves = sqliteTable('library_shelves', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  payloadEnc: text('payload_enc').notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+})
+
+/** 章节划线笔记：书/章 id 明文便于检索，原文摘录、偏移、颜色与笔记加密保存 */
+export const chapterAnnotations = sqliteTable(
+  'chapter_annotations',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    bookId: text('book_id').notNull(),
+    chapterId: text('chapter_id').notNull(),
+    payloadEnc: text('payload_enc').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    index('chapter_annotations_user_chapter_idx').on(table.userId, table.bookId, table.chapterId),
+    index('chapter_annotations_user_idx').on(table.userId, table.updatedAt),
+  ],
+)
+
 /** 内容文章：站内原创研究/使用说明，经内容质量门禁检查 */
 export const articles = sqliteTable(
   'articles',

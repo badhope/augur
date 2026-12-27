@@ -11,6 +11,8 @@ import {
   claims,
   votes,
   savedCharts,
+  libraryShelves,
+  chapterAnnotations,
   safetyEvents,
   usageEvents,
   auditLogs,
@@ -19,6 +21,7 @@ import {
   inArray,
 } from '@augur/db'
 import type { BlindMatch } from './core-bridge'
+import { LibraryShelfSchema, type AnnotationColor } from '@augur/shared'
 import { isAdminRole, isEnvAdminEmail, type SessionUser } from './auth'
 import { decryptJson, hashIdentity, newId } from './crypto'
 import { apiFail } from './response'
@@ -33,6 +36,32 @@ interface FollowUpPayload {
   question: string
   domain: string
   match: BlindMatch
+}
+
+interface StoredShelfPayload {
+  favorites: string[]
+  progress: Record<string, { chapterId: string; chapterTitle: string; updatedAt: number }>
+}
+
+interface StoredAnnotationPayload {
+  quote: string
+  note: string
+  startOffset: number
+  endOffset: number
+  color: AnnotationColor
+}
+
+export interface AccountExportAnnotation {
+  id: string
+  bookId: string
+  chapterId: string
+  quote: string
+  note: string
+  startOffset: number
+  endOffset: number
+  color: AnnotationColor
+  createdAt: string
+  updatedAt: string
 }
 
 export interface AccountExportPayload {
@@ -111,6 +140,8 @@ export interface AccountExportPayload {
     decryptError?: boolean
     createdAt: string
   }>
+  libraryShelf: StoredShelfPayload | null
+  annotations: AccountExportAnnotation[]
   counts: AccountDataCounts
 }
 
@@ -122,6 +153,8 @@ export interface AccountDataCounts {
   shares: number
   profiles: number
   savedCharts: number
+  annotations: number
+  shelves: number
 }
 
 function iso(value: Date | null | undefined): string | null {
@@ -164,6 +197,8 @@ export function buildAccountExport(user: SessionUser): AccountExportPayload {
           .all()
       : db.select().from(votes).where(eq(votes.userId, user.id)).all()
   const savedChartRows = db.select().from(savedCharts).where(eq(savedCharts.userId, user.id)).all()
+  const shelfRow = db.select().from(libraryShelves).where(eq(libraryShelves.userId, user.id)).get()
+  const annotationRows = db.select().from(chapterAnnotations).where(eq(chapterAnnotations.userId, user.id)).all()
 
   const exportProfiles = profileRows.map((row) => {
     let birth: StoredBirth | null = null
@@ -263,6 +298,37 @@ export function buildAccountExport(user: SessionUser): AccountExportPayload {
     }
   })
 
+  let exportShelf: StoredShelfPayload | null = null
+  if (shelfRow) {
+    try {
+      const parsedShelf = LibraryShelfSchema.safeParse(decryptJson(shelfRow.payloadEnc))
+      if (parsedShelf.success) exportShelf = parsedShelf.data
+    } catch {
+      exportShelf = null
+    }
+  }
+  const exportAnnotations: AccountExportAnnotation[] = annotationRows
+    .map((row) => {
+      try {
+        const payload = decryptJson<StoredAnnotationPayload>(row.payloadEnc)
+        return {
+          id: row.id,
+          bookId: row.bookId,
+          chapterId: row.chapterId,
+          quote: payload.quote,
+          note: payload.note ?? '',
+          startOffset: payload.startOffset,
+          endOffset: payload.endOffset,
+          color: payload.color,
+          createdAt: row.createdAt.toISOString(),
+          updatedAt: row.updatedAt.toISOString(),
+        }
+      } catch {
+        return null
+      }
+    })
+    .filter((item): item is AccountExportAnnotation => Boolean(item))
+
   return {
     format: 'augur-account-export',
     version: 1,
@@ -279,6 +345,8 @@ export function buildAccountExport(user: SessionUser): AccountExportPayload {
     claims: exportClaimRows,
     votes: exportVotes,
     savedCharts: exportSavedCharts,
+    libraryShelf: exportShelf,
+    annotations: exportAnnotations,
     counts: {
       readings: readingRows.length,
       followups: followupRows.length,
@@ -287,6 +355,8 @@ export function buildAccountExport(user: SessionUser): AccountExportPayload {
       shares: shareRows.length,
       profiles: profileRows.length,
       savedCharts: savedChartRows.length,
+      annotations: exportAnnotations.length,
+      shelves: shelfRow ? 1 : 0,
     },
   }
 }
@@ -328,6 +398,8 @@ export function deleteAccountData(user: SessionUser): { counts: AccountDataCount
       .map((row) => row.id)
     const profileIds = tx.select({ id: profiles.id }).from(profiles).where(eq(profiles.userId, user.id)).all()
     const chartIds = tx.select({ id: savedCharts.id }).from(savedCharts).where(eq(savedCharts.userId, user.id)).all()
+    const shelfRow = tx.select({ userId: libraryShelves.userId }).from(libraryShelves).where(eq(libraryShelves.userId, user.id)).get()
+    const annotationRows = tx.select({ id: chapterAnnotations.id }).from(chapterAnnotations).where(eq(chapterAnnotations.userId, user.id)).all()
     const followupRows = ownedIds.length
       ? tx
           .select({ id: readingFollowups.id })
@@ -370,6 +442,8 @@ export function deleteAccountData(user: SessionUser): { counts: AccountDataCount
       shares: shareRows.length,
       profiles: profileIds.length,
       savedCharts: chartIds.length,
+      annotations: annotationRows.length,
+      shelves: shelfRow ? 1 : 0,
     }
 
     if (ownedIds.length) tx.delete(readingShares).where(inArray(readingShares.readingId, ownedIds)).run()
@@ -386,6 +460,8 @@ export function deleteAccountData(user: SessionUser): { counts: AccountDataCount
     }
     tx.delete(readings).where(eq(readings.userId, user.id)).run()
     tx.delete(savedCharts).where(eq(savedCharts.userId, user.id)).run()
+    tx.delete(chapterAnnotations).where(eq(chapterAnnotations.userId, user.id)).run()
+    tx.delete(libraryShelves).where(eq(libraryShelves.userId, user.id)).run()
     tx.delete(profiles).where(eq(profiles.userId, user.id)).run()
     tx.delete(sessionTable).where(eq(sessionTable.userId, user.id)).run()
     tx.delete(accountTable).where(eq(accountTable.userId, user.id)).run()
