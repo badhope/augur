@@ -762,3 +762,226 @@ html[data-theme='dark'] .celestial-backdrop .astrolabe-backdrop {
     display: none;
   }
 }
+
+/* ── 报告页 · 同一盘追问 ───────────────────────────────────── */
+.report-hint {
+  flex: none;
+  padding: 6px 12px;
+  border: 1px solid rgba(216, 179, 107, 0.24);
+  border-radius: 999px;
+  background: rgba(8, 14, 28, 0.62);
+  color: rgba(232, 205, 156, 0.82);
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.followup-list {
+  display: grid;
+  gap: 16px;
+  margin: 18px 0 20px;
+}
+
+.followup-item {
+  padding: 18px 20px;
+  border: 1px solid rgba(216, 179, 107, 0.2);
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(13, 22, 40, 0.84), rgba(8, 14, 28, 0.72));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 14px 34px rgba(0, 0, 0, 0.2);
+}
+
+.followup-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.followup-no {
+  flex: none;
+  padding: 3px 9px;
+  border: 1px solid rgba(226, 91, 63, 0.38);
+  border-radius: 999px;
+  background: rgba(226, 91, 63, 0.12);
+  color: #f2b59b;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.followup-head strong {
+  color: #f5ecdd;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.followup-head time {
+  margin-left: auto;
+  color: rgba(214, 203, 184, 0.52);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.followup-answers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.followup-answer {
+  padding: 14px 16px;
+  border: 1px solid rgba(216, 179, 107, 0.14);
+  border-radius: 14px;
+  background: rgba(5, 10, 20, 0.48);
+  min-width: 0;
+}
+
+.followup-master {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.followup-master .master-glyph {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  font-size: 16px;
+}
+
+.followup-master strong {
+  display: block;
+  color: #f2e5cf;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.followup-master em {
+  display: block;
+  margin-top: 2px;
+  color: rgba(216, 179, 107, 0.68);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.followup-copy p {
+  margin: 0 0 7px;
+  color: rgba(242, 233, 218, 0.86);
+  font-size: 14.5px;
+  line-height: 1.82;
+}
+
+.followup-copy p:last-child {
+  margin-bottom: 0;
+}
+
+.followup-copy p.is-lead {
+  color: #fbf1e1;
+  font-size: 15.5px;
+  font-weight: 600;
+}
+
+.followup-advice {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-left: 2px solid rgba(98, 194, 174, 0.55);
+  border-radius: 0 10px 10px 0;
+  background: rgba(98, 194, 174, 0.06);
+}
+
+.followup-advice p {
+  margin: 5px 0 0;
+  color: rgba(228, 238, 234, 0.84);
+  font-size: 13.5px;
+  line-height: 1.72;
+}
+
+.followup-cites {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(216, 179, 107, 0.16);
+}
+
+.followup-cite {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 7px;
+  color: rgba(224, 212, 190, 0.68);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.followup-cite .citation-check-link {
+  align-self: flex-start;
+  font-size: 12px;
+}
+
+.followup-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid rgba(216, 179, 107, 0.2);
+  border-radius: 16px;
+  background: rgba(8, 14, 28, 0.62);
+}
+
+.followup-label {
+  color: #f0d39a;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.followup-input {
+  min-height: 74px;
+  resize: vertical;
+  line-height: 1.65;
+}
+
+.followup-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.followup-foot .form-hint {
+  color: rgba(214, 203, 184, 0.58);
+  font-size: 12.5px;
+}
+
+.followup-error {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 13.5px;
+}
+
+@media (max-width: 760px) {
+  .followup-answers {
+    grid-template-columns: 1fr;
+  }
+
+  .followup-item {
+    padding: 14px;
+  }
+
+  .followup-head time {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .followup-head strong {
+    font-size: 16.5px;
+  }
+
+  .report-section-head .report-hint {
+    align-self: flex-start;
+  }
+}

@@ -5,6 +5,7 @@ const route = useRoute()
 const { user, refresh } = useCurrentUser()
 const { openDrawer } = useNavDrawer()
 const { openPalette } = useCommandPalette()
+const { reminder: ledgerReminder, reminderCount: ledgerReminderCount, refreshLedgerReminder } = useLedgerReminder()
 
 const headerRef = ref<HTMLElement | null>(null)
 const openGroup = ref<string | null>(null)
@@ -61,11 +62,13 @@ watch(
   () => route.fullPath,
   () => {
     closeGroup()
+    refreshLedgerReminder()
   },
 )
 
 onMounted(() => {
   if (!user.value) refresh().catch(() => {})
+  refreshLedgerReminder()
   document.addEventListener('pointerdown', onDocumentPointerDown)
   document.addEventListener('keydown', onDocumentKeydown)
   window.addEventListener('scroll', onWindowScroll, { passive: true })
@@ -106,6 +109,12 @@ onBeforeUnmount(() => {
             @click="toggleGroup(group.id)"
           >
             <span class="nav-group-label">{{ group.label }}</span>
+            <span
+              v-if="group.id === 'journal' && ledgerReminderCount > 0"
+              class="nav-group-dot"
+              :title="`应验簿有 ${ledgerReminderCount} 条待回填`"
+              aria-hidden="true"
+            ></span>
             <AugurIcon name="chevron" class="nav-chevron" />
           </button>
 
@@ -130,6 +139,9 @@ onBeforeUnmount(() => {
                   <span class="nav-item-copy">
                     <strong>{{ item.label }}</strong>
                     <span>{{ item.desc }}</span>
+                    <span v-if="item.id === 'ledger' && ledgerReminderCount > 0" class="nav-reminder-pill">
+                      {{ ledgerReminder.overdue > 0 ? `${ledgerReminder.overdue} 条已逾期` : `${ledgerReminder.dueSoon} 条近 7 天到期` }}
+                    </span>
                   </span>
                   <AugurIcon name="arrow" class="nav-item-arrow" />
                 </NuxtLink>

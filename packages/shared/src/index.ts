@@ -80,5 +80,11 @@ export const ProfileSaveSchema = z.object({
   consent: z.literal(true, { message: '需要明确同意后再保存出生信息' }),
 })
 
+/** 同一份报告内的追问：沿用原盘与两位先生，只换问题 */
+export const FollowUpCreateSchema = z.object({
+  question: z.string().trim().min(2, '追问至少写两个字').max(200, '追问请控制在 200 字以内'),
+  domain: z.enum(DOMAIN_IDS).optional(),
+})
+
 /* 知识库词条与分类：前端可直接用于筛选，服务端用于 sitemap 与测试 */
 export * from './knowledge'

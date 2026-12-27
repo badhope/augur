@@ -4,6 +4,7 @@ import {
   BirthSchema,
   ClaimUpdateSchema,
   DOMAIN_LABEL,
+  FollowUpCreateSchema,
   DOMAIN_OPTIONS,
   ProfileSaveSchema,
   ReadingCreateSchema,
@@ -85,6 +86,14 @@ describe('共享契约与中文标签', () => {
         birth: { date: '1995/08/16', time: '25:00' },
       }).success,
     ).toBe(false)
+  })
+
+  it('同一盘追问校验：2–200 字，领域可选但必须在白名单内', () => {
+    expect(FollowUpCreateSchema.safeParse({ question: '如果下个月还没消息怎么办？' }).success).toBe(true)
+    expect(FollowUpCreateSchema.safeParse({ question: '再问一句', domain: 'career' }).success).toBe(true)
+    expect(FollowUpCreateSchema.safeParse({ question: 'a' }).success).toBe(false)
+    expect(FollowUpCreateSchema.safeParse({ question: 'x'.repeat(201) }).success).toBe(false)
+    expect(FollowUpCreateSchema.safeParse({ question: '再问一句', domain: 'unknown-domain' }).success).toBe(false)
   })
 
   it('出生档案必须明确同意，经度范围受限', () => {

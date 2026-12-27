@@ -122,6 +122,22 @@ export const readingShares = sqliteTable('reading_shares', {
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 })
 
+/** 同一份报告的追问记录：完整问答加密存入 payload，不混入原报告与公开分享 */
+export const readingFollowups = sqliteTable(
+  'reading_followups',
+  {
+    id: text('id').primaryKey(),
+    readingId: text('reading_id')
+      .notNull()
+      .references(() => readings.id, { onDelete: 'cascade' }),
+    visitorId: text('visitor_id').notNull(),
+    userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+    payloadEnc: text('payload_enc').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [index('reading_followups_reading_idx').on(table.readingId, table.createdAt)],
+)
+
 /** 应验簿：从报告中抽出的带截止日期断言，到期由用户自行回填 */
 export const claims = sqliteTable(
   'claims',
@@ -253,6 +269,7 @@ export const schema = {
   profiles,
   readings,
   readingShares,
+  readingFollowups,
   claims,
   votes,
   savedCharts,
