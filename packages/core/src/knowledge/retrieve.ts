@@ -31,7 +31,7 @@ export async function retrievePassages(query: string, books: string[], limit = 5
    * 在阅览室里读，但**不能**被直接挂到用户的问题下面 —— 那等于本工具在
    * 用古人的话说"你会死"。项目安全承诺明确禁止恐吓与死亡预测。
    *
-   * 这是引文层的第一道过滤；check-content-safety 只扫断语库，扫不到语料。
+   * 这是引文层的第一道过滤；内容门禁只扫文章与知识库文本，扫不到古籍语料。
    */
   const HARMFUL = /刑戮|夭折|主死|必死|凶死|横死|绝嗣|克夫|克妻|克子|大凶|大祸|灾祸临身|血光|暴亡|死期|寿元将尽/
   const filtered = (books.length ? hits.filter((hit) => books.includes(hit.book)) : hits)

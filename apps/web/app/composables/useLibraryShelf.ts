@@ -15,6 +15,8 @@ const DEBOUNCE_MS = 350
 const PULL_FRESH_MS = 15_000
 let pushTimer: ReturnType<typeof setTimeout> | null = null
 let syncPromise: Promise<void> | null = null
+// 每次拉取/注销都会推进代际；切换账号或登出时，旧请求回来后不得覆盖新账号状态
+let syncGeneration = 0
 
 interface ShelfApiResponse {
   ok: boolean
@@ -63,10 +65,12 @@ export function useLibraryShelf() {
   }
 
   function disposeAccountShelf() {
+    syncGeneration += 1
     if (pushTimer) {
       clearTimeout(pushTimer)
       pushTimer = null
     }
+    syncing.value = false
     const hadAccountShelf = Boolean(ownerId.value)
     ownerId.value = null
     syncedUserId.value = null
@@ -84,12 +88,14 @@ export function useLibraryShelf() {
     }
   }
 
-  async function pushNow(uid: string) {
+  async function pushNow(uid: string, generation: number) {
     if (typeof window === 'undefined' || user.value?.id !== uid || ownerId.value !== uid) return
+    if (generation !== syncGeneration) return
     const sent = serializeLibraryShelf(shelf.value)
     syncing.value = true
     try {
       const res = await $fetch<ShelfApiResponse>('/api/library/shelf', { method: 'PUT', body: shelf.value })
+      if (generation !== syncGeneration || user.value?.id !== uid || ownerId.value !== uid) return
       const serverShelf = parseLibraryShelf(JSON.stringify(res.data.shelf))
       if (serializeLibraryShelf(shelf.value) === sent) {
         shelf.value = serverShelf
@@ -102,26 +108,32 @@ export function useLibraryShelf() {
       syncMode.value = 'cloud'
       syncError.value = ''
     } catch (error) {
+      if (generation !== syncGeneration) return
       syncError.value = errorMessage(error, '云端同步失败，已保存在本机')
     } finally {
-      syncing.value = false
+      if (generation === syncGeneration) syncing.value = false
     }
   }
 
   function schedulePush(uid: string) {
     if (typeof window === 'undefined') return
     if (pushTimer) clearTimeout(pushTimer)
+    const generation = syncGeneration
     pushTimer = setTimeout(() => {
       pushTimer = null
-      void pushNow(uid)
+      void pushNow(uid, generation)
     }, DEBOUNCE_MS)
   }
 
   async function runSync(uid: string | null) {
     if (typeof window === 'undefined') return
+    const generation = ++syncGeneration
+    const isCurrent = () => generation === syncGeneration && (user.value?.id ?? null) === uid
+
     if (!uid) {
       if (ownerId.value) disposeAccountShelf()
       else {
+        syncing.value = false
         syncMode.value = 'local'
         syncError.value = ''
       }
@@ -135,6 +147,7 @@ export function useLibraryShelf() {
     syncError.value = ''
     try {
       const res = await $fetch<ShelfApiResponse>('/api/library/shelf')
+      if (!isCurrent()) return
       const remoteExists = Boolean(res.data.exist)
       const remoteShelf = parseLibraryShelf(JSON.stringify(res.data.shelf))
       let nextShelf: LibraryShelf
@@ -160,6 +173,7 @@ export function useLibraryShelf() {
       }
       if (shouldPush) {
         const putRes = await $fetch<ShelfApiResponse>('/api/library/shelf', { method: 'PUT', body: nextShelf })
+        if (!isCurrent()) return
         nextShelf = parseLibraryShelf(JSON.stringify(putRes.data.shelf))
       }
       shelf.value = nextShelf
@@ -170,11 +184,11 @@ export function useLibraryShelf() {
       syncError.value = ''
       persistLocal()
     } catch (error) {
-      syncing.value = false
+      if (!isCurrent()) return
       syncError.value = errorMessage(error, '云端同步失败，已保存在本机')
       syncMode.value = previousOwner === uid ? 'cloud' : 'local'
     } finally {
-      syncing.value = false
+      if (generation === syncGeneration) syncing.value = false
     }
   }
 
@@ -187,20 +201,19 @@ export function useLibraryShelf() {
         /* 忽略，按匿名处理 */
       }
     }
+    // 等待在途同步结束后，再按最新登录状态重新判断；切换账号时不能被旧请求“吃掉”这次同步
+    if (syncPromise) await syncPromise
     const uid = user.value?.id ?? null
     if (!force && syncedUserId.value === uid) {
       if (!uid) return
       if (Date.now() - pulledAt.value < PULL_FRESH_MS) return
       if (pushTimer) return
     }
-    if (syncPromise) {
-      await syncPromise
-      return
-    }
-    syncPromise = runSync(uid).finally(() => {
-      syncPromise = null
+    const promise = runSync(uid).finally(() => {
+      if (syncPromise === promise) syncPromise = null
     })
-    await syncPromise
+    syncPromise = promise
+    await promise
   }
 
   function maybePushToCloud() {

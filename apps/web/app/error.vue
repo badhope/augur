@@ -9,6 +9,7 @@ const title = computed(() => (isNotFound.value ? '这一页没有找到' : '页�
 
 useHead({
   title: computed(() => `${statusCode.value} · ${title.value}`),
+  meta: [{ name: 'robots', content: 'noindex' }],
 })
 
 function goHome() {
