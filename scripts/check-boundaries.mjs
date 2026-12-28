@@ -137,13 +137,14 @@ async function main() {
     if (!/lang:\s*['"]zh-CN['"]/.test(text)) errors.push('nuxt.config.ts: htmlAttrs.lang 必须为 zh-CN')
   }
 
-  /* 6. 版本号统一为语义化 MAJOR.MINOR.PATCH；环境变量文件不得提交 */
+  /* 6. 版本号统一为语义化 MAJOR.MINOR.PATCH；环境变量文件不得提交；运行时与文档版本同步 */
   const packageFiles = [
     resolve(root, 'package.json'),
     ...['apps/web', 'apps/agent', 'packages/core', 'packages/shared', 'packages/db'].map((dir) =>
       resolve(root, dir, 'package.json'),
     ),
   ]
+  let expectedVersion = null
   for (const file of packageFiles) {
     if (!existsSync(file)) {
       errors.push(`缺少 package.json：${relative(root, file)}`)
@@ -152,6 +153,35 @@ async function main() {
     const pkg = JSON.parse(await readFile(file, 'utf8'))
     if (!/^\d+\.\d+\.\d+$/.test(pkg.version ?? '')) {
       errors.push(`${relative(root, file)}: 版本号「${pkg.version}」应统一为 MAJOR.MINOR.PATCH 三段式（如 0.1.0）`)
+    }
+    expectedVersion ??= pkg.version
+    if (pkg.version !== expectedVersion) {
+      errors.push(`${relative(root, file)}: 版本号 ${pkg.version} 与根包 ${expectedVersion} 不一致`)
+    }
+  }
+  if (expectedVersion) {
+    const runtimeFiles = [
+      ['apps/web/server/api/health.get.ts', `version: '${expectedVersion}'`],
+      ['apps/agent/src/app.ts', `version: '${expectedVersion}'`],
+    ]
+    for (const [rel, needle] of runtimeFiles) {
+      const file = resolve(root, rel)
+      if (!existsSync(file)) errors.push(`缺少文件：${rel}`)
+      else if (!(await readFile(file, 'utf8')).includes(needle)) {
+        errors.push(`${rel}: 版本号未同步为 ${expectedVersion}`)
+      }
+    }
+    const docNeedles = [
+      ['README.md', `version-${expectedVersion}`],
+      ['CHANGELOG.md', `## v${expectedVersion}`],
+      ['docs/PLATFORM.md', `v${expectedVersion}`],
+    ]
+    for (const [rel, needle] of docNeedles) {
+      const file = resolve(root, rel)
+      if (!existsSync(file)) errors.push(`缺少发布文档：${rel}`)
+      else if (!(await readFile(file, 'utf8')).includes(needle)) {
+        errors.push(`${rel}: 缺少当前版本标记「${needle}」，请同步刷新文档`)
+      }
     }
   }
   for (const envFile of ['.env', 'apps/web/.env', 'apps/agent/.env']) {

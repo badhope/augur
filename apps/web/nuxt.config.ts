@@ -5,14 +5,15 @@ export default defineNuxtConfig({
     head: {
       htmlAttrs: { lang: 'zh-CN' },
       titleTemplate: '%s · Augur',
-      title: 'Augur · 传统文化研究与自省平台',
+      title: 'Augur · 传统文化研究与问事会诊平台',
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+        { name: 'color-scheme', content: 'dark' },
         { name: 'theme-color', content: '#050812' },
         {
           name: 'description',
-          content: 'Augur 是一个以确定性排盘为事实底座的传统文化研究与自省平台：两师独立会诊、古籍原文可核、应验簿长期校准。',
+          content: 'Augur 是一个以确定性排盘为事实底座的传统文化研究与问事会诊平台：两师独立会诊、12 部古籍原文可核、应验簿长期校准。',
         },
         { name: 'format-detection', content: 'telephone=no' },
       ],

@@ -3,6 +3,24 @@ import { cleanChapterTitle } from '../../utils/chapter-nav'
 import { installCorpusReader } from '../../utils/corpus'
 import { apiFail, apiOk } from '../../utils/response'
 import { parseBoundedInt } from '../../utils/query'
+import { ttlMapCache } from '../../utils/cache'
+
+interface SearchHitPayload {
+  book: string
+  bookId: string | null
+  chapter: string
+  chapterId: string
+  snippet: string
+}
+
+interface SearchPayload {
+  query: string
+  count: number
+  hits: SearchHitPayload[]
+}
+
+// 同一检索词的并发/重复请求在源站合并为一次全书扫描；有界 LRU 防止内存无界增长
+const searchCache = ttlMapCache<string, SearchPayload>(60_000, 200)
 
 export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'cache-control', 'public, max-age=60, stale-while-revalidate=300')
@@ -20,19 +38,18 @@ export default defineEventHandler(async (event) => {
   if (book && !resolved.length) apiFail(400, 'BOOK_NOT_FOUND', `站内没有找到《${book}》`)
   const ids = book ? resolved.map((item) => item.id) : undefined
   const limit = parseBoundedInt(query.limit, 30, 1, 60)
-  const hits = await searchCorpusBalanced(q, ids, limit)
-  const bookByTitle = new Map(manifest.books.map((item) => [item.title, item]))
-  const displayTitles = new Map<string, string>()
-  for (const item of manifest.books) {
-    const ordered = item.files.flatMap((file) => file.chapters)
-    ordered.forEach((chapter, index) => {
-      displayTitles.set(`${item.id}:${chapter.id}`, cleanChapterTitle(chapter.title, index))
-    })
-  }
-  return apiOk({
-    query: q,
-    count: hits.length,
-    hits: hits.map((hit) => {
+  const cacheKey = `${q}\u0000${ids?.join(',') ?? '*'}\u0000${limit}`
+  const payload = await searchCache.get(cacheKey, async () => {
+    const hits = await searchCorpusBalanced(q, ids, limit)
+    const bookByTitle = new Map(manifest.books.map((item) => [item.title, item]))
+    const displayTitles = new Map<string, string>()
+    for (const item of manifest.books) {
+      const ordered = item.files.flatMap((file) => file.chapters)
+      ordered.forEach((chapter, index) => {
+        displayTitles.set(`${item.id}:${chapter.id}`, cleanChapterTitle(chapter.title, index))
+      })
+    }
+    const mapped: SearchHitPayload[] = hits.map((hit) => {
       const meta = bookByTitle.get(hit.book)
       return {
         book: hit.book,
@@ -41,6 +58,8 @@ export default defineEventHandler(async (event) => {
         chapterId: hit.chapterId,
         snippet: hit.snippet,
       }
-    }),
+    })
+    return { query: q, count: mapped.length, hits: mapped }
   })
+  return apiOk(payload)
 })

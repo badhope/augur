@@ -3,6 +3,14 @@
    宣纸、墨色、朱砂与青玉；衬线标题配无衬线正文，强调“可读、可核、克制”
    ========================================================================== */
 
+@font-face {
+  font-family: 'Augur Kai';
+  src: url('/fonts/augur-kai.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
 :root {
   --paper: #f3eee2;
   --paper-deep: #e9e1d0;

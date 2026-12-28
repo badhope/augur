@@ -5,7 +5,7 @@ import { consultTools } from './tools.ts'
  * 可选的 Mastra 模型层。
  *
  * 配置 AUGUR_AGENT_MODEL 后启用（例如 deepseek/deepseek-chat）。
- * 如果使用 OpenAI 兼容网关（如星极/Astra 等），可同时设置：
+ * 如果使用 OpenAI 兼容中转网关，可同时设置：
  *   AUGUR_AGENT_BASE_URL=https://your-gateway.example/v1
  *   AUGUR_AGENT_API_KEY=...
  *   AUGUR_AGENT_MODEL=openai/<模型 ID>
