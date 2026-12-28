@@ -50,6 +50,14 @@ function expectEqual(actual, expected, label) {
   if (actual !== expected) throw new Error(`${label}：期望 ${expected}，实际 ${actual}`)
 }
 
+// 反向代理可能重复追加同名安全头（如 nosniff, nosniff），按逗号拆分后按 token 判断
+function headerValues(headers, name) {
+  return (headers.get(name) || '')
+    .split(',')
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean)
+}
+
 console.log(`Augur 冒烟检查 · ${base} · 目标版本 ${pkg.version}\n`)
 
 await check('/api/health 返回当前版本且数据库就绪', async () => {
@@ -63,10 +71,10 @@ await check('/api/health 返回当前版本且数据库就绪', async () => {
 
 await check('/api/health 带基础安全头与私有缓存头', async () => {
   const { headers } = await request('/api/health')
-  expectEqual(headers.get('x-content-type-options'), 'nosniff', 'x-content-type-options')
-  expectEqual(headers.get('x-frame-options'), 'SAMEORIGIN', 'x-frame-options')
-  expect((headers.get('referrer-policy') || '').includes('strict-origin'), 'referrer-policy 缺失')
-  expect((headers.get('cache-control') || '').includes('no-store'), 'API 应默认 private, no-store')
+  expect(headerValues(headers, 'x-content-type-options').includes('nosniff'), 'x-content-type-options 缺失')
+  expect(headerValues(headers, 'x-frame-options').includes('sameorigin'), 'x-frame-options 缺失')
+  expect(headerValues(headers, 'referrer-policy').some((v) => v.includes('strict-origin')), 'referrer-policy 缺失')
+  expect(headerValues(headers, 'cache-control').some((v) => v.includes('no-store')), 'API 应默认 private, no-store')
 })
 
 await check('公共页面全部 200', async () => {
@@ -101,7 +109,7 @@ await check('首页带 OG 图、canonical 与安全头', async () => {
   expectEqual(res.status, 200, '首页状态')
   expect(/property="og:image"[^>]+images\/og-cover\.jpg/.test(text), '缺少 og:image')
   expect(text.includes('rel="canonical"'), '缺少 canonical')
-  expectEqual(headers.get('cross-origin-opener-policy'), 'same-origin', 'cross-origin-opener-policy')
+  expect(headerValues(headers, 'cross-origin-opener-policy').includes('same-origin'), 'cross-origin-opener-policy 缺失')
   const cover = await request('/images/og-cover.jpg')
   expectEqual(cover.res.status, 200, 'og-cover.jpg 状态')
   expect((cover.headers.get('content-type') || '').startsWith('image/jpeg'), 'og-cover.jpg 类型异常')
