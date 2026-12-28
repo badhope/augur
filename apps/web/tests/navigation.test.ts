@@ -12,7 +12,7 @@ describe('全站多级导航目录', () => {
   it('四组目录覆盖全部业务入口且路径不重复', () => {
     expect(NAV_GROUPS.map((group) => group.label)).toEqual(['问占', '排盘', '典籍', '手记'])
     expect(NAV_GROUPS.map((group) => group.id)).toEqual(['ask', 'chart', 'canon', 'journal'])
-    expect(FLAT_NAV).toHaveLength(11)
+    expect(FLAT_NAV).toHaveLength(12)
     const targets = FLAT_NAV.map((item) => item.to)
     expect(new Set(targets).size).toBe(targets.length)
     for (const group of NAV_GROUPS) expect(group.items.length).toBeGreaterThanOrEqual(2)
@@ -38,6 +38,13 @@ describe('全站多级导航目录', () => {
     expect(findNavGroupForPath('/chart', { tab: 'meihua' })?.id).toBe('chart')
     expect(findNavGroupForPath('/library/meihua-yishu/volume-1')?.id).toBe('canon')
     expect(findNavGroupForPath('/knowledge/wuxing-shengke')?.id).toBe('canon')
+    expect(findNavGroupForPath('/library/notes')?.id).toBe('canon')
+    const canonGroup = NAV_GROUPS.find((group) => group.id === 'canon')!
+    const libraryItem = canonGroup.items.find((item) => item.id === 'library')!
+    const notesItem = canonGroup.items.find((item) => item.id === 'notes')!
+    expect(isNavItemActive(notesItem, '/library/notes')).toBe(true)
+    expect(isNavItemActive(libraryItem, '/library/notes')).toBe(false)
+    expect(isNavItemActive(libraryItem, '/library/suwen/ch1')).toBe(true)
     expect(findNavGroupForPath('/articles/three-systems-boundaries')?.id).toBe('journal')
     expect(findNavGroupForPath('/')).toBeNull()
     expect(findNavGroupForPath('/reading/rd_x')).toBeNull()

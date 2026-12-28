@@ -6,6 +6,8 @@ export interface ChapterAnnotation {
   id: string
   bookId: string
   chapterId: string
+  /** 服务端按 manifest 补全的章节展示标题（章节页局部列表可不带） */
+  chapterTitle?: string
   quote: string
   note: string
   startOffset: number
