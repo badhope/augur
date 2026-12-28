@@ -1,6 +1,6 @@
 # Augur 平台设计（已落地版本）
 
-> 状态：已上线版本 v0.15.0（2026-12-28），正式入口 https://augur.badhope.top
+> 状态：已上线版本 v0.16.0（2026-12-28），正式入口 https://augur.badhope.top
 
 Augur 是一个以传统文化研究为底座的 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的“大师”各自给出本地规则回答，标注分歧、古籍引证与可验证断言；需要时再调用独立的 Mastra AI 会诊模块补充一段克制的整理意见。
 
@@ -18,6 +18,7 @@ Augur 是一个以传统文化研究为底座的 Web 平台：用确定性程序
 | 确定性内核 | `@augur/core` | 子平八字、紫微斗数、梅花易数、历法、安全网关、古籍检索与盲测流程 |
 | AI 会诊 | Mastra + Hono（`apps/agent`） | 独立服务，可选配置；负责模型补充、工具调用与 Workflow，不承担平台职责 |
 | 古籍语料 | 12 部公版古籍全文（约 187 万字） | 随静态资源发布到 `apps/web/public/corpus`，支持繁简归一检索与章节阅读 |
+| 前端公共工具 | `marked`、`escape-html`、`escape-string-regexp`、自维护 `posterCanvas` / `browser` 工具 | 文章 Markdown 与转义走成熟生态包；Canvas 长图与剪贴板/下载按站点场景统一封装，不额外引入重型前端框架 |
 
 设计原则：**确定性内核与模型层分离**。排盘、卦象、历法、安全判断和古籍检索都由代码计算；模型只做归纳与表达补充，不能改盘，也不能编造引文。
 
@@ -40,6 +41,7 @@ augur/
 │  └─ shared/              # 共享 Zod 契约、领域常量与中文标签
 ├─ scripts/                # check-content.mjs、check-boundaries.mjs
 ├─ docs/PLATFORM.md        # 本文档
+├─ docs/QUALITY-AUDIT.md   # v0.16.0 全仓质量审计报告
 └─ .github/workflows/ci.yml# 类型检查、测试、门禁与构建
 ```
 
@@ -70,6 +72,7 @@ augur/
 | `/about` | 关于 | 平台定位、流程、架构与边界声明 |
 
 - **全站速查（v0.15.0）**：`SiteHeader` 的「快速查找」或 `/` / `⌘K` 打开 `CommandPalette`；未输入时显示四组导航目录；输入后先匹配本地页面 / 词条 / 书目 / 文章 / 我的，输入 ≥2 字时以 220ms 防抖调用 `GET /api/library/search?q&limit=6`，在「典籍全文 · N 条摘录」分组展示最多 6 条带 `<mark>` 高亮的摘录与固定「在典籍阅览室检索『词』→」入口；使用请求序号 + AbortController 防竞态，提供加载态、失败提示与退路、空结果；方向键 / Enter 在全部可见项连续导航；移动端顶部输入行将「清空」显示为文字胶囊、与关闭按钮区分；关闭时清空检索状态。高亮片段统一由 `app/utils/searchHighlight.ts` 先转义再注入 `<mark>`，典籍阅览室检索结果也复用同一函数。
+- **质量底座（v0.16.0）**：文章 Markdown 由 `marked` + 安全 `Renderer` 统一渲染（转义原始 HTML、拦截 `javascript:`/`vbscript:`/`data:` 链接）；`escape-html` 与 `escape-string-regexp` 取代四处手写转义与两处正则转义；报告/笔记长图共用 `utils/posterCanvas.ts`（字体、换行、原生 `roundRect` 与旧浏览器回退、PNG 导出）；`utils/browser.ts` 统一剪贴板降级与文件下载；删除单主题后残留的 `useTheme`。服务端修掉 `/api/library/search` 的 `limit=NaN`、应验簿全表读取、文章分类含未发布项、账号导出缺 `chapterTitle`；文章 / 报告不存在返回真实 404；首页统计失败不再回退硬编码数字。完整结论见 `docs/QUALITY-AUDIT.md`。
 
 ### 3.2 核心流程
 
@@ -136,7 +139,7 @@ Web 端报告页展示 `agentNote`、古籍片段与一行 harness 摘要（整�
 
 - 全站默认输出 canonical、`og:site_name`、`og:locale`、`og:type`、`og:url` 与 Twitter 卡片，规范域名取自 `NUXT_PUBLIC_SITE_URL`；
 - `/robots.txt` 与 `/sitemap.xml` 由 Nitro 动态输出，sitemap 覆盖静态入口、已发布文章、十二部典籍与全部章节；
-- 报告页、分享页、个人中心、应验簿、登录与后台设置 `noindex`；不存在的书目与章节返回真实 404 状态并输出 `noindex`。
+- 报告页、分享页、个人中心、应验簿、笔记总览、登录与后台设置 `noindex`；不存在的方法论文章、报告、书目、章节与知识词条均返回真实 404 状态；`robots.txt` 额外禁止抓取私有页 `/library/notes`。
 
 ---
 
@@ -148,7 +151,7 @@ npm run check:boundaries # 边界、安全、中文页面与版本号门禁
 npm run test             # core / web / agent 测试
 npm run check:content    # 文章字数、结构、引用与禁用词门禁
 npm run build            # 构建 web 与 agent
-npm run check            # 以上全部串行执行，CI 必需检查
+npm run check            # 以上全部串行执行，CI 必需检查；当前 356 条单测（core 221 / web 109 / agent 26）并与 docs/QUALITY-AUDIT.md 的巡检口径保持一致
 ```
 
 CI 工作流为 `.github/workflows/ci.yml`，必需检查名为 `Type check & build`；`main` 分支通过 PR + CI 后 squash 合并。

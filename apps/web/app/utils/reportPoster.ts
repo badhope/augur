@@ -1,4 +1,11 @@
 import { domainLabel, formatDate, formatDateTime, masterMeta } from './format'
+import {
+  canvasToPngBlob,
+  POSTER_FONT_SANS as FONT_SANS,
+  POSTER_FONT_SERIF as FONT_SERIF,
+  roundRectPath,
+  wrapPosterText,
+} from './posterCanvas'
 
 /**
  * 报告分享长图：数据模型 + 纯 Canvas 绘制。
@@ -201,53 +208,12 @@ export function buildReportPosterModel(input: PosterReadingInput): ReportPosterM
   }
 }
 
-const NO_LINE_START = '，。！？；：、）》】」』”’…,.!?;:)]}'
-
-function fitWithEllipsis(line: string, maxWidth: number, measure: (text: string) => number): string {
-  let trimmed = line
-  while (trimmed.length > 1 && measure(`${trimmed}…`) > maxWidth) trimmed = trimmed.slice(0, -1)
-  return `${trimmed}…`
-}
-
-/** 按像素宽度逐字换行（适配中文与英文混排），可限制行数并自动省略 */
-export function wrapPosterText(
-  text: string,
-  maxWidth: number,
-  measure: (text: string) => number,
-  maxLines = 0,
-): string[] {
-  const normalized = text.replace(/\r/g, '').replace(/[ \t]+/g, ' ').trim()
-  if (!normalized) return []
-  const allLines: string[] = []
-  for (const paragraph of normalized.split('\n')) {
-    if (!paragraph.trim()) continue
-    let line = ''
-    for (const char of paragraph) {
-      if (line && measure(line + char) > maxWidth && !NO_LINE_START.includes(char)) {
-        allLines.push(line.trimEnd())
-        line = char
-      } else {
-        line += char
-      }
-    }
-    if (line.trim()) allLines.push(line.trimEnd())
-  }
-  if (maxLines > 0 && allLines.length > maxLines) {
-    const clipped = allLines.slice(0, maxLines)
-    clipped[maxLines - 1] = fitWithEllipsis(clipped[maxLines - 1] ?? '', maxWidth, measure)
-    return clipped
-  }
-  return allLines
-}
-
 /* ── Canvas 绘制 ───────────────────────────────────────────── */
 
 export const POSTER_WIDTH = 1080
 const MAX_CANVAS_HEIGHT = 10000
 const MARGIN = 72
 const CONTENT_WIDTH = POSTER_WIDTH - MARGIN * 2
-const FONT_SANS = '"Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif'
-const FONT_SERIF = '"Augur Kai", "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", serif'
 
 const COLOR = {
   gold: '#d8b36b',
@@ -282,16 +248,7 @@ function mulberry32(seed: number): () => number {
   }
 }
 
-function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  const radius = Math.min(r, w / 2, h / 2)
-  ctx.beginPath()
-  ctx.moveTo(x + radius, y)
-  ctx.arcTo(x + w, y, x + w, y + h, radius)
-  ctx.arcTo(x + w, y + h, x, y + h, radius)
-  ctx.arcTo(x, y + h, x, y, radius)
-  ctx.arcTo(x, y, x + w, y, radius)
-  ctx.closePath()
-}
+
 
 function drawTextSpaced(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, spacing: number) {
   let cursor = x
@@ -919,7 +876,6 @@ export async function renderReportPoster(model: ReportPosterModel): Promise<Rend
   if (!outCtx) throw new Error('当前浏览器不支持 Canvas 导出')
   outCtx.drawImage(work, 0, 0, POSTER_WIDTH, finalHeight, 0, 0, POSTER_WIDTH, finalHeight)
 
-  const blob = await new Promise<Blob | null>((resolve) => output.toBlob(resolve, 'image/png'))
-  if (!blob) throw new Error('生成图片失败，请稍后重试')
+  const blob = await canvasToPngBlob(output, '生成图片失败，请稍后重试')
   return { blob, width: POSTER_WIDTH, height: finalHeight }
 }

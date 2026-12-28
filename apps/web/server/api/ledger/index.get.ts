@@ -1,4 +1,4 @@
-import { getDb, claims, readings, eq, or, asc } from '@augur/db'
+import { getDb, claims, readings, eq, or, asc, inArray } from '@augur/db'
 import { masterById } from '@augur/core'
 import { getSessionUser } from '../../utils/auth'
 import { apiOk, voterKeyOf } from '../../utils/response'
@@ -18,7 +18,11 @@ export default defineEventHandler(async (event) => {
   const readingIds = [...new Set(rows.map((row) => row.readingId))]
   const readingQuestions = new Map<string, string>()
   if (readingIds.length) {
-    const readable = db.select({ id: readings.id, question: readings.question }).from(readings).all()
+    const readable = db
+      .select({ id: readings.id, question: readings.question })
+      .from(readings)
+      .where(inArray(readings.id, readingIds))
+      .all()
     for (const item of readable) readingQuestions.set(item.id, item.question)
   }
 

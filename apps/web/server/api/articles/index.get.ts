@@ -9,7 +9,9 @@ export default defineEventHandler(async (event) => {
   const category = String(query.category ?? '').trim()
   const q = String(query.q ?? '').trim()
   const db = getDb()
-  let rows = db.select().from(articles).where(eq(articles.published, true)).orderBy(asc(articles.sort)).all()
+  const publishedRows = db.select().from(articles).where(eq(articles.published, true)).orderBy(asc(articles.sort)).all()
+  const categories = ['全部', ...new Set(publishedRows.map((row) => row.category))]
+  let rows = publishedRows
   if (category && category !== '全部') rows = rows.filter((row) => row.category === category)
   if (q) {
     const needle = q.toLowerCase()
@@ -20,7 +22,7 @@ export default defineEventHandler(async (event) => {
         row.content.toLowerCase().includes(needle),
     )
   }
-  const categories = ['全部', ...new Set(db.select({ category: articles.category }).from(articles).all().map((row) => row.category))]
+  
   return apiOk({
     categories,
     items: rows.map((row) => ({

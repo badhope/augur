@@ -1,15 +1,13 @@
+import escapeHtmlLib from 'escape-html'
+import escapeStringRegexp from 'escape-string-regexp'
+
 /** HTML 转义，避免把检索片段或关键词当作标签注入 */
 export function escapeSearchHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
+  return escapeHtmlLib(value)
 }
 
 export function escapeSearchRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return escapeStringRegexp(value)
 }
 
 /** 将典籍检索片段当前命中词包上 <mark>；先转义片段与关键词，再注入高亮标签 */

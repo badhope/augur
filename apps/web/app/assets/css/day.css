@@ -1546,6 +1546,7 @@ html[data-theme='dark'] .cloud-ribbon {
   border: 0;
   padding: 0;
   background: var(--line);
+  cursor: pointer;
   transition: background 0.2s ease, width 0.2s ease;
 }
 

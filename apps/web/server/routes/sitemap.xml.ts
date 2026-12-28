@@ -1,3 +1,4 @@
+import escapeHtml from 'escape-html'
 import { getManifest } from '@augur/core'
 import { KNOWLEDGE_ENTRIES } from '@augur/shared'
 import { getDb, articles, eq } from '@augur/db'
@@ -6,13 +7,11 @@ import { installCorpusReader } from '../utils/corpus'
 
 const STATIC_PATHS = ['/', '/divine', '/oracle', '/chart', '/library', '/knowledge', '/masters', '/articles', '/about']
 
-function escapeXml(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-}
+
 
 function urlEntry(base: string, path: string, lastmod?: string): string {
   const loc = `${base}${path}`
-  return `  <url><loc>${escapeXml(loc)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`
+  return `  <url><loc>${escapeHtml(loc)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`
 }
 
 /** 站点地图：静态入口、已发布文章、十二部典籍与全部章节；私有页不进 sitemap */

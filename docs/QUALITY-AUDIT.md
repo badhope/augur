@@ -1,0 +1,108 @@
+# Augur 全仓质量审计（v0.16.0）
+
+> 审计日期：2026-12-28 · 对应版本：v0.16.0 · 正式入口 https://augur.badhope.top
+
+本轮不是继续堆功能，而是按「模块站位是否合理、有没有该合并/调整/补充、手写轮子能否换成成熟生态、真实点击下有没有问题」四个问题，从仓库到线上做一次全链路体检。结论先行：**主闭环健康，没有发现权限绕过或数据泄露；修复 2 个真实边界 bug、3 处服务端效率/口径问题、1 处首页假数据兜底、1 处非交互空按钮可访问性问题，并把 Markdown、HTML/正则转义、Canvas 公共能力与浏览器下载/剪贴板替换为生态包或统一工具。**
+
+---
+
+## 1. 审计范围与方法
+
+| 层面 | 方法 | 覆盖 |
+| --- | --- | --- |
+| 源码与依赖 | 全仓静态走查、依赖清单、未引用导出与事件监听清理检查 | `apps/web`、`apps/agent`、`packages/core/db/shared`、`scripts` |
+| 路由与 API | 逐页请求状态、跳转、参数边界、权限/缓存头检查 | 26 个桌面页面（含登录/未登录、404、分享页、笔记深链）+ 站内链接全量状态检查 |
+| 真实浏览器 | Chromium 桌面 1440×1000 与移动 390×844；模拟点击、提交、下载、剪贴板与长图导出 | 首页→问事→报告→追问→长图、排盘四页签、摇签、典籍检索、⌘K 速查、文章渲染、划线定位、笔记编辑与导出、个人数据导出、后台权限提示、移动抽屉 |
+| 视觉与可访问性 | 横向溢出、破图、空按钮/空链接/无标签输入/重复 id、控制台异常 | 13 个主要页面（桌面）+ 12 个页面（移动端） |
+| 质量门禁 | `npm run check`：类型检查、边界门禁、单元测试、内容门禁、Web/Agent 构建 | 全部 workspace（356 条单测） |
+
+---
+
+## 2. 模块站位与调整结论
+
+### 2.1 用成熟生态替换手写实现
+
+| 位置 | 原实现 | 结论与替换 | 收益 |
+| --- | --- | --- | --- |
+| 文章正文 Markdown | `utils/markdown.ts` 手写分块 + 仅支持加粗/换行 | 换为 **`marked` 18** 解析 + 自定义安全 `Renderer`（转义原始 HTML、拦截 `javascript:`/`vbscript:`/`data:` 与协议相对链接、限制图片地址）；`ArticleBody.vue` 改为单次 `v-html` | 支持完整列表/引用/链接/强调/图片与 GFM 换行，文章写法不再受手写解析器限制，安全边界由渲染器统一兜底 |
+| HTML 转义 | 4 处手写 replace（`markdown.ts`、`searchHighlight.ts`、章节页属性、`sitemap.xml.ts`） | 统一为 **`escape-html`** + `@types/escape-html` | 转义规则一致、输出稳定；删除 4 份重复实现 |
+| 正则转义 | 2 处手写 `escapeRegExp` | 统一为 **`escape-string-regexp`** | 避免遗漏控制字符与特殊字符 |
+| 长图 Canvas 工具 | `reportPoster.ts` 与 `notesPoster.ts` 各写一份 `roundRectPath`、`canvasToPngBlob`、字体常量；笔记长图反向从报告长图导入 `wrapPosterText` | 新增 `utils/posterCanvas.ts` 作为唯一归属：字体、`wrapPosterText`、圆角路径、`canvasToPngBlob`；圆角优先用浏览器原生 **`CanvasRenderingContext2D.roundRect`**，旧浏览器回退 `arcTo` | 两个长图模块独立、无反向依赖；路径 API 跟平台走；单测覆盖两种路径与换行规则 |
+| 剪贴板与文件下载 | 4 个页面各自写 `navigator.clipboard`，2 个页面各自写 `<a download>`；文章/摇签失败静默 | 新增 `utils/browser.ts`：`copyText`（Clipboard API + `execCommand` textarea 降级）与 `downloadBlob`；文章/摇签/报告/个人中心统一使用，失败时提示手动复制 | 统一降级与错误反馈，少 4 份重复代码 |
+| 主题初始化 | `composables/useTheme.ts` 只剩 `init` 被调用，`toggle/apply` 是单主题时代的死 API | 删除 composable，暗夜主题由 `nuxt.config.ts` 首屏内联脚本设置 `data-theme="dark"` + 静态 `theme-color` 承担 | 去掉不会再生效的状态与 DOM 操作，减少水合后重复写属性 |
+| 查询参数夹取 | 搜索接口 `Math.min(Math.max(Number(limit), 1), 60)`，`limit=abc` 得到 `NaN` 透传给检索 | 新增 `server/utils/query.ts` 的 `parseBoundedInt`：非有限值回退默认 30、小数截断、上下界夹取 | 非法参数不再污染检索范围，2 项单测 |
+
+### 2.2 真实 bug、性能与口径修复
+
+| 级别 | 位置 | 问题 | 修复 |
+| --- | --- | --- | --- |
+| P1 | `pages/articles/[slug].vue`、`pages/reading/[id].vue` | 文章或报告不存在时页面显示空态，但 HTTP 状态是 200（与 `library`/`knowledge`/`s` 的 404 行为不一致，影响 SEO 与监控） | 服务端检测到 404/无数据时 `setResponseStatus(event, 404)`；实测两端点与页面均为 404 |
+| P1 | `server/api/library/search.get.ts` | `limit=abc` → `NaN` 导致检索参数异常 | 改用 `parseBoundedInt`；实测 `abc` 回退 30、`0`→1、`999`→60 上限 |
+| P2 | `server/api/ledger/index.get.ts` | 应验簿把全站 `readings` 的 `id/question` 全量读进内存再映射 | 改为 `inArray(readings.id, readingIds)` 只查当前用户相关报告 |
+| P2 | `server/api/articles/index.get.ts` | 文章分类从全部文章取，未发布文章的隐藏分类会漏进筛选条 | 只从 `published=true` 的文章生成分类，并在分类/关键词筛选前固定分类列表 |
+| P2 | `server/utils/account.ts` | 账号导出的章节笔记缺少 `chapterTitle`，与 `/api/library/annotations` 和笔记页不一致 | `buildAccountExport` 改为 async 并读取 `loadChapterTitleMap()`，导出条目补 `chapterTitle`；个人中心导出文件实测包含章节标题 |
+| P2 | `pages/index.vue` | 首页统计 API 失败时回退硬编码 `12 / 98 / 1870466`，把兜底写成了看似真实的数据 | 改为 `null` 兜底，模板显示「—」/不显示单位与拼接数字 |
+| P2 | `server/routes/robots.txt.ts` | 私有页 `/library/notes` 已有 `noindex`，但未在 robots 中禁止抓取 | 增加 `Disallow: /library/notes` |
+| P3 | `pages/index.vue` | 首页流程装饰圆点是 `aria-hidden` 容器里的空 `<button>`，违反可访问性语义 | 改为非交互 `<span>`（鼠标点击仍可切换，键盘与读屏走上方正式 tab 按钮） |
+| P3 | `server/routes/sitemap.xml.ts` | 手写 XML 转义 | 统一用 `escape-html` |
+
+### 2.3 检查后保留、不强行替换的部分
+
+| 模块 | 结论 | 原因 |
+| --- | --- | --- |
+| `HeroCosmos3D.vue`（约 2500 行 Three.js） | 保留 | 已是真实 Three.js PBR/物理/交互场景，带设备分档、帧率降档与无 WebGL 回退；再引入 R3F 等封装只会增加包体与迁移风险 |
+| 5 份 CSS（约 1.9 万行，构建后约 50KB gzip） | 本轮不动结构 | 仅暗夜主题实际生效，但 `day.css` 含基础组件排版，直接删减易造成视觉回归；后续可单独做 token 抽取与旧主题层清理专项 |
+| `server/utils/cache.ts` 单飞 TTL 缓存 | 保留 | 仅几十行、单机 SQLite 部署足够；换成 Redis/多级缓存会引入不必要运维成本 |
+| 确定性排盘内核与 `chartTypes.ts` | 保留 | 盘面由 `iztro`/`lunar-typescript` 与本仓关系/时间轴函数计算；前端类型与 core 类型有意分离，避免把服务端包拉进客户端 |
+| 手写 `sitemap.xml` 路由 | 保留 | 除转义外逻辑简单、带章节遍历与失败兜底，引入 sitemap 库收益低且产物边界不透明 |
+| `useLibraryShelf` / `useCurrentUser` | 保留并复核 | 书架匿名→登录合并、账号切换清理、失败本机兜底逻辑完整；事件监听与定时器在卸载时清理 |
+
+---
+
+## 3. 全站浏览器巡检结果
+
+### 3.1 页面与链接
+
+- 26 个桌面页面（含 `/`、`/divine`、`/chart` 四页签、`/oracle`、`/masters`、`/ledger`、`/library`、`/library/suwen`、章节页、检索/划线深链、`/library/notes`、`/knowledge` 与词条、`/articles` 与文章、`/about`、`/login`、`/me`、`/admin`、报告页、分享页、404）：**0 破图、0 横向溢出、0 非预期控制台错误**（仅 `/nonexistent` 的预期 404 资源日志）。
+- 可访问性扫描（13 个主要页面：空按钮/空链接/无标签输入/无 alt 图片/重复 id）：**0 问题**（首页空 `<button>` 已修复）。
+- 以上巡检、可访问性扫描与真实交互均在最终 `0.16.0` 构建上复跑通过。
+- 动态发现的全部站内链接：**0 个 4xx/5xx 失效链接**。
+- 404 语义：`/articles/<不存在>`、`/library/<不存在>`、`/library/<书>/<不存在>`、`/knowledge/<不存在>`、`/reading/<不存在>`、`/s/<不存在>` 均为 404；`/nonexistent` 渲染 404 页；未登录 `/admin` 只显示权限空态且不渲染用户表、API 返回 403。
+- 移动端 390×844：首页、问事、排盘、摇签、三师、应验、典籍、章节、知识、文章、关于、登录 12 页**均无横向溢出**；移动抽屉可正常打开。
+
+### 3.2 真实交互（模拟点击）
+
+| 流程 | 结果 |
+| --- | --- |
+| 首页示例 → 问事 → 报告 → 追问 → 分享长图 | 预填问题跳转成功；提交生成报告；追问返回 1 条回答；报告长图弹窗正常生成与关闭 |
+| 排盘四页签（八字 / 紫微 / 梅花 / 合盘） | 页签切换、排盘/起卦/对照均返回结果，URL 同步 `?tab=compare` |
+| 摇签 | 点击摇签后按钮变为「再摇一签」，结果正常展示 |
+| 典籍检索 | 「用神」检索出 30 条带高亮摘录 |
+| 全站速查 ⌘K | 输入「用神」列出本地结果 + 典籍全文摘录，可键盘操作，Esc 关闭 |
+| 文章 Markdown | 渲染出 5 个 `h2`、1 个 `blockquote`，无原始 HTML 注入 |
+| 章节划线深链 `?note=` | 目标划线节点存在；`/library/notes` 显示 1 条笔记 |
+| 笔记编辑 / 长图 / Markdown | 批注保存成功；「生成笔记长图」弹出预览；下载 `augur-notes-2026-12-28.md` |
+| 个人数据导出 | 下载 `augur-account-export-2026-12-28.json`，`annotations[0].chapterTitle` 为完整章节标题，笔记为更新后的批注 |
+| 普通用户访问 `/admin` | 显示「当前账号没有后台权限」，无用户表格 |
+| 移动端抽屉 | 「打开全站目录」打开抽屉，390px 无横向溢出 |
+| 控制台 / 页面异常 | 上述流程全程 0 pageerror、0 非预期 console error |
+
+---
+
+## 4. 质量门禁与测试
+
+- `npm run check`：类型检查、边界门禁、**356 条单测**（core 221 / web 109 / agent 26）、内容门禁、Web/Agent 构建全部通过。
+- 新增单测：
+  - `markdown.test.ts`（4 项）：标题/段落/强调/列表/引用/换行、原始 HTML 转义、危险协议链接拦截、图片过滤与属性转义。
+  - `query.test.ts`（2 项）：有界整数夹取、空值/非数字/无穷回退。
+  - `poster-canvas.test.ts`（3 项）：原生 `roundRect` 优先与半径夹取、无 `roundRect` 时 `arcTo` 回退、末行省略换行规则。
+  - `search-highlight.test.ts` 更新为 `escape-string-regexp` 输出断言。
+- 构建产物：Web 客户端 1.72MB（510KB gzip），主 CSS 未新增体积；新增依赖仅 3 个运行时包 + 1 个类型包（`marked`、`escape-html`、`escape-string-regexp`、`@types/escape-html`）。
+
+---
+
+## 5. 后续可选优化（不在本轮范围）
+
+1. **CSS 旧层清理**：把暗夜 token 与基础排版从 `day.css` 拆出，移除已不再使用的浅色变量与重复字体声明；需要逐页视觉回归，单独立项。
+2. **端到端冒烟脚本入库**：把本轮 Playwright 巡检收敛为 `scripts/smoke.mjs` 并在发布前执行；当前浏览器巡检脚本未入库，避免给仓库引入 Playwright 重依赖。
+3. **跨设备书架同步竞态**：`useLibraryShelf` 在极短时间切换账号时 `syncPromise` 复用可能延后一次同步，后续可加 uid 代际校验。

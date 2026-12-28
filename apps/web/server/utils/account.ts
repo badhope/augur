@@ -24,6 +24,7 @@ import type { BlindMatch } from './core-bridge'
 import { LibraryShelfSchema, type AnnotationColor } from '@augur/shared'
 import { isAdminRole, isEnvAdminEmail, type SessionUser } from './auth'
 import { decryptJson, hashIdentity, newId } from './crypto'
+import { loadChapterTitleMap } from './library-reader'
 import { apiFail } from './response'
 
 interface StoredBirth {
@@ -55,6 +56,7 @@ export interface AccountExportAnnotation {
   id: string
   bookId: string
   chapterId: string
+  chapterTitle: string
   quote: string
   note: string
   startOffset: number
@@ -161,7 +163,7 @@ function iso(value: Date | null | undefined): string | null {
   return value ? value.toISOString() : null
 }
 
-export function buildAccountExport(user: SessionUser): AccountExportPayload {
+export async function buildAccountExport(user: SessionUser): Promise<AccountExportPayload> {
   const db = getDb()
   const accountRow = db.select().from(userTable).where(eq(userTable.id, user.id)).get()
   if (!accountRow) apiFail(404, 'ACCOUNT_NOT_FOUND', '账号不存在或已注销')
@@ -307,6 +309,7 @@ export function buildAccountExport(user: SessionUser): AccountExportPayload {
       exportShelf = null
     }
   }
+  const annotationTitleMap = annotationRows.length ? await loadChapterTitleMap() : new Map<string, string>()
   const exportAnnotations: AccountExportAnnotation[] = annotationRows
     .map((row) => {
       try {
@@ -315,6 +318,7 @@ export function buildAccountExport(user: SessionUser): AccountExportPayload {
           id: row.id,
           bookId: row.bookId,
           chapterId: row.chapterId,
+          chapterTitle: annotationTitleMap.get(`${row.bookId}/${row.chapterId}`) ?? row.chapterId,
           quote: payload.quote,
           note: payload.note ?? '',
           startOffset: payload.startOffset,

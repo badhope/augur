@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildReportPosterModel, cleanPosterLine, wrapPosterText, type PosterReadingInput } from '../app/utils/reportPoster'
+import { buildReportPosterModel, cleanPosterLine, type PosterReadingInput } from '../app/utils/reportPoster'
+import { wrapPosterText } from '../app/utils/posterCanvas'
 
 const rawReading = {
   question: '三个月内要不要换工作？',

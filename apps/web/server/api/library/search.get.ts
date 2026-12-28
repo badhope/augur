@@ -2,6 +2,7 @@ import { getManifest, searchCorpusBalanced, resolveBooks } from '@augur/core'
 import { cleanChapterTitle } from '../../utils/chapter-nav'
 import { installCorpusReader } from '../../utils/corpus'
 import { apiFail, apiOk } from '../../utils/response'
+import { parseBoundedInt } from '../../utils/query'
 
 export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'cache-control', 'public, max-age=60, stale-while-revalidate=300')
@@ -18,7 +19,7 @@ export default defineEventHandler(async (event) => {
   const resolved = byId.length ? byId : book ? resolveBooks(manifest, book) : []
   if (book && !resolved.length) apiFail(400, 'BOOK_NOT_FOUND', `站内没有找到《${book}》`)
   const ids = book ? resolved.map((item) => item.id) : undefined
-  const limit = Math.min(Math.max(Number(query.limit ?? 30), 1), 60)
+  const limit = parseBoundedInt(query.limit, 30, 1, 60)
   const hits = await searchCorpusBalanced(q, ids, limit)
   const bookByTitle = new Map(manifest.books.map((item) => [item.title, item]))
   const displayTitles = new Map<string, string>()
