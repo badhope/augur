@@ -12,6 +12,7 @@ import {
   type NotesKindFilter,
   type NotesSort,
 } from '~/utils/libraryNotes'
+import { buildNotesMarkdown, notesMarkdownFilename } from '~/utils/notesExport'
 
 useHead({
   title: '我的笔记 · 章节划线与批注',
@@ -114,9 +115,26 @@ const kindOptions = computed(() => [
   { id: 'highlight' as const, label: '仅划线', count: stats.value.highlightOnly },
 ])
 const filtered = computed(() =>
-  filterNotes(annotations.value, { query: query.value, bookId: bookFilter.value, kind: kindFilter.value }),
+  filterNotes(annotations.value, {
+    query: query.value,
+    bookId: bookFilter.value,
+    kind: kindFilter.value,
+    books: books.value,
+  }),
 )
 const groups = computed(() => groupNotesByBook(filtered.value, books.value, sortMode.value))
+const activeFilterSummary = computed(() => {
+  const parts: string[] = []
+  const keyword = query.value.trim()
+  if (keyword) parts.push(`关键词「${keyword}」`)
+  if (bookFilter.value) {
+    const book = books.value.find((item) => item.id === bookFilter.value)
+    parts.push(book ? `《${book.title}》` : bookFilter.value)
+  }
+  if (kindFilter.value !== 'all') parts.push(kindFilter.value === 'noted' ? '有批注' : '仅划线')
+  if (sortMode.value === 'book') parts.push('按书目排序')
+  return parts.join(' · ')
+})
 const hasActiveFilters = computed(
   () => Boolean(query.value.trim()) || Boolean(bookFilter.value) || kindFilter.value !== 'all',
 )
@@ -165,6 +183,27 @@ watch(
 
 function noteLink(item: ChapterAnnotation) {
   return { path: `/library/${item.bookId}/${item.chapterId}`, query: { note: item.id } }
+}
+
+function downloadMarkdown() {
+  if (!filtered.value.length || !groups.value.length) return
+  const now = new Date()
+  const markdown = buildNotesMarkdown(groups.value, {
+    origin: window.location.origin,
+    exportedAt: now,
+    filterSummary: activeFilterSummary.value,
+  })
+  const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = notesMarkdownFilename(now)
+  link.style.display = 'none'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500)
+  showToast(`已导出 ${filtered.value.length} 条笔记为 Markdown`)
 }
 
 /* ── 编辑 ─────────────────────────────────────────────────── */
@@ -283,6 +322,17 @@ onBeforeUnmount(() => {
       </div>
       <div class="notes-head-actions">
         <NuxtLink to="/library" class="btn btn-outline btn-sm">← 回典籍阅览室</NuxtLink>
+        <button
+          v-if="annotations.length"
+          type="button"
+          class="btn btn-outline btn-sm"
+          :disabled="!filtered.length"
+          title="按当前筛选与排序导出完整 Markdown（不截断原文与批注）"
+          @click="downloadMarkdown"
+        >
+          导出 Markdown
+        </button>
+        <NotesPosterExport v-if="annotations.length" :groups="groups" />
       </div>
     </div>
 
@@ -328,8 +378,8 @@ onBeforeUnmount(() => {
                 v-model="query"
                 class="input notes-search-input"
                 type="search"
-                placeholder="搜索原文、笔记或章节名，例如：恬淡虚无 / 顺时"
-                aria-label="搜索我的笔记"
+                placeholder="搜索原文、笔记、书名或章节名…"
+                aria-label="搜索原文、笔记、书名或章节名"
               />
               <button v-if="query" type="button" class="notes-clear-btn" aria-label="清空搜索" @click="query = ''">✕</button>
             </div>
@@ -418,9 +468,10 @@ onBeforeUnmount(() => {
                 </h2>
               </div>
               <NuxtLink
-                v-if="group.firstChapterId"
-                :to="`/library/${group.bookId}/${group.firstChapterId}`"
+                v-if="group.latestChapterId || group.firstChapterId"
+                :to="`/library/${group.bookId}/${group.latestChapterId || group.firstChapterId}`"
                 class="btn btn-outline btn-sm"
+                title="回到最近落笔的章节"
               >
                 继续读 →
               </NuxtLink>

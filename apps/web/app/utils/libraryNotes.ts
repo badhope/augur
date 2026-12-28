@@ -15,6 +15,8 @@ export interface NotesFilterOptions {
   query?: string
   bookId?: string
   kind?: NotesKindFilter
+  /** 用于让关键词也能匹配书名 / 作者 / 朝代 */
+  books?: NoteBookMeta[]
 }
 
 export interface NotesStats {
@@ -30,22 +32,27 @@ export interface NotesBookGroup {
   bookTitle: string
   author: string
   firstChapterId: string | null
+  /** 最近一次划线所在章节，用于「继续读」直接回到上次落笔处 */
+  latestChapterId: string | null
   latestUpdatedAt: number
   items: ChapterAnnotation[]
 }
 
-/** 多关键词（空格分隔）在原文摘录 / 笔记 / 章节标题中做不区分大小写过滤 */
+/** 多关键词（空格分隔）在原文摘录 / 笔记 / 章节标题 / 书名作者中做不区分大小写过滤 */
 export function filterNotes(notes: ChapterAnnotation[], options: NotesFilterOptions = {}): ChapterAnnotation[] {
   const query = (options.query ?? '').trim().toLowerCase()
   const tokens = query.split(/\s+/).filter(Boolean)
   const kind = options.kind ?? 'all'
+  const bookText = new Map(
+    (options.books ?? []).map((book) => [book.id, `${book.title}\n${book.author ?? ''}\n${book.dynasty ?? ''}`]),
+  )
   return notes.filter((item) => {
     if (options.bookId && item.bookId !== options.bookId) return false
     const hasNote = Boolean(item.note.trim())
     if (kind === 'noted' && !hasNote) return false
     if (kind === 'highlight' && hasNote) return false
     if (!tokens.length) return true
-    const haystack = `${item.quote}\n${item.note}\n${item.chapterTitle ?? ''}`.toLowerCase()
+    const haystack = `${item.quote}\n${item.note}\n${item.chapterTitle ?? ''}\n${bookText.get(item.bookId) ?? item.bookId}`.toLowerCase()
     return tokens.every((token) => haystack.includes(token))
   })
 }
@@ -95,12 +102,16 @@ export function groupNotesByBook(
         bookTitle: meta?.book.title ?? item.bookId,
         author: meta?.book.author || '佚名',
         firstChapterId: meta?.book.firstChapter ?? item.chapterId,
+        latestChapterId: item.chapterId,
         latestUpdatedAt: latest,
         items: [item],
       })
     } else {
       existing.items.push(item)
-      if (latest > existing.latestUpdatedAt) existing.latestUpdatedAt = latest
+      if (latest > existing.latestUpdatedAt) {
+        existing.latestUpdatedAt = latest
+        existing.latestChapterId = item.chapterId
+      }
       if (!existing.firstChapterId) existing.firstChapterId = item.chapterId
     }
   }
