@@ -1,0 +1,123 @@
+<script setup lang="ts">
+import type { NotesBookGroup } from '~/utils/libraryNotes'
+import {
+  NOTES_POSTER_MAX_LINES,
+  buildNotesPosterModel,
+  notesPosterFilename,
+} from '~/utils/notesExport'
+import { renderNotesPoster } from '~/utils/notesPoster'
+
+const props = defineProps<{
+  groups: NotesBookGroup[]
+}>()
+
+const busy = ref(false)
+const error = ref('')
+const poster = ref<{
+  blob: Blob
+  width: number
+  height: number
+  url: string
+  filename: string
+  summary: string
+} | null>(null)
+const downloaded = ref(false)
+
+const hasNotes = computed(() => props.groups.some((group) => group.items.length > 0))
+
+function releaseUrl() {
+  if (poster.value?.url) URL.revokeObjectURL(poster.value.url)
+}
+
+async function generatePoster() {
+  if (!hasNotes.value || busy.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    const now = new Date()
+    const model = buildNotesPosterModel(props.groups, {
+      origin: window.location.origin,
+      exportedAt: now,
+    })
+    const rendered = await renderNotesPoster(model)
+    releaseUrl()
+    poster.value = {
+      ...rendered,
+      url: URL.createObjectURL(rendered.blob),
+      filename: notesPosterFilename(now),
+      summary: `摘录 ${model.shown} / ${model.total} 条 · 每段最多 ${NOTES_POSTER_MAX_LINES} 行 · ${rendered.width} × ${rendered.height} px`,
+    }
+    downloaded.value = false
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : '生成长图失败，请稍后再试'
+  } finally {
+    busy.value = false
+  }
+}
+
+function closePoster() {
+  releaseUrl()
+  poster.value = null
+  downloaded.value = false
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && poster.value) closePoster()
+}
+
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+  releaseUrl()
+})
+</script>
+
+<template>
+  <button
+    type="button"
+    class="btn btn-outline btn-sm"
+    :disabled="busy || !hasNotes"
+    title="按当前筛选与排序生成摘录长图（最多 12 条，每段最多 4 行）"
+    @click="generatePoster"
+  >
+    {{ busy ? '正在生成长图…' : '生成笔记长图' }}
+  </button>
+  <span v-if="error" class="status-message error no-print poster-export-error" role="alert">{{ error }}</span>
+
+  <Teleport to="body">
+    <div
+      v-if="poster"
+      class="poster-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="笔记摘录长图预览"
+      @click.self="closePoster"
+    >
+      <div class="poster-modal-card">
+        <header class="poster-modal-head">
+          <div>
+            <strong>笔记摘录长图已生成</strong>
+            <span>{{ poster.summary }}</span>
+          </div>
+          <button type="button" class="poster-close" aria-label="关闭预览" @click="closePoster">✕</button>
+        </header>
+        <div class="poster-modal-body">
+          <a :href="poster.url" target="_blank" rel="noopener" class="poster-preview-link" title="在新窗口查看原图">
+            <img :src="poster.url" alt="我的笔记 · 摘录长图" class="poster-preview-img" />
+          </a>
+        </div>
+        <footer class="poster-modal-foot">
+          <span class="form-hint">
+            长图按当前筛选与排序摘录，最多 12 条、每段最多 {{ NOTES_POSTER_MAX_LINES }} 行；完整原文与批注请用「导出 Markdown」保存。
+          </span>
+          <div class="poster-modal-actions">
+            <a :href="poster.url" :download="poster.filename" class="btn btn-primary btn-sm" @click="downloaded = true">
+              {{ downloaded ? '已保存 · 再存一次' : '保存 PNG 长图' }}
+            </a>
+            <button type="button" class="btn btn-outline btn-sm" @click="closePoster">关闭</button>
+          </div>
+        </footer>
+      </div>
+    </div>
+  </Teleport>
+</template>

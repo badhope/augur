@@ -4060,6 +4060,15 @@ html[data-theme='dark'] .celestial-backdrop .astrolabe-backdrop {
     margin-bottom: 18px;
   }
 
+  .notes-head-actions {
+    width: 100%;
+  }
+
+  .notes-head-actions .btn {
+    flex: 1 1 calc(50% - 4px);
+    justify-content: center;
+  }
+
   .notes-search-row {
     flex-direction: column;
   }
