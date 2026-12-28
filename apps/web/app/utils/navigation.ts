@@ -132,6 +132,16 @@ export const NAV_GROUPS: NavGroup[] = [
         keywords: ['典籍', '古籍', '原文', '阅览室', '书', '检索'],
       },
       {
+        id: 'notes',
+        group: 'canon',
+        label: '我的笔记',
+        to: '/library/notes',
+        path: '/library/notes',
+        glyph: '记',
+        desc: '跨书查看与检索章节划线、批注，按书目或最近更新回看原文',
+        keywords: ['我的笔记', '笔记', '划线', '批注', '标注', '摘录', '高亮'],
+      },
+      {
         id: 'knowledge',
         group: 'canon',
         label: '知识库',
@@ -206,12 +216,19 @@ export const UTILITY_NAV: UtilityNavItem[] = [
 
 const DEFAULT_CHART_TAB = 'bazi'
 
+/** 独立子路由优先级高于父入口：/library/notes 激活「我的笔记」时，不再同时激活「典籍阅览室」 */
+const EXCLUSIVE_CHILD_ROUTES: Record<string, string[]> = {
+  '/library': ['/library/notes'],
+}
+
 /** 判断某个二级入口是否处于当前页面（含排盘页的 tab 维度） */
 export function isNavItemActive(
   item: Pick<NavItem, 'path' | 'query'>,
   path: string,
   query: Record<string, unknown> = {},
 ): boolean {
+  const exclusive = EXCLUSIVE_CHILD_ROUTES[item.path]
+  if (exclusive?.some((child) => path === child || path.startsWith(`${child}/`))) return false
   if (item.path === '/chart') {
     if (path !== '/chart') return false
     const expected = item.query?.tab ?? DEFAULT_CHART_TAB

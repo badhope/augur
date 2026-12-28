@@ -29,6 +29,7 @@ const route = useRoute()
 const bookId = computed(() => String(route.params.book ?? ''))
 const chapterId = computed(() => String(route.params.chapter ?? ''))
 const queryKeyword = computed(() => String(route.query.q ?? '').trim())
+const targetNoteId = computed(() => String(route.query.note ?? '').trim())
 const searchBookLink = computed(() => ({
   path: '/library',
   query: {
@@ -112,6 +113,11 @@ async function loadAnnotations() {
       color: normalizeAnnotationColor(item.color),
       note: item.note ?? '',
     }))
+    const noteId = targetNoteId.value
+    if (noteId && annotations.value.some((item) => item.id === noteId)) {
+      showToast('已定位到本章划线', 'info')
+      window.setTimeout(() => jumpToAnnotation(noteId), 180)
+    }
   } catch (err) {
     if (seq !== annotationSeq) return
     annotationsError.value = errorMessage(err, '笔记读取失败，请稍后再试')
@@ -438,7 +444,7 @@ function jumpToAnnotation(id: string) {
     const marks = readerRef.value?.querySelectorAll<HTMLElement>('[data-annotation-id]') ?? []
     const target = Array.from(marks).find((mark) => mark.dataset.annotationId === id)
     if (!target) return
-    target.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    target.scrollIntoView({ block: 'center', behavior: 'instant' })
     target.classList.add('is-flash')
     window.setTimeout(() => target.classList.remove('is-flash'), 1600)
   })
@@ -556,6 +562,14 @@ watch(
     if (queryKeyword.value) window.setTimeout(() => void scrollToMatch(0), 160)
   },
 )
+
+watch(targetNoteId, (noteId) => {
+  if (!noteId) return
+  if (annotations.value.some((item) => item.id === noteId)) {
+    showToast('已定位到本章划线', 'info')
+    nextTick(() => jumpToAnnotation(noteId))
+  }
+})
 
 watch(
   () => [user.value?.id, bookId.value, chapterId.value] as const,
@@ -964,7 +978,12 @@ useHead({
               </li>
             </ul>
           </div>
-          <footer v-if="user" class="reader-notes-foot">笔记加密保存，仅本人可见；可在「我的 · 导出我的数据」中导出。</footer>
+          <footer v-if="user" class="reader-notes-foot">
+            <span>笔记加密保存，仅本人可见；可在「我的 · 导出我的数据」中导出。</span>
+            <NuxtLink :to="{ path: '/library/notes', query: { book: bookId } }" class="reader-notes-all">
+              查看全部笔记 →
+            </NuxtLink>
+          </footer>
         </aside>
       </div>
     </Teleport>
