@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { KNOWLEDGE_ENTRIES, getKnowledgeCategory } from '@augur/shared'
 import { filterKnowledgeEntries } from '~/utils/knowledge'
+import { highlightSearchSnippet } from '~/utils/searchHighlight'
 import { recentShelfReadings } from '~/utils/libraryShelf'
 import {
   BOOK_CATEGORIES,
@@ -96,21 +97,6 @@ const matchedKnowledge = computed(() => {
   if (!hasSearched.value || !searchedQuery.value) return []
   return filterKnowledgeEntries(KNOWLEDGE_ENTRIES, { query: searchedQuery.value }).slice(0, 3)
 })
-
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-function highlight(text: string, keyword: string) {
-  const safe = escapeHtml(text)
-  if (!keyword.trim()) return safe
-  const safeKeyword = escapeHtml(keyword.trim())
-  try {
-    return safe.replace(new RegExp(escapeRegExp(safeKeyword), 'gi'), (match) => `<mark>${match}</mark>`)
-  } catch {
-    return safe
-  }
-}
 
 function chooseView(view: string) {
   if (view !== 'books' && view !== 'search') return
@@ -457,7 +443,7 @@ onMounted(() => {
               </div>
               <span class="tag">打开章节 →</span>
             </div>
-            <p class="search-snippet" v-html="highlight(hit.snippet, searchedQuery)" />
+            <p class="search-snippet" v-html="highlightSearchSnippet(hit.snippet, searchedQuery)" />
           </NuxtLink>
         </div>
         <div v-else class="empty-state">
