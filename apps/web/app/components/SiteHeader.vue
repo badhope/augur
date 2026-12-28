@@ -163,7 +163,7 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="nav-search-btn"
-          aria-label="快速查找页面、词条与典籍"
+          aria-label="快速查找页面、词条与典籍全文"
           title="快速查找（/ 或 ⌘K）"
           @click="openPalette()"
         >

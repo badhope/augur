@@ -3,13 +3,13 @@
 > 先算事实，再谈选择。
 
 [![CI](https://github.com/badhope/augur/actions/workflows/ci.yml/badge.svg)](https://github.com/badhope/augur/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.14.0-c0392b)](https://github.com/badhope/augur/releases/tag/v0.14.0)
+[![Version](https://img.shields.io/badge/version-0.15.0-c0392b)](https://github.com/badhope/augur/releases/tag/v0.15.0)
 [![License](https://img.shields.io/badge/license-MIT-2c6e49)](LICENSE)
 [![Nuxt](https://img.shields.io/badge/Nuxt-4.x-00DC82)](https://nuxt.com)
 [![Mastra](https://img.shields.io/badge/Agent-Mastra-111827)](https://mastra.ai)
 [![StarBridge 星桥 · 本站帮点](https://starbridge.badhope.top/badge/5.svg)](https://starbridge.badhope.top/p/badhope/augur)
 
-**当前版本：** `0.14.0` · **运行环境：** Node.js ≥ 22.5 · **当前状态：** 已上线（https://augur.badhope.top）
+**当前版本：** `0.15.0` · **运行环境：** Node.js ≥ 22.5 · **当前状态：** 已上线（https://augur.badhope.top）
 
 Augur 是一个**独立 Web 平台**。名字取自古罗马的“观兆者、占卜师”，对应观象问事、先算事实的定位。平台以传统文化研究为底座：
 
@@ -25,7 +25,7 @@ Augur 是一个**独立 Web 平台**。名字取自古罗马的“观兆者、�
 - **书架云端同步、章节可划线记笔记**：匿名时书架仅存本机；登录后自动把本机匿名收藏与阅读进度合并上云，跨设备同步。章节页拖选原文即可划线或写笔记（鎏金 / 青玉 / 朱砂三色，单条 500 字、每章 100 条），支持点击改色改笔记、二次确认删除与本章笔记面板跳转；搜索高亮与划线可叠加，笔记加密保存、仅本人可见并纳入数据导出与注销；
 - **我的笔记：跨书划线总览、整理与输出**：`/library/notes` 把散落在各部古籍的划线句子与批注汇到一处——四项统计、多关键词搜索（原文 / 笔记 / 书名作者 / 章节名）、按书目与类型（有批注 / 仅划线）筛选、最近更新 / 按书目排序，全部同步到 URL；卡片可直接编辑改色、二次确认删除，或「回原文定位」跳到对应章节并高亮闪烁定位；支持按当前筛选与排序导出完整 **Markdown**（原文、批注、颜色、回原文链接与筛选范围，文件名按北京时间），以及生成可预览保存的 **1080px 摘录长图**（玄穹夜空 Canvas，最多 12 条、每段最多 4 行）；「继续读 →」直达最近落笔的章节；
 - **玄穹观星台视觉**：玄黑夜空、鎏金铜环、朱砂日食与青玉云气；首页主视觉为实时 Three.js WebGL 观星台场景（7 层铭文铜环、太极日食核心、观星台、云海星河与灵气带）；v0.5.0 接入 2048px 古铜/青石 PBR 贴图（albedo + bump + roughness）、2048×1024 星云全景与 PMREM 环境反射，并加入悬灯单摆、引力微粒、灵气带波动、流星、拖拽观星与点击共振；v0.12.0 起按设备能力自动分档：低端手机 / 省流模式进入独立轻量 WebGL 档（低面数几何、半分辨率程序化贴图、1x DPR、约 30fps、不加载高清全景与 PBR 大图，仍有完整可交互浑天仪），运行期帧率低于约 26fps 自动降档；无 WebGL / 减少动态偏好（优先）/ 上下文丢失时回退到新场景实拍图；
-- **阅读与导航**：顶部四组下拉导航 + 频道内二级栏 + 移动端抽屉；`/` 或 `⌘K` 全站速查；典籍检索定位、命中计数与字号记忆；公共内容页 SWR 缓存、静态资源分级缓存与认证预热。
+- **阅读与导航**：顶部四组下拉导航 + 频道内二级栏 + 移动端抽屉；`/` 或 `⌘K` 全站速查，输入至少 2 个字会自动检索十二部古籍全文，展示最多 6 条命中摘录（关键词 `<mark>` 高亮）与「在典籍阅览室检索」入口，支持键盘上下选择、加载 / 错误 / 空结果状态，移动端「清空」与「关闭」按钮分离；典籍检索定位、命中计数与字号记忆；公共内容页 SWR 缓存、静态资源分级缓存与认证预热。
 
 ### 版本沿革（近期）
 
@@ -42,8 +42,9 @@ Augur 是一个**独立 Web 平台**。名字取自古罗马的“观兆者、�
 - **v0.12.0**：**观星台移动端轻量 WebGL 档与帧率自动降档**。新增 `heroQuality` 设备能力判断：数据节省模式、`deviceMemory ≤ 4GB`、`hardwareConcurrency ≤ 4`，以及未知内存的小屏触屏设备（核心数 ≤ 6）直接进入轻量档；轻量档使用低面数几何（环带 48 段、台座 32 段、星点 420、轨道微粒 32、山脉采样减半）、半分辨率程序化底纹与星云天穹（不再加载 6 张 2048px PBR/全景大图，不生成 PMREM 环境反射）、1x DPR 与约 30fps，并在每两帧更新一次微粒与灵气带；高画质档挂独立 rAF 帧率探针，2.2s 稳定期后按 30 帧窗口采样，平均帧间隔超过 38ms（约 26fps 以下）自动降为轻量渲染档（1x DPR、约 30fps、关闭环境反射、隐藏星系/星座/流星/部分云雾、隔帧更新）；`prefers-reduced-motion` 仍优先于所有分档直接回退 3D 场景实拍图。
 - **v0.13.0**：**我的笔记：跨书划线总览**。`GET /api/library/annotations` 支持 `?book&chapter`（本章）、`?book`（全书）与无参（跨书全部，按更新时间倒序、上限 1000 条并返回 `truncated`），补全书目章节展示标题；新增 `/library/notes` 页面与「典籍」二级导航「我的笔记」：四项统计、搜索 / 书目 / 类型筛选 / 排序（同步 URL）、按书目分组卡片、编辑改色弹窗、二次确认删除，以及 `?note=<id>` 回原文定位并闪烁高亮；空账号与未登录各有简洁引导，移动端 4 列紧凑统计、单列卡片且无横向溢出；新增 `libraryNotes` 纯函数与 3 项单测。
 - **v0.14.0**：**我的笔记：导出 Markdown 与摘录长图**。搜索扩展为同时匹配书名、作者与朝代，关键词命中书名即可找到相应笔记；按书目分组的「继续读 →」改为直达最近落笔的章节。新增导出能力：① **导出 Markdown**：按当前筛选与排序生成完整 `.md`（YAML 式引用头记录导出时间、统计与当前范围；按书名分组、章节三级标题、多行原文与批注、颜色标记、回原文链接；长批注不截断；文件名按北京时间 `augur-notes-YYYY-MM-DD.md`）；② **生成笔记长图**：纯 Canvas 绘制 1080px 玄穹夜空摘录长图（朱砂印章、鎏金主标题、星图天球、按书分组的三色边线卡片、原文摘录块、批注与日期、页脚统计与站点地址），最多摘录 12 条、每段最多 4 行，自动省略超长内容；弹窗预览可保存 PNG，Esc/遮罩关闭，无结果时导出按钮禁用；移动端头部操作区改为「上二下一」等宽排布。新增 `notesExport` 工具与 `notesPoster` 渲染器、`NotesPosterExport` 组件与 4 项单测。
+- **v0.15.0**：**全站速查 2.0：⌘K 直接检索十二部古籍全文**。`CommandPalette.vue` 在原有页面 / 知识词条 / 书目 / 文章 / 我的本地索引结果之后新增「典籍全文 · N 条摘录」分组：输入 trim 后长度 ≥ 2 自动以 220ms 防抖调用 `GET /api/library/search?limit=6`，输入少于 2 字不发请求；支持竞态保护（序号 + AbortController，输入变化立即取消旧请求）、「正在检索典籍全文…」加载态、API 失败提示与退路、空结果态；每条摘录显示书名 · 章节与最多两行高亮片段，点击直达 `?q=` 章节并自动定位首个 `search-hit`；末尾固定提供「在典籍阅览室检索『词』→」查看全部 30 条并按书目筛选；方向键 / Enter 在本地结果与全文摘录之间连续导航；Esc / 关闭时重置状态；移动端「清空」改为文字胶囊，与关闭按钮区分。抽取 `utils/searchHighlight.ts`（HTML 转义 + 正则转义 + `<mark>` 高亮）并让典籍阅览室检索结果复用，新增 3 项单测。
 
-当前版本：`0.14.0`。正式入口为 **https://augur.badhope.top**。应用与 SQLite 运行在云主机，中转节点做 TLS 终结与反向代理；域名直连源站会被未备案拦截，因此不直接解析到源站。
+当前版本：`0.15.0`。正式入口为 **https://augur.badhope.top**。应用与 SQLite 运行在云主机，中转节点做 TLS 终结与反向代理；域名直连源站会被未备案拦截，因此不直接解析到源站。
 
 ---
 
@@ -166,7 +167,7 @@ node apps/agent/dist/server.mjs   # 可选：启动 Agent 构建产物
 
 ```bash
 npm run typecheck        # core / shared / db / agent / web 全部类型检查
-npm run test             # core 221 + web 97 + agent 26（共 344 条）
+npm run test             # core 221 + web 100 + agent 26（共 347 条）
 npm run eval -w @augur/agent # Agent harness 离线评测 7 例：安全拦截、契约、超时/空返回回退、全失败降级
 npm run check:content    # 文章内容门禁
 npm run check:boundaries # 架构 / 安全 / 中文页面 / 版本号门禁
@@ -174,7 +175,7 @@ npm run check            # typecheck + boundaries + test + content + build 一�
 ```
 
 - **内容门禁**：每篇正文汉字数 ≥ 900、至少 3 个二级标题、至少一段引用、禁用绝对承诺与恐吓词、必须包含可执行建议与边界说明，分类覆盖方法论 / 排盘 / 典籍 / 校准。
-- **边界门禁**：`apps/web/app/**` 不得导入数据库、文件系统、加密模块、服务端 utils 或 `@augur/agent`；源码不得含常见密钥形态；问事 POST 必须经过 `createReading`，会诊入口必须经过 `checkSafety` / `isBlocking`；Agent 不得依赖 `@augur/db` / `better-sqlite3` / `drizzle-orm`；workspace 版本统一 `MAJOR.MINOR.PATCH`（当前 `0.14.0`）；公版语料至少 12 部、150 万字。
+- **边界门禁**：`apps/web/app/**` 不得导入数据库、文件系统、加密模块、服务端 utils 或 `@augur/agent`；源码不得含常见密钥形态；问事 POST 必须经过 `createReading`，会诊入口必须经过 `checkSafety` / `isBlocking`；Agent 不得依赖 `@augur/db` / `better-sqlite3` / `drizzle-orm`；workspace 版本统一 `MAJOR.MINOR.PATCH`（当前 `0.15.0`）；公版语料至少 12 部、150 万字。
 
 ---
 

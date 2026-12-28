@@ -3,6 +3,7 @@ import { KNOWLEDGE_ENTRIES, getKnowledgeCategory } from '@augur/shared'
 import type { ComponentPublicInstance } from 'vue'
 import { isAdminUser } from '~/composables/useCurrentUser'
 import { FLAT_NAV, NAV_GROUPS, UTILITY_NAV } from '~/utils/navigation'
+import { highlightSearchSnippet } from '~/utils/searchHighlight'
 
 interface BookLite {
   id: string
@@ -26,10 +27,20 @@ interface SearchEntry {
   group: string
   label: string
   sub: string
+  /** 已转义并带 <mark> 的 HTML 片段；仅用于典籍全文摘录 */
+  subHtml?: string
   to: string
   glyph: string
   keywords: string[]
   rank: number
+}
+
+interface CorpusHit {
+  book: string
+  bookId: string | null
+  chapter: string
+  chapterId: string
+  snippet: string
 }
 
 interface IndexedEntry extends SearchEntry {
@@ -53,10 +64,18 @@ const inputRef = ref<HTMLInputElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
 const books = ref<BookLite[]>([])
 const articles = ref<ArticleLite[]>([])
+const corpusHits = ref<CorpusHit[]>([])
+const corpusQuery = ref('')
+const corpusLoading = ref(false)
+const corpusError = ref('')
 const itemRefs = new Map<number, HTMLElement>()
 let indexLoaded = false
 let previousOverflow = ''
 let lastFocused: HTMLElement | null = null
+let corpusTimer: ReturnType<typeof setTimeout> | null = null
+let corpusController: AbortController | null = null
+let corpusSeq = 0
+const CORPUS_LIMIT = 6
 
 const QUICK_QUERIES = ['用神', '体用', '四化', '三命通会', '问事技巧']
 
@@ -165,9 +184,9 @@ const directorySections = computed<PaletteSection[]>(() => [
   },
 ])
 
-const sections = computed<PaletteSection[]>(() => {
+const localSections = computed<PaletteSection[]>(() => {
   const needle = normalize(query.value.trim())
-  if (!needle) return directorySections.value
+  if (!needle) return []
 
   const ranked = allEntries.value
     .map((entry) => {
@@ -188,6 +207,106 @@ const sections = computed<PaletteSection[]>(() => {
   if (!ranked.length) return []
   return [{ id: 'results', title: `找到 ${ranked.length} 个结果`, items: ranked, showGroup: true }]
 })
+
+/** 只在返回结果与当前输入一致时展示全文摘录，避免快速输入时旧结果闪回 */
+const activeCorpusHits = computed(() => (corpusQuery.value === query.value.trim() ? corpusHits.value : []))
+
+const corpusSection = computed<PaletteSection | null>(() => {
+  const clean = query.value.trim()
+  const hits = activeCorpusHits.value
+  if (!clean || !hits.length) return null
+  const encoded = encodeURIComponent(clean)
+  const items: SearchEntry[] = hits.map((hit, index) => ({
+    key: `corpus-${hit.bookId ?? 'unknown'}-${hit.chapterId}-${index}`,
+    group: '典籍全文',
+    label: `《${hit.book}》· ${hit.chapter}`,
+    sub: hit.snippet,
+    subHtml: highlightSearchSnippet(hit.snippet, clean),
+    to: hit.bookId ? `/library/${hit.bookId}/${hit.chapterId}?q=${encoded}` : `/library?view=search&q=${encoded}`,
+    glyph: '典',
+    keywords: [],
+    rank: 2,
+  }))
+  items.push({
+    key: 'corpus-all',
+    group: '典籍全文',
+    label: `在典籍阅览室检索「${clean}」→`,
+    sub: '查看全部原文命中，可按书目筛选',
+    to: `/library?view=search&q=${encoded}`,
+    glyph: '寻',
+    keywords: [],
+    rank: 2,
+  })
+  return { id: 'corpus', title: `典籍全文 · ${hits.length} 条摘录`, items }
+})
+
+const sections = computed<PaletteSection[]>(() => {
+  if (!query.value.trim()) return directorySections.value
+  const list = localSections.value.slice()
+  const corpus = corpusSection.value
+  if (corpus) list.push(corpus)
+  return list
+})
+
+function resetCorpus() {
+  corpusSeq += 1
+  if (corpusTimer) {
+    clearTimeout(corpusTimer)
+    corpusTimer = null
+  }
+  corpusController?.abort()
+  corpusController = null
+  corpusHits.value = []
+  corpusQuery.value = ''
+  corpusLoading.value = false
+  corpusError.value = ''
+}
+
+async function runCorpusSearch(clean: string, seq: number) {
+  const controller = new AbortController()
+  corpusController = controller
+  try {
+    const res = await $fetch<{ ok: boolean; data: { query: string; count: number; hits: CorpusHit[] } }>('/api/library/search', {
+      query: { q: clean, limit: CORPUS_LIMIT },
+      signal: controller.signal,
+    })
+    if (seq !== corpusSeq) return
+    corpusHits.value = res.data.hits ?? []
+    corpusQuery.value = res.data.query || clean
+  } catch {
+    if (seq !== corpusSeq || controller.signal.aborted) return
+    corpusHits.value = []
+    corpusQuery.value = clean
+    corpusError.value = '典籍全文检索暂时不可用，可按回车前往典籍阅览室检索'
+  } finally {
+    if (seq === corpusSeq) {
+      corpusLoading.value = false
+      if (corpusController === controller) corpusController = null
+    }
+  }
+}
+
+function scheduleCorpusSearch(raw: string) {
+  const clean = raw.trim()
+  if (corpusTimer) {
+    clearTimeout(corpusTimer)
+    corpusTimer = null
+  }
+  if (clean.length < 2) {
+    resetCorpus()
+    return
+  }
+  corpusController?.abort()
+  corpusController = null
+  corpusSeq += 1
+  const seq = corpusSeq
+  corpusError.value = ''
+  corpusLoading.value = true
+  corpusTimer = setTimeout(() => {
+    corpusTimer = null
+    void runCorpusSearch(clean, seq)
+  }, 220)
+}
 
 const indexedSections = computed(() => {
   let counter = 0
@@ -321,8 +440,9 @@ function onGlobalKeydown(event: KeyboardEvent) {
   }
 }
 
-watch(query, () => {
+watch(query, (value) => {
   activeIndex.value = 0
+  if (open.value) scheduleCorpusSearch(value)
 })
 
 watch(flatVisible, (items) => {
@@ -348,6 +468,7 @@ watch(open, async (isOpen) => {
     inputRef.value?.select()
   } else {
     document.body.style.overflow = previousOverflow
+    resetCorpus()
     if (lastFocused && lastFocused.isConnected) lastFocused.focus({ preventScroll: true })
     lastFocused = null
   }
@@ -363,6 +484,7 @@ watch(
 onMounted(() => document.addEventListener('keydown', onGlobalKeydown))
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onGlobalKeydown)
+  resetCorpus()
   if (typeof document !== 'undefined') document.body.style.overflow = previousOverflow
 })
 </script>
@@ -386,14 +508,15 @@ onBeforeUnmount(() => {
               v-model="query"
               class="palette-input"
               type="search"
-              placeholder="搜页面、知识词条、典籍或文章…"
-              aria-label="搜索页面、知识词条、典籍或文章"
+              placeholder="搜页面、知识词条、典籍全文或文章…"
+              aria-label="搜索页面、知识词条、典籍全文或文章"
               autocomplete="off"
               spellcheck="false"
               @keydown="onInputKeydown"
             />
             <button v-if="query" type="button" class="palette-clear" aria-label="清空搜索" @click="query = ''">
-              <AugurIcon name="close" />
+              <span class="palette-clear-icon"><AugurIcon name="close" /></span>
+              <span class="palette-clear-text">清空</span>
             </button>
             <button type="button" class="palette-close" aria-label="关闭快速查找" @click="closePalette">
               <span class="palette-close-text">Esc</span>
@@ -434,18 +557,28 @@ onBeforeUnmount(() => {
                         </strong>
                         <span v-if="section.showGroup" class="palette-group-pill">{{ item.group }}</span>
                       </span>
-                      <span class="palette-item-sub">{{ item.sub }}</span>
+                      <span v-if="item.subHtml" class="palette-item-sub palette-item-snippet" v-html="item.subHtml" />
+                      <span v-else class="palette-item-sub">{{ item.sub }}</span>
                     </span>
                     <AugurIcon name="arrow" class="palette-item-arrow" />
                   </button>
                 </div>
               </section>
+              <p v-if="corpusLoading" class="palette-corpus-status">正在检索典籍全文…</p>
+              <p v-else-if="corpusError" class="palette-corpus-status is-error">{{ corpusError }}</p>
             </template>
+
+            <div v-else-if="corpusLoading" class="palette-empty palette-empty-loading">
+              <span class="palette-empty-glyph">寻</span>
+              <strong>正在检索典籍全文…</strong>
+              <p>在十二部公版古籍里查找「{{ query.trim() }}」</p>
+            </div>
 
             <div v-else class="palette-empty">
               <span class="palette-empty-glyph">寻</span>
               <strong>没有找到「{{ query.trim() }}」</strong>
-              <p>换个更短的词试试，也可以直接搜“用神”“体用”“三命通会”，或者去问事页把问题写下来。</p>
+              <p v-if="corpusError">{{ corpusError }}</p>
+              <p v-else>换个更短的词试试，也可以直接搜“用神”“体用”“三命通会”，或者去问事页把问题写下来。</p>
               <div class="palette-empty-actions">
                 <button type="button" class="btn btn-outline btn-sm" @click="query = ''">回到目录</button>
                 <button type="button" class="btn btn-primary btn-sm" @click="go('/divine')">去问事</button>
@@ -459,7 +592,7 @@ onBeforeUnmount(() => {
               <span><kbd>↵</kbd> 打开</span>
               <span><kbd>Esc</kbd> 关闭</span>
             </span>
-            <span class="palette-foot-note">页面 · 词条 · 典籍 · 文章</span>
+            <span class="palette-foot-note">页面 · 词条 · 典籍全文 · 文章</span>
             <span class="palette-foot-touch">点按一项打开 · 右上角关闭</span>
           </footer>
         </section>
