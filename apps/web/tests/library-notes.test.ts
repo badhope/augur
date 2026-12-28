@@ -27,8 +27,8 @@ const notes: ChapterAnnotation[] = [
   note({ id: 'n3', bookId: 'meihua-yishu', chapterId: 'ch1', quote: '體用生剋', note: '先看體用', color: 'gold', startOffset: 3, updatedAt: '2026-12-28T03:00:00.000Z' }),
 ]
 const books = [
-  { id: 'suwen', title: '素问', author: '佚名', firstChapter: 'ch1' },
-  { id: 'meihua-yishu', title: '梅花易数', author: '邵雍', firstChapter: 'ch1' },
+  { id: 'suwen', title: '素问', author: '佚名', dynasty: '唐', firstChapter: 'ch1' },
+  { id: 'meihua-yishu', title: '梅花易数', author: '邵雍', dynasty: '宋', firstChapter: 'ch1' },
 ]
 
 describe('我的笔记：筛选、统计与分组', () => {
@@ -39,6 +39,10 @@ describe('我的笔记：筛选、统计与分组', () => {
     expect(filterNotes(notes, { query: '順時' }).map((n) => n.id)).toEqual(['n1'])
     expect(filterNotes(notes, { query: '體用 生剋' }).map((n) => n.id)).toEqual(['n3'])
     expect(filterNotes(notes, { query: '篇名 黃帝' }).map((n) => n.id)).toEqual(['n2'])
+    // 关键词同时匹配书名、作者与朝代
+    expect(filterNotes(notes, { query: '素问 昔在', books }).map((n) => n.id)).toEqual(['n2'])
+    expect(filterNotes(notes, { query: '邵雍', books }).map((n) => n.id)).toEqual(['n3'])
+    expect(filterNotes(notes, { query: '宋 體用', books }).map((n) => n.id)).toEqual(['n3'])
     expect(filterNotes(notes, { query: '不存在' })).toEqual([])
   })
 
@@ -55,13 +59,15 @@ describe('我的笔记：筛选、统计与分组', () => {
     const recent = groupNotesByBook(notes, books, 'recent')
     expect(recent.map((g) => g.bookId)).toEqual(['meihua-yishu', 'suwen'])
     expect(recent[1]!.items.map((n) => n.id)).toEqual(['n1', 'n2'])
+    expect(recent[1]!.latestChapterId).toBe('ch2')
     const byBook = groupNotesByBook(notes, books, 'book')
     expect(byBook.map((g) => g.bookTitle)).toEqual(['素问', '梅花易数'])
     expect(byBook[0]!.items.map((n) => n.id)).toEqual(['n2', 'n1'])
     expect(byBook[0]!.firstChapterId).toBe('ch1')
+    expect(byBook[0]!.latestChapterId).toBe('ch2')
     // 不在书目列表里的 bookId 也能兜底显示
     const unknown = groupNotesByBook([note({ id: 'x', bookId: 'lost-book', chapterId: 'ch1', quote: '佚文' })], books)
-    expect(unknown[0]).toMatchObject({ bookTitle: 'lost-book', author: '佚名', firstChapterId: 'ch1' })
+    expect(unknown[0]).toMatchObject({ bookTitle: 'lost-book', author: '佚名', firstChapterId: 'ch1', latestChapterId: 'ch1' })
   })
 })
 

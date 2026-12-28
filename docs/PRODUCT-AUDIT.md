@@ -1,6 +1,6 @@
 # Augur 产品深挖与功能路线（2026-12-27）
 
-> 对应版本：v0.13.0 · 正式入口 https://augur.badhope.top
+> 对应版本：v0.14.0 · 正式入口 https://augur.badhope.top
 
 这份文档回答三个问题：**现在有什么、观星台与问事模块应该补什么、下一步按什么顺序做**。原则是先补「事实—视角—验证」主闭环，再补装饰与扩展；不把演示壳写成已有能力。
 
@@ -13,7 +13,7 @@
 | 问事会诊 | 问题 + 领域 + 可选生辰/档案；安全网关前置；确定性排盘（八字/紫微/梅花）；两师盲测、各自本门读象；缺盘说明；**同一盘追问（最多 3 次，加密存储，仅自己可见）**；古籍引文回链；可验证断言；投票；只读分享；**本地 Canvas 脱敏分享长图（报告页与分享页均可导出）** | `/divine`、`/reading/:id`、`/s/:token` |
 | 确定性排盘 | 子平八字、紫微斗数、梅花易数三套内核；真太阳时；历法干支（含当前/下一节气与交节时间）/ 今日一卦；**八字大运→十年流年时间轴、紫微十二宫大限时间轴、八字/紫微双盘结构对照**；保存与载入盘面 | `/chart`、`/api/today` |
 | AI 会诊补充 | 可选的 Mastra Agent，4 个只读工具（八字/紫微/梅花/语料）；主备模型回退、超时/空返回降级、进程内 harness 观测与 7 例离线评测；未配置模型时全站本地运行 | `/api/consult`、`/admin` |
-| 典籍与知识库 | 12 部公版古籍全文（约 187 万字）；繁简归一检索、分章阅读、命中定位；**书架匿名本机 / 登录后云端合并同步（收藏与最近阅读）**；**章节三色划线笔记（拖选、笔记弹窗、点划查看编辑、二次删除、本章笔记面板、加密保存）**；**跨书「我的笔记」总览（搜索 / 书目 / 类型筛选、排序、改色编辑、删除、回原文定位）**；13 条知识词条 / 6 大分类；引文逐条回原文核对 | `/library`、`/library/notes`、`/knowledge` |
+| 典籍与知识库 | 12 部公版古籍全文（约 187 万字）；繁简归一检索、分章阅读、命中定位；**书架匿名本机 / 登录后云端合并同步（收藏与最近阅读）**；**章节三色划线笔记（拖选、笔记弹窗、点划查看编辑、二次删除、本章笔记面板、加密保存）**；**跨书「我的笔记」总览（搜索含书名作者 / 书目 / 类型筛选、排序、改色编辑、删除、回原文定位、继续读最近章节、完整 Markdown 导出、1080px 摘录长图）**；13 条知识词条 / 6 大分类；引文逐条回原文核对 | `/library`、`/library/notes`、`/knowledge` |
 | 应验簿与榜单 | 断言到期回填（已应验 / 未应验 / 说不清）、搜索筛选排序、逾期概览、**全站近 7 天到期 / 逾期提醒角标**；三位已启用先生公开榜单（ELO + 威尔逊下界，小样本明确标注） | `/ledger`、`/masters` |
 | 个人与分享 | 邮箱密码注册登录；匿名 `tj_vid`；出生档案加密保存；问事记录筛选与只读分享管理；敏感数据 AES-256-GCM；**个人数据导出 JSON（含云端书架与章节笔记）与账号注销**（勾选 + 口令二次确认、事务清理、脱敏审计） | `/me`、`/login` |
 | 摇签娱乐 | 16 支原创签文 + 梅花报数起卦；按主题/问法匹配签池与「可行一步」；不登录不存记录；可选问题过安全网关 | `/oracle` |
@@ -52,6 +52,7 @@
 | 已落地 v0.10.0 | 个人数据导出与账号注销 | 隐私闭环需要可携带、可删除 | 个人中心「数据与隐私」：导出账号名下档案/报告与追问/应验/票选/已存盘面为 JSON（解密后自有数据，不含内部列）；注销需勾选知晓并输入确认口令，事务内清理账号名下数据并写脱敏审计日志；管理员账号保护 |
 | 已落地 v0.12.0 | 观星移动端轻量 WebGL 模式 | 低端手机回退静态图会失去交互 | 独立轻量档：低面数几何（环带 48 段/台座 32 段/星点 420/微粒 32/山脉减半）、半分辨率程序化贴图与星云天穹、不加载高清 PBR/全景大图与 PMREM、1x DPR、约 30fps、隔帧更新微粒与灵气带；按 `deviceMemory`/`hardwareConcurrency`/`saveData` 初始选择；高画质档由独立 rAF 帧率探针按 30 帧窗口监测，平均 > 38ms 自动运行期降档；`prefers-reduced-motion` 仍最优先回退静态图 |
 | 已落地 v0.13.0 | 我的笔记：跨书划线总览 | 划线笔记只能按章查看，无法跨书回看、搜索或整理 | `GET /api/library/annotations` 无参跨书查询（`?book` / `?book&chapter` 仍可用），附章节展示标题、按更新时间倒序、上限 1000 并带 `truncated`；`/library/notes` 四项统计、多关键词搜索（原文 / 笔记 / 章节标题）、书目与类型筛选、最近更新 / 按书目排序，同步 URL；按书目分组卡片，支持编辑改色、二次确认删除与回原文 `?note=` 即时定位闪烁；空账号/未登录引导；移动端 4 列紧凑统计、单列卡片 |
+| 已落地 v0.14.0 | 笔记整理与输出（Markdown / 摘录长图） | 笔记只留在站内，无法离线复习、打印或体面分享；搜书名找不到书内笔记 | 搜索扩展匹配书名 / 作者 / 朝代；「继续读」回最近落笔章节；按当前筛选与排序导出完整 Markdown（北京时间文件名、范围说明、多行原文/批注、颜色与回原文链接，全文不截断）；纯 Canvas 生成 1080px 玄穹夜空摘录长图（最多 12 条、每段 4 行，预览保存 PNG，弹窗 Esc/遮罩关闭）；无结果禁用导出；移动端按钮等宽排布 |
 
 ---
 
@@ -62,6 +63,16 @@
 - `apps/web/public/images/hero/*`：古铜 / 青石 PBR 贴图与星云全景（共约 266KB，首帧后异步加载）。
 - `apps/web/public/images/hero-3d-fallback*`：由最终 3D 场景实拍生成的新回退图。
 - `apps/web/tests/hero.test.ts`：新增贴图资源、环境反射与物理/交互回归检查。
+
+### v0.14.0 新增
+
+- `apps/web/app/utils/libraryNotes.ts`：`filterNotes` 新增可选 `books` 让关键词匹配书名 / 作者 / 朝代；`NotesBookGroup` 新增 `latestChapterId`（按最近更新时间所在章节更新）。
+- `apps/web/app/utils/notesExport.ts`：新增北京时间格式与文件名（`notesDateParts` / `notesMarkdownFilename` / `notesPosterFilename`）、`normalizeNotesOrigin`、`notesOriginalLink`、`buildNotesMarkdown`（按分组生成完整 Markdown，含导出时间/统计/筛选范围、多行引用、批注缩进、颜色标记、回原文链接）、`buildNotesPosterModel`（最多 12 条、统计与剩余数量）。
+- `apps/web/app/utils/notesPoster.ts`：新增 `renderNotesPoster` 纯 Canvas 渲染器（1080px 宽、标题区域星点留白、朱砂印章、渐变标题、统计胶囊、三色分组卡片、引文摘录块、批注节选、页脚）；复用 `wrapPosterText` 逐字换行与省略；最大高度保护 10000px。
+- `apps/web/app/components/NotesPosterExport.vue`：头部「生成笔记长图」按钮、Canvas 生成与忙碌/错误状态、长图预览弹窗、PNG 保存与 Esc/遮罩关闭、objectURL 清理。
+- `apps/web/app/pages/library/notes.vue`：头部新增「导出 Markdown」与 `<NotesPosterExport>`（无结果自动禁用）；`downloadMarkdown` 按当前 `groups` 与 `activeFilterSummary` 下载 `.md` 并 toast；搜索占位与 aria 标签更新；「继续读」使用 `latestChapterId || firstChapterId` 并加提示。
+- `apps/web/app/assets/css/xuanqiong.css`：移动端 `.notes-head-actions` 占满行宽、按钮按 50% 均分（第三个操作自动整行），无横向溢出。
+- `apps/web/tests/notes-export.test.ts`（4 项：北京时间文件名、Markdown 全文、摘录模型 12 条上限与自定义上限、空模型）、`library-notes.test.ts`（书名/作者/朝代搜索与 `latestChapterId` 断言更新）。
 
 ### v0.13.0 新增
 
@@ -143,4 +154,5 @@
 - v0.11.0：匿名书架仅本机且选中正文弹出登录提示；登录后本机匿名收藏/进度自动合并上云，第二设备同账号拉取书架并新增收藏后第一设备刷新可同步；章节拖选创建青玉/朱砂/鎏金划线（仅划线或写笔记）、搜索命中与划线同屏、点击划线查看改色改笔记、二次确认删除、本章笔记面板跳转均通过；服务端重叠返回 409、非法偏移 400、未登录 401、他人 PATCH/DELETE 404；导出包含 `libraryShelf` 与 `annotations`，注销后 `library_shelves`/`chapter_annotations` 清空；桌面 1440 与手机 390 无横向溢出，共 333 项测试与构建通过。
 - v0.12.0：高配桌面初始 `data-quality=high` 并加载 6 张高清 PBR/星云贴图；`deviceMemory=4` 的 390px 触屏设备初始 `data-quality=lite`、`qualityReason=device`、1x 画布（390×470），不请求任何 `/images/hero/` 高清大图，场景仍可动画；模拟重帧时高画质档自动降为 `data-quality=lite`、`qualityReason=fps`，画布像素比 1.15→1、仍持续动画；`prefers-reduced-motion` 低内存设备仍直接回退 `hero-3d-fallback` 静态图且无 3D canvas；四种模式均 0 console error、无横向溢出；共 336 项测试与构建通过。
 - v0.13.0：API 无参跨书返回全部 4 条带章节标题、`?book=suwen` 返回 3 条、单独 `?chapter=ch1` 返回 400；桌面 `/library/notes` 统计 `[4,2,2,2]`、按书目分组、搜索 / 书目 / 有批注 / 仅划线筛选与 URL 同步、按书目 / 最近更新排序、卡片编辑改色、二次确认删除均通过；「回原文定位 →」跳转 `?note=<id>` 后 toast「已定位到本章划线」、高亮 `is-flash` 且目标确实滚入视口；章节笔记抽屉底部「查看全部笔记 →」带 `book=suwen` 过滤；「我的笔记」导航独占激活；390px 手机端空账号引导与已登录 3 卡页面均无横向溢出、0 console error；共 340 项测试（core 221 / web 93 / agent 26）与构建通过。
+- v0.14.0：搜索书名 + 原文（「素问 居處」）命中 1 条；按筛选导出 Markdown 含「当前范围：关键词「素问 居處」」与回原文链接；按书目排序导出全部 4 条为完整 `.md`（文件 `augur-notes-2026-12-28.md`，长批注结尾未截断、素问在梅花易数之前）；完整长图 1080 × 1916、保存 PNG 约 1.9MB，筛选《梅花易数》长图 1080 × 887；Esc 关闭预览；无结果时两个导出按钮均禁用；390px 头部按钮 2+1 排布、页面与长图弹窗均无横向溢出、0 console error；共 344 项测试（core 221 / web 97 / agent 26）与构建通过。
 - `--disable-webgl` 与 `prefers-reduced-motion` 回退新实拍图，不出现旧资源请求。
