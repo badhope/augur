@@ -1,4 +1,5 @@
 import { getChapter, getManifest } from '@augur/core'
+import { cleanChapterTitle } from './chapter-nav'
 import { installCorpusReader } from './corpus'
 
 /**
@@ -26,4 +27,19 @@ export async function loadChapterCanonicalText(bookId: string, chapterId: string
   const result = await getChapter(book, chapterId)
   if (!result) return null
   return normalizeChapterTextForOffsets(result.chapter.text)
+}
+
+/** 读取章节展示标题映射（key: bookId/chapterId），与章节接口使用同一套清理规则 */
+export async function loadChapterTitleMap(bookId?: string): Promise<Map<string, string>> {
+  installCorpusReader()
+  const manifest = await getManifest()
+  const map = new Map<string, string>()
+  for (const book of manifest.books) {
+    if (bookId && book.id !== bookId) continue
+    const flat = book.files.flatMap((file) => file.chapters)
+    flat.forEach((chapter, index) => {
+      map.set(`${book.id}/${chapter.id}`, cleanChapterTitle(chapter.title, index))
+    })
+  }
+  return map
 }

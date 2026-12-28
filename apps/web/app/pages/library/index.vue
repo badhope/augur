@@ -252,6 +252,7 @@ onMounted(() => {
         </div>
         <div class="library-head-actions">
           <span class="tag tag-gold">{{ books.length }} 部 · 全文</span>
+          <NuxtLink to="/library/notes" class="btn btn-outline btn-sm">我的笔记 →</NuxtLink>
           <NuxtLink to="/knowledge" class="btn btn-outline btn-sm">知识库 · 术语地图 →</NuxtLink>
         </div>
       </div>

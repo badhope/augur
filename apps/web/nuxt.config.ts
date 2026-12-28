@@ -55,6 +55,8 @@ export default defineNuxtConfig({
     '/articles': { swr: 3600 },
     '/articles/**': { swr: 3600 },
     '/library': { swr: 1800 },
+    // 我的笔记是登录后的私密页面，不能走公共 SWR 缓存（避免 SSR payload 跨用户复用）
+    '/library/notes': { swr: false, headers: { 'cache-control': 'private, no-store' } },
     '/library/**': { swr: 1800 },
     '/_nuxt/**': { headers: { 'cache-control': 'public, max-age=31536000, immutable' } },
     '/images/**': { headers: { 'cache-control': 'public, max-age=604800, stale-while-revalidate=604800' } },
