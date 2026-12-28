@@ -14,14 +14,14 @@ describe('Agent 模型配置解析', () => {
 
   it('兼容 OpenAI 兼容网关的 Base URL 与 Key，并强制 Chat Completions', () => {
     const config = resolveAdvisorModelConfig({
-      AUGUR_AGENT_MODEL: 'deepseek-v4.1-flash-CH',
-      AUGUR_AGENT_BASE_URL: 'https://astra.example/v1/',
+      AUGUR_AGENT_MODEL: 'custom-model-id',
+      AUGUR_AGENT_BASE_URL: 'https://gateway.example/v1/',
       AUGUR_AGENT_API_KEY: 'test-key',
     })
     expect(config).toEqual({
       providerId: 'openai',
-      modelId: 'deepseek-v4.1-flash-CH',
-      url: 'https://astra.example/v1',
+      modelId: 'custom-model-id',
+      url: 'https://gateway.example/v1',
       apiKey: 'test-key',
       api: 'chat',
     })

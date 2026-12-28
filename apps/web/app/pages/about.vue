@@ -17,7 +17,7 @@ const defaults = [
   { tag: '历法', title: '四柱干支', text: '公历转农历、节气定月、日柱时柱；给经度时先做真太阳时校正。' },
   { tag: '紫微', title: '十二宫盘', text: '十二宫、五行局、主辅星、四化与大限，全部按公历生辰排定。' },
   { tag: '梅花', title: '本互变三卦', text: '按起卦时刻定本卦、互卦、变卦、动爻与体用生克，不靠随机。' },
-  { tag: '典籍', title: '引文回查', text: '12 部公版古籍全文与 163 条本地断语，每句引文逐字回到原书。' },
+  { tag: '典籍', title: '引文回查', text: '12 部公版古籍全文与 13 条可回查知识词条，每句引文逐字回到原书。' },
 ]
 
 const flow = [
@@ -71,7 +71,7 @@ const flow = [
           <p class="eyebrow">默认引擎 · 离线可用</p>
           <h2 class="section-title">不接智能体，也能完整问一次</h2>
           <p class="section-desc">
-            历法、天干地支、五行、排盘与断语都由本机确定性算法给出，同样的时间与生辰永远得到同一份盘。大模型只是可选的第三位整理者；不配置、超时或报错时自动回到本地规则，报告照常完整。
+            历法、天干地支、五行、排盘与门派读象都由本机确定性算法给出，同样的时间与生辰永远得到同一份盘；引文只列本次盘面或本门方法论实际用到的原文，用不到的不挂名。大模型只是可选的第三位整理者；不配置、超时或报错时自动回到本地规则，报告照常完整。
           </p>
         </div>
       </div>
@@ -104,7 +104,7 @@ const flow = [
       </div>
     </section>
 
-    <section class="section-tight" style="padding-top: 0">
+    <section id="tech" class="section-tight" style="padding-top: 0; scroll-margin-top: 96px">
       <div class="section-head">
         <div>
           <p class="eyebrow">技术架构</p>
@@ -125,7 +125,7 @@ const flow = [
       </div>
     </section>
 
-    <section class="section-tight" style="padding-top: 0">
+    <section id="boundary" class="section-tight" style="padding-top: 0; scroll-margin-top: 96px">
       <div class="card card-pad" style="border-color: var(--red); background: rgba(180, 67, 45, 0.04)">
         <p class="eyebrow">边界声明</p>
         <h2 style="font-family: var(--font-serif); font-size: 24px; letter-spacing: 0.05em; margin: 6px 0 12px">请把这里当作研究与自我反思工具</h2>
@@ -135,11 +135,25 @@ const flow = [
       </div>
     </section>
 
+    <section id="privacy" class="section-tight" style="padding-top: 0; scroll-margin-top: 96px">
+      <div class="card card-pad">
+        <p class="eyebrow">隐私与数据</p>
+        <h2 style="font-family: var(--font-serif); font-size: 24px; letter-spacing: 0.05em; margin: 6px 0 12px">敏感内容加密保存，数据由你带走或删除</h2>
+        <p style="line-height: 1.95; color: var(--ink-soft)">
+          出生信息、问事报告、追问、已存盘面、云端书架与章节笔记均使用 AES-256-GCM 加密存储；匿名访客只用安全 Cookie 关联当前设备的记录。登录后可在个人中心导出完整 JSON 数据包，或勾选知晓并输入确认口令注销账号，事务内清理名下数据、会话与登录凭据。问题原文与生辰不进入公开榜单，也不用于训练。
+        </p>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px">
+          <NuxtLink to="/me" class="btn btn-outline btn-sm">去个人中心管理数据 →</NuxtLink>
+          <NuxtLink to="/knowledge" class="btn btn-ghost btn-sm">看知识库 →</NuxtLink>
+        </div>
+      </div>
+    </section>
+
     <section class="section-tight" style="padding-top: 0; padding-bottom: 64px">
       <div class="card card-pad" style="display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap">
         <div>
           <h3 style="font-family: var(--font-serif); font-size: 22px; letter-spacing: 0.04em">从读一本书，或者问一件具体的事开始</h3>
-          <p class="form-hint" style="margin-top: 4px">当前处于公开测试期，核心功能免费，不设付费排序。</p>
+          <p class="form-hint" style="margin-top: 4px">当前为 Augur v1.0.0 正式版，核心功能免费，不设付费排序。</p>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap">
           <NuxtLink to="/divine" class="btn btn-primary">开始问事 →</NuxtLink>
