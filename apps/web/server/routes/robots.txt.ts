@@ -11,6 +11,7 @@ export default defineEventHandler((event) => {
     'Disallow: /me',
     'Disallow: /ledger',
     'Disallow: /login',
+    'Disallow: /library/notes',
     'Disallow: /reading/',
     'Disallow: /s/',
     '',

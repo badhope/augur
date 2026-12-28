@@ -1,92 +1,40 @@
-export interface MarkdownBlock {
-  type: 'h2' | 'h3' | 'p' | 'ul' | 'ol' | 'quote'
-  text?: string
-  items?: string[]
+import escapeHtmlLib from 'escape-html'
+import { Marked, Renderer } from 'marked'
+
+/**
+ * 文章 Markdown 渲染：用 marked 解析常见的标题、段落、列表、引用、强调与链接，
+ * 再通过安全渲染器转义所有原始 HTML，并拦截非 http(s)/mailto/站内相对地址的链接。
+ */
+function safeHref(href: string | null | undefined): string | null {
+  const raw = (href ?? '').trim()
+  if (!raw || raw.startsWith('//')) return null
+  // 含协议头（scheme:）时只允许 http / https / mailto；其余视为站内相对地址
+  if (/^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^(https?:|mailto:)/i.test(raw)) return null
+  return raw
 }
 
-/** 轻量 Markdown 分块：只支持站内文章用到的标题、段落、列表与引用，避免引入重型解析器 */
-export function parseArticleMarkdown(markdown: string): MarkdownBlock[] {
-  const lines = markdown.replace(/\r\n/g, '\n').split('\n')
-  const blocks: MarkdownBlock[] = []
-  let paragraph: string[] = []
-  let list: { type: 'ul' | 'ol'; items: string[] } | null = null
-
-  const flushParagraph = () => {
-    if (!paragraph.length) return
-    blocks.push({ type: 'p', text: paragraph.join('\n') })
-    paragraph = []
-  }
-  const flushList = () => {
-    if (!list) return
-    blocks.push({ type: list.type, items: list.items })
-    list = null
-  }
-
-  for (const raw of lines) {
-    const line = raw.trim()
-    if (!line) {
-      flushParagraph()
-      flushList()
-      continue
-    }
-    if (line.startsWith('## ')) {
-      flushParagraph()
-      flushList()
-      blocks.push({ type: 'h2', text: line.slice(3).trim() })
-      continue
-    }
-    if (line.startsWith('### ')) {
-      flushParagraph()
-      flushList()
-      blocks.push({ type: 'h3', text: line.slice(4).trim() })
-      continue
-    }
-    if (line.startsWith('> ')) {
-      flushParagraph()
-      flushList()
-      blocks.push({ type: 'quote', text: line.slice(2).trim() })
-      continue
-    }
-    const ul = /^[-*]\s+(.+)$/.exec(line)
-    if (ul) {
-      flushParagraph()
-      if (list?.type !== 'ul') {
-        flushList()
-        list = { type: 'ul', items: [] }
-      }
-      list.items.push(ul[1]!)
-      continue
-    }
-    const ol = /^\d+[.、]\s+(.+)$/.exec(line)
-    if (ol) {
-      flushParagraph()
-      if (list?.type !== 'ol') {
-        flushList()
-        list = { type: 'ol', items: [] }
-      }
-      list.items.push(ol[1]!)
-      continue
-    }
-    flushList()
-    paragraph.push(line)
-  }
-  flushParagraph()
-  flushList()
-  return blocks
+const renderer = new Renderer()
+renderer.html = ({ text }) => escapeHtmlLib(text)
+renderer.link = function (this: Renderer, { href, title, tokens, text }) {
+  const content = tokens ? this.parser.parseInline(tokens) : escapeHtmlLib(text)
+  const safe = safeHref(href)
+  if (!safe) return content
+  const titleAttr = title ? ` title="${escapeHtmlLib(title)}"` : ''
+  return `<a href="${escapeHtmlLib(safe)}"${titleAttr}>${content}</a>`
+}
+renderer.image = function ({ href, title, text }) {
+  const safe = safeHref(href)
+  if (!safe) return escapeHtmlLib(text || '')
+  const titleAttr = title ? ` title="${escapeHtmlLib(title)}"` : ''
+  return `<img src="${escapeHtmlLib(safe)}" alt="${escapeHtmlLib(text || '')}"${titleAttr}>`
 }
 
-export function escapeHtml(input: string): string {
-  return input
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-}
+const articleMarkdown = new Marked({
+  gfm: true,
+  breaks: true,
+  renderer,
+})
 
-/** 先整体转义，再只放开加粗，保证来自数据库的文章内容不会注入 HTML */
-export function renderInlineMarkdown(input: string): string {
-  return escapeHtml(input)
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\n/g, '<br />')
+export function renderArticleMarkdown(markdown: string): string {
+  return articleMarkdown.parse(markdown) as string
 }

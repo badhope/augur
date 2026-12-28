@@ -15,7 +15,7 @@ describe('全站速查：典籍摘录高亮', () => {
     expect(html).toContain('<mark>V4.1</mark>')
     const special = highlightSearchSnippet('a+b (c) [d] 用神', 'a+b')
     expect(special).toContain('<mark>a+b</mark>')
-    expect(escapeSearchRegExp('[a-z]+(x).*')).toBe('\\[a-z\\]\\+\\(x\\)\\.\\*')
+    expect(escapeSearchRegExp('[a-z]+(x).*')).toBe('\\[a\\x2dz\\]\\+\\(x\\)\\.\\*')
   })
 
   it('空关键词返回纯转义文本', () => {

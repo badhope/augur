@@ -6,7 +6,13 @@ import {
   type NotesPosterGroupModel,
   type NotesPosterModel,
 } from './notesExport'
-import { wrapPosterText } from './reportPoster'
+import {
+  canvasToPngBlob,
+  POSTER_FONT_SANS as FONT_SANS,
+  POSTER_FONT_SERIF as FONT_SERIF,
+  roundRectPath,
+  wrapPosterText,
+} from './posterCanvas'
 
 export const NOTES_POSTER_WIDTH = 1080
 const MAX_CANVAS_HEIGHT = 10000
@@ -24,8 +30,7 @@ const META_FONT = 25
 const PILL_FONT = 17
 const DATE_FONT = 17
 
-const FONT_SANS = '"Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif'
-const FONT_SERIF = '"Augur Kai", "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", serif'
+
 
 const COLOR_STYLES: Record<AnnotationColor, { accent: string; soft: string; tint: string }> = {
   gold: { accent: '#d8b36b', soft: '#f0d39a', tint: 'rgba(216, 179, 107, 0.075)' },
@@ -65,16 +70,7 @@ interface NotesPosterLayout {
   height: number
 }
 
-function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number) {
-  const r = Math.max(0, Math.min(radius, width / 2, height / 2))
-  ctx.beginPath()
-  ctx.moveTo(x + r, y)
-  ctx.arcTo(x + width, y, x + width, y + height, r)
-  ctx.arcTo(x + width, y + height, x, y + height, r)
-  ctx.arcTo(x, y + height, x, y, r)
-  ctx.arcTo(x, y, x + width, y, r)
-  ctx.closePath()
-}
+
 
 function createMeasureContext(): CanvasRenderingContext2D {
   const canvas = document.createElement('canvas')
@@ -466,14 +462,7 @@ function drawFooter(ctx: CanvasRenderingContext2D, model: NotesPosterModel, foot
   ctx.textAlign = 'left'
 }
 
-function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob)
-      else reject(new Error('长图生成失败：浏览器未能输出 PNG，请稍后重试'))
-    }, 'image/png')
-  })
-}
+
 
 /** 在浏览器端把「我的笔记」当前分组渲染为 1080px 宽摘录长图；完整内容请走 Markdown 导出 */
 export async function renderNotesPoster(model: NotesPosterModel): Promise<RenderedNotesPoster> {

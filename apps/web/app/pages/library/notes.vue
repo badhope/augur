@@ -13,6 +13,7 @@ import {
   type NotesSort,
 } from '~/utils/libraryNotes'
 import { buildNotesMarkdown, notesMarkdownFilename } from '~/utils/notesExport'
+import { downloadBlob } from '~/utils/browser'
 
 useHead({
   title: '我的笔记 · 章节划线与批注',
@@ -194,15 +195,7 @@ function downloadMarkdown() {
     filterSummary: activeFilterSummary.value,
   })
   const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = notesMarkdownFilename(now)
-  link.style.display = 'none'
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1500)
+  downloadBlob(blob, notesMarkdownFilename(now))
   showToast(`已导出 ${filtered.value.length} 条笔记为 Markdown`)
 }
 

@@ -1,3 +1,4 @@
+import escapeStringRegexp from 'escape-string-regexp'
 import { ANNOTATION_COLORS, LIBRARY_SHELF_LIMITS, type AnnotationColor } from '@augur/shared'
 
 export { ANNOTATION_COLORS, type AnnotationColor }
@@ -118,16 +119,14 @@ export function rangesOverlap(
   return a.startOffset < b.endOffset && a.endOffset > b.startOffset
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
+
 
 function keywordRanges(text: string, keyword: string): Array<{ start: number; end: number }> {
   const clean = keyword.trim()
   if (!clean) return []
   const ranges: Array<{ start: number; end: number }> = []
   try {
-    const regex = new RegExp(escapeRegExp(clean), 'gi')
+    const regex = new RegExp(escapeStringRegexp(clean), 'gi')
     let match: RegExpExecArray | null
     while ((match = regex.exec(text)) !== null) {
       if (!match[0].length) break

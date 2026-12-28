@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import escapeHtmlLib from 'escape-html'
+import escapeStringRegexp from 'escape-string-regexp'
 import {
   ANNOTATION_COLORS,
   ANNOTATION_COLOR_META,
@@ -471,9 +473,7 @@ function onGlobalKeydown(event: KeyboardEvent) {
 }
 
 /* ── 渲染正文（搜索高亮 + 划线笔记） ───────────────────────── */
-function escapeHtmlAttribute(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-}
+const escapeHtml = escapeHtmlLib
 
 function renderParagraph(paragraph: string, index: number) {
   const segments = buildReaderSegments(paragraph, paragraphStarts.value[index] ?? 0, resolvedRanges.value, queryKeyword.value)
@@ -488,7 +488,7 @@ function renderParagraph(paragraph: string, index: number) {
           ...(segment.search ? ['search-hit'] : []),
         ]
         const label = segment.hasNote ? '查看划线笔记' : '查看划线'
-        html = `<mark class="${classes.join(' ')}" data-annotation-id="${escapeHtmlAttribute(segment.annotationId)}" tabindex="0" role="button" aria-label="${label}">${html}</mark>`
+        html = `<mark class="${classes.join(' ')}" data-annotation-id="${escapeHtml(segment.annotationId)}" tabindex="0" role="button" aria-label="${label}">${html}</mark>`
       } else if (segment.search) {
         html = `<mark class="search-hit">${html}</mark>`
       }
@@ -524,7 +524,7 @@ const matchCount = computed(() => {
   const text = data.value?.chapter.text ?? ''
   if (!keyword || !text) return 0
   try {
-    return (text.match(new RegExp(escapeRegExp(keyword), 'gi')) ?? []).length
+    return (text.match(new RegExp(escapeStringRegexp(keyword), 'gi')) ?? []).length
   } catch {
     return 0
   }
@@ -610,9 +610,7 @@ watch(fontSize, (value) => {
   } catch {}
 })
 
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
+
 
 useHead({
   title: computed(() => (data.value ? `${data.value.chapter.title} · ${data.value.book.title}` : '没有找到这一章')),
