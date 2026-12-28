@@ -3,13 +3,13 @@
 > 先算事实，再谈选择。
 
 [![CI](https://github.com/badhope/augur/actions/workflows/ci.yml/badge.svg)](https://github.com/badhope/augur/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.15.0-c0392b)](https://github.com/badhope/augur/releases/tag/v0.15.0)
+[![Version](https://img.shields.io/badge/version-0.16.0-c0392b)](https://github.com/badhope/augur/releases/tag/v0.16.0)
 [![License](https://img.shields.io/badge/license-MIT-2c6e49)](LICENSE)
 [![Nuxt](https://img.shields.io/badge/Nuxt-4.x-00DC82)](https://nuxt.com)
 [![Mastra](https://img.shields.io/badge/Agent-Mastra-111827)](https://mastra.ai)
 [![StarBridge 星桥 · 本站帮点](https://starbridge.badhope.top/badge/5.svg)](https://starbridge.badhope.top/p/badhope/augur)
 
-**当前版本：** `0.15.0` · **运行环境：** Node.js ≥ 22.5 · **当前状态：** 已上线（https://augur.badhope.top）
+**当前版本：** `0.16.0` · **运行环境：** Node.js ≥ 22.5 · **当前状态：** 已上线（https://augur.badhope.top）
 
 Augur 是一个**独立 Web 平台**。名字取自古罗马的“观兆者、占卜师”，对应观象问事、先算事实的定位。平台以传统文化研究为底座：
 
@@ -43,8 +43,9 @@ Augur 是一个**独立 Web 平台**。名字取自古罗马的“观兆者、�
 - **v0.13.0**：**我的笔记：跨书划线总览**。`GET /api/library/annotations` 支持 `?book&chapter`（本章）、`?book`（全书）与无参（跨书全部，按更新时间倒序、上限 1000 条并返回 `truncated`），补全书目章节展示标题；新增 `/library/notes` 页面与「典籍」二级导航「我的笔记」：四项统计、搜索 / 书目 / 类型筛选 / 排序（同步 URL）、按书目分组卡片、编辑改色弹窗、二次确认删除，以及 `?note=<id>` 回原文定位并闪烁高亮；空账号与未登录各有简洁引导，移动端 4 列紧凑统计、单列卡片且无横向溢出；新增 `libraryNotes` 纯函数与 3 项单测。
 - **v0.14.0**：**我的笔记：导出 Markdown 与摘录长图**。搜索扩展为同时匹配书名、作者与朝代，关键词命中书名即可找到相应笔记；按书目分组的「继续读 →」改为直达最近落笔的章节。新增导出能力：① **导出 Markdown**：按当前筛选与排序生成完整 `.md`（YAML 式引用头记录导出时间、统计与当前范围；按书名分组、章节三级标题、多行原文与批注、颜色标记、回原文链接；长批注不截断；文件名按北京时间 `augur-notes-YYYY-MM-DD.md`）；② **生成笔记长图**：纯 Canvas 绘制 1080px 玄穹夜空摘录长图（朱砂印章、鎏金主标题、星图天球、按书分组的三色边线卡片、原文摘录块、批注与日期、页脚统计与站点地址），最多摘录 12 条、每段最多 4 行，自动省略超长内容；弹窗预览可保存 PNG，Esc/遮罩关闭，无结果时导出按钮禁用；移动端头部操作区改为「上二下一」等宽排布。新增 `notesExport` 工具与 `notesPoster` 渲染器、`NotesPosterExport` 组件与 4 项单测。
 - **v0.15.0**：**全站速查 2.0：⌘K 直接检索十二部古籍全文**。`CommandPalette.vue` 在原有页面 / 知识词条 / 书目 / 文章 / 我的本地索引结果之后新增「典籍全文 · N 条摘录」分组：输入 trim 后长度 ≥ 2 自动以 220ms 防抖调用 `GET /api/library/search?limit=6`，输入少于 2 字不发请求；支持竞态保护（序号 + AbortController，输入变化立即取消旧请求）、「正在检索典籍全文…」加载态、API 失败提示与退路、空结果态；每条摘录显示书名 · 章节与最多两行高亮片段，点击直达 `?q=` 章节并自动定位首个 `search-hit`；末尾固定提供「在典籍阅览室检索『词』→」查看全部 30 条并按书目筛选；方向键 / Enter 在本地结果与全文摘录之间连续导航；Esc / 关闭时重置状态；移动端「清空」改为文字胶囊，与关闭按钮区分。抽取 `utils/searchHighlight.ts`（HTML 转义 + 正则转义 + `<mark>` 高亮）并让典籍阅览室检索结果复用，新增 3 项单测。
+- **v0.16.0**：**全仓质量审计与工具生态替换**。文章正文由手写解析器换为 `marked` + 安全渲染器（转义原始 HTML、拦截危险协议）；HTML 转义与正则转义统一用 `escape-html` / `escape-string-regexp`；报告长图与笔记长图抽共用 `posterCanvas`（原生 `roundRect` + 旧浏览器回退）；剪贴板与文件下载统一为 `utils/browser.ts`；删除单主题后残留的 `useTheme` 死代码。修复 `/api/library/search` 非法 `limit=NaN`、应验簿全表读取、文章分类混入未发布项、账号导出缺章节标题、首页统计失败回退假数字、`/articles/:slug` 与 `/reading/:id` 不存在时误返回 200 等问题；首页装饰圆点改为非交互元素。新增完整审计报告 [docs/QUALITY-AUDIT.md](./docs/QUALITY-AUDIT.md)；共 356 条单测。
 
-当前版本：`0.15.0`。正式入口为 **https://augur.badhope.top**。应用与 SQLite 运行在腾讯云轻量应用服务器，香港节点做 TLS 终结与反向代理；域名直连腾讯云会被未备案拦截，因此不直接解析到源站。
+当前版本：`0.16.0`。正式入口为 **https://augur.badhope.top**。应用与 SQLite 运行在腾讯云轻量应用服务器，香港节点做 TLS 终结与反向代理；域名直连腾讯云会被未备案拦截，因此不直接解析到源站。
 
 ---
 
@@ -167,7 +168,7 @@ node apps/agent/dist/server.mjs   # 可选：启动 Agent 构建产物
 
 ```bash
 npm run typecheck        # core / shared / db / agent / web 全部类型检查
-npm run test             # core 221 + web 100 + agent 26（共 347 条）
+npm run test             # core 221 + web 109 + agent 26（共 356 条）
 npm run eval -w @augur/agent # Agent harness 离线评测 7 例：安全拦截、契约、超时/空返回回退、全失败降级
 npm run check:content    # 文章内容门禁
 npm run check:boundaries # 架构 / 安全 / 中文页面 / 版本号门禁
@@ -175,7 +176,7 @@ npm run check            # typecheck + boundaries + test + content + build 一�
 ```
 
 - **内容门禁**：每篇正文汉字数 ≥ 900、至少 3 个二级标题、至少一段引用、禁用绝对承诺与恐吓词、必须包含可执行建议与边界说明，分类覆盖方法论 / 排盘 / 典籍 / 校准。
-- **边界门禁**：`apps/web/app/**` 不得导入数据库、文件系统、加密模块、服务端 utils 或 `@augur/agent`；源码不得含常见密钥形态；问事 POST 必须经过 `createReading`，会诊入口必须经过 `checkSafety` / `isBlocking`；Agent 不得依赖 `@augur/db` / `better-sqlite3` / `drizzle-orm`；workspace 版本统一 `MAJOR.MINOR.PATCH`（当前 `0.15.0`）；公版语料至少 12 部、150 万字。
+- **边界门禁**：`apps/web/app/**` 不得导入数据库、文件系统、加密模块、服务端 utils 或 `@augur/agent`；源码不得含常见密钥形态；问事 POST 必须经过 `createReading`，会诊入口必须经过 `checkSafety` / `isBlocking`；Agent 不得依赖 `@augur/db` / `better-sqlite3` / `drizzle-orm`；workspace 版本统一 `MAJOR.MINOR.PATCH`（当前 `0.16.0`）；公版语料至少 12 部、150 万字。
 
 ---
 

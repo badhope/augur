@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { copyText } from '~/utils/browser'
+
 interface ArticleDetail {
   slug: string
   title: string
@@ -22,6 +24,7 @@ const slug = String(route.params.slug ?? '')
 const { data: res, error } = await useFetch<{ ok: boolean; data: { article: ArticleDetail; related: RelatedItem[] } }>(`/api/articles/${slug}`)
 const article = computed(() => res.value?.data.article ?? null)
 const related = computed(() => res.value?.data.related ?? [])
+if ((error.value || !article.value) && useRequestEvent()) setResponseStatus(useRequestEvent()!, 404)
 
 useHead({
   title: computed(() => article.value?.title ?? '文章'),
@@ -39,12 +42,13 @@ useHead({
 
 const copied = ref(false)
 async function copyLink() {
-  try {
-    await navigator.clipboard.writeText(window.location.href)
-    copied.value = true
+  const url = window.location.href
+  const ok = await copyText(url)
+  copied.value = ok
+  if (ok) {
     setTimeout(() => (copied.value = false), 1800)
-  } catch {
-    copied.value = false
+  } else {
+    window.prompt('请复制文章链接', url)
   }
 }
 </script>

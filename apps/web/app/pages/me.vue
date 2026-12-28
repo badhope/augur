@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ACCOUNT_DELETE_CONFIRM } from '@augur/shared'
+import { copyText, downloadBlob } from '~/utils/browser'
 import { parseLongitudeInput } from '~/utils/form'
 import { queryReadingRows, type ReadingSort } from '~/utils/readings'
 
@@ -130,14 +131,7 @@ async function exportMyData() {
     const res = await $fetch<{ ok: boolean; data: AccountExportSummary & Record<string, unknown> }>('/api/account/export')
     const payload = res.data
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `augur-account-export-${new Date().toISOString().slice(0, 10)}.json`
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 2000)
+    downloadBlob(blob, `augur-account-export-${new Date().toISOString().slice(0, 10)}.json`)
     const c = payload.counts
     exportNotice.value = `已导出：档案 ${c.profiles} 份、报告 ${c.readings} 份、追问 ${c.followups} 条、应验记录 ${c.claims} 条、票选 ${c.votes} 条、已存盘面 ${c.savedCharts} 张、章节笔记 ${c.annotations} 条。文件含解密后的个人内容，请妥善保管。`
   } catch (error) {
@@ -308,10 +302,9 @@ async function copyReadingShare(row: ReadingRow) {
     })
     row.shared = true
     const url = new URL(payload.data.path, window.location.origin).href
-    try {
-      await navigator.clipboard.writeText(url)
+    if (await copyText(url)) {
       shareNotice.value = `已复制「${row.question.slice(0, 18)}${row.question.length > 18 ? '…' : ''}」的只读分享链接，旧链接不会重复生成。`
-    } catch {
+    } else {
       window.prompt('请复制这份只读分享链接', url)
     }
   } catch (error) {

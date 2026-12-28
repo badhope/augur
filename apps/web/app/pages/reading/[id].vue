@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { copyText } from '~/utils/browser'
 import { citationBookMap, citationHref } from '~/utils/citation'
 import type { PosterReadingInput } from '~/utils/reportPoster'
 
@@ -93,6 +94,7 @@ const { data: res, error, refresh } = await useFetch<{ ok: boolean; data: Detail
   key: `reading-${id}`,
 })
 const detail = computed(() => res.value?.data ?? null)
+if ((error.value || !detail.value) && useRequestEvent()) setResponseStatus(useRequestEvent()!, 404)
 const { data: followUpRes, refresh: refreshFollowUps } = await useFetch<{
   ok: boolean
   data: { items: FollowUpItem[]; remaining: number; limit: number }
@@ -249,11 +251,10 @@ async function copyShareLink() {
       path = payload.data.path
     }
     const url = new URL(path, window.location.origin).href
-    try {
-      await navigator.clipboard.writeText(url)
+    if (await copyText(url)) {
       copied.value = true
       setTimeout(() => (copied.value = false), 1800)
-    } catch {
+    } else {
       window.prompt('请复制这份只读分享链接', url)
     }
   } catch (error) {

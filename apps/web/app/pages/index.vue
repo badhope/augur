@@ -43,7 +43,7 @@ const { data: mastersRes } = await useFetch<{ ok: boolean; data: { masters: Arra
 const { data: articlesRes } = await useFetch<{ ok: boolean; data: { items: Array<{ slug: string; title: string; subtitle: string; category: string; summary: string; readMinutes: number }> } }>('/api/articles')
 const { data: booksRes } = await useFetch<{ ok: boolean; data: { books: Array<{ id: string; title: string; author: string; dynasty: string; chapters: number; chars: number; firstChapter: string | null }> } }>('/api/library/books')
 
-const stats = computed(() => statsRes.value?.data ?? { books: 12, chapters: 98, chars: 1870466, readings: 0, users: 0, claims: 0 })
+const stats = computed(() => statsRes.value?.data ?? null)
 const today = computed(() => todayRes.value?.data ?? null)
 const activeMasters = computed(() => (mastersRes.value?.data.masters ?? []).filter((m) => m.status === 'active'))
 const articles = computed(() => articlesRes.value?.data.items ?? [])
@@ -275,11 +275,11 @@ const bookSeals = ['三', '滴', '紫', '梅']
 
         <div class="stat-strip">
           <div class="stat-cell">
-            <div class="stat-value">{{ stats.books }}<span>部</span></div>
+            <div class="stat-value">{{ stats?.books ?? '—' }}<span v-if="stats">部</span></div>
             <div class="stat-label">公版古籍原文入库</div>
           </div>
           <div class="stat-cell">
-            <div class="stat-value">{{ formatNumber(stats.chars) }}<span>字</span></div>
+            <div class="stat-value">{{ stats ? formatNumber(stats.chars) : '—' }}<span v-if="stats">字</span></div>
             <div class="stat-label">逐字可检索、可回查</div>
           </div>
           <div class="stat-cell">
@@ -287,7 +287,7 @@ const bookSeals = ['三', '滴', '紫', '梅']
             <div class="stat-label">确定性排盘内核</div>
           </div>
           <div class="stat-cell">
-            <div class="stat-value">{{ stats.readings }}<span>份</span></div>
+            <div class="stat-value">{{ stats?.readings ?? '—' }}<span v-if="stats">份</span></div>
             <div class="stat-label">已生成的问事报告</div>
           </div>
         </div>
@@ -387,13 +387,11 @@ const bookSeals = ['三', '滴', '紫', '梅']
             </div>
           </div>
           <div class="stage-switch" aria-hidden="true">
-            <button
+            <span
               v-for="(step, index) in steps"
               :key="`dot-${step.no}`"
-              type="button"
               class="stage-dot"
               :class="{ active: activeStep === index }"
-              tabindex="-1"
               @click="chooseStep(index)"
             />
           </div>
@@ -629,7 +627,7 @@ const bookSeals = ['三', '滴', '紫', '梅']
             <div class="card-head-row">
               <div>
                 <p class="eyebrow">典籍底座</p>
-                <h3>{{ stats.books }} 部古籍 · {{ formatNumber(stats.chars) }} 字</h3>
+                <h3>{{ stats ? `${stats.books} 部古籍 · ${formatNumber(stats.chars)} 字` : '公版古籍原文入库' }}</h3>
               </div>
               <NuxtLink to="/library" class="btn btn-primary btn-sm">进阅览室 →</NuxtLink>
             </div>

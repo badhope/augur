@@ -1,6 +1,6 @@
 # Augur 产品深挖与功能路线（2026-12-27）
 
-> 对应版本：v0.15.0 · 正式入口 https://augur.badhope.top
+> 对应版本：v0.16.0 · 正式入口 https://augur.badhope.top
 
 这份文档回答三个问题：**现在有什么、观星台与问事模块应该补什么、下一步按什么顺序做**。原则是先补「事实—视角—验证」主闭环，再补装饰与扩展；不把演示壳写成已有能力。
 
@@ -54,6 +54,7 @@
 | 已落地 v0.13.0 | 我的笔记：跨书划线总览 | 划线笔记只能按章查看，无法跨书回看、搜索或整理 | `GET /api/library/annotations` 无参跨书查询（`?book` / `?book&chapter` 仍可用），附章节展示标题、按更新时间倒序、上限 1000 并带 `truncated`；`/library/notes` 四项统计、多关键词搜索（原文 / 笔记 / 章节标题）、书目与类型筛选、最近更新 / 按书目排序，同步 URL；按书目分组卡片，支持编辑改色、二次确认删除与回原文 `?note=` 即时定位闪烁；空账号/未登录引导；移动端 4 列紧凑统计、单列卡片 |
 | 已落地 v0.14.0 | 笔记整理与输出（Markdown / 摘录长图） | 笔记只留在站内，无法离线复习、打印或体面分享；搜书名找不到书内笔记 | 搜索扩展匹配书名 / 作者 / 朝代；「继续读」回最近落笔章节；按当前筛选与排序导出完整 Markdown（北京时间文件名、范围说明、多行原文/批注、颜色与回原文链接，全文不截断）；纯 Canvas 生成 1080px 玄穹夜空摘录长图（最多 12 条、每段 4 行，预览保存 PNG，弹窗 Esc/遮罩关闭）；无结果禁用导出；移动端按钮等宽排布 |
 | 已落地 v0.15.0 | 全站速查 2.0：⌘K 典籍全文检索 | 原有速查只能搜页面 / 词条 / 书 / 文章标题，搜不到古籍正文与具体章节 | 输入 ≥2 字 220ms 防抖调用 `/api/library/search?limit=6`，在本地结果后追加「典籍全文 · N 条摘录」分组（最多 6 条高亮摘录 + 查看全部入口）；AbortController + 序号防竞态；加载 / 失败 / 空结果状态；键盘导航连续；点击直达章节 `?q=` 并定位 `search-hit`；移动端清空改文字胶囊；高亮工具抽取复用 |
+| 已落地 v0.16.0 | 全仓质量审计与工具生态替换 | 跨模块检查工具站位、权限、状态码、读取口径与可访问性，并把可替换的手写轮子换成成熟生态 | `marked` + 安全渲染器替换手写 Markdown；`escape-html` / `escape-string-regexp` 统一转义；`posterCanvas` 合并两份长图工具并用原生 `roundRect`；`browser.ts` 统一剪贴板/下载；删除 `useTheme` 死代码；修 `limit=NaN`、应验簿全表读、未发布分类、导出缺章节标题、首页假数据兜底、文章/报告 404 状态；完整报告见 `docs/QUALITY-AUDIT.md` |
 
 ---
 
@@ -64,6 +65,16 @@
 - `apps/web/public/images/hero/*`：古铜 / 青石 PBR 贴图与星云全景（共约 266KB，首帧后异步加载）。
 - `apps/web/public/images/hero-3d-fallback*`：由最终 3D 场景实拍生成的新回退图。
 - `apps/web/tests/hero.test.ts`：新增贴图资源、环境反射与物理/交互回归检查。
+
+### v0.16.0 新增
+
+- `apps/web/app/utils/markdown.ts`、`components/ArticleBody.vue`：换用 `marked` 18 + 自定义安全 `Renderer`（原始 HTML 转义、仅允许 http(s)/mailto/站内相对链接、过滤危险图片地址），`ArticleBody` 改为单次 `v-html`；新增 `tests/markdown.test.ts` 4 项。
+- `apps/web/app/utils/searchHighlight.ts`、`libraryAnnotations.ts`、`pages/library/[book]/[chapter].vue`、`server/routes/sitemap.xml.ts`：统一使用 `escape-html` / `escape-string-regexp`，删除手写转义与正则转义函数；更新 `search-highlight.test.ts` 断言。
+- `apps/web/app/utils/posterCanvas.ts`、`reportPoster.ts`、`notesPoster.ts`：共享字体、`wrapPosterText`、圆角路径与 `canvasToPngBlob`；圆角优先原生 `roundRect`，无则回退 `arcTo`；新增 `tests/poster-canvas.test.ts` 3 项。
+- `apps/web/app/utils/browser.ts`、`pages/articles/[slug].vue`、`pages/oracle.vue`、`pages/me.vue`、`pages/reading/[id].vue`、`pages/library/notes.vue`：`copyText`（带 textarea 降级与失败提示）与 `downloadBlob` 统一剪贴板/下载。
+- `apps/web/app/app.vue`、删除 `composables/useTheme.ts`；`pages/index.vue` 首页统计无数据时显示占位、流程装饰圆点改为非交互元素；`pages/articles/[slug].vue`、`pages/reading/[id].vue` 补真实 404 状态。
+- `apps/web/server/utils/query.ts`、`api/library/search.get.ts`、`api/ledger/index.get.ts`、`api/articles/index.get.ts`、`utils/account.ts`、`api/account/export.get.ts`、`routes/robots.txt.ts`：非法 `limit` 回退、应验簿按 `inArray` 取相关报告、文章分类仅统计已发布、账号导出笔记补 `chapterTitle`、robots 禁抓 `/library/notes`；新增 `tests/query.test.ts` 2 项。
+- `docs/QUALITY-AUDIT.md`：记录审计方法、模块站位调整、保留不动的部分、真实浏览器巡检与交互结果、后续可选优化。
 
 ### v0.15.0 新增
 
@@ -166,4 +177,5 @@
 - v0.13.0：API 无参跨书返回全部 4 条带章节标题、`?book=suwen` 返回 3 条、单独 `?chapter=ch1` 返回 400；桌面 `/library/notes` 统计 `[4,2,2,2]`、按书目分组、搜索 / 书目 / 有批注 / 仅划线筛选与 URL 同步、按书目 / 最近更新排序、卡片编辑改色、二次确认删除均通过；「回原文定位 →」跳转 `?note=<id>` 后 toast「已定位到本章划线」、高亮 `is-flash` 且目标确实滚入视口；章节笔记抽屉底部「查看全部笔记 →」带 `book=suwen` 过滤；「我的笔记」导航独占激活；390px 手机端空账号引导与已登录 3 卡页面均无横向溢出、0 console error；共 340 项测试（core 221 / web 93 / agent 26）与构建通过。
 - v0.14.0：搜索书名 + 原文（「素问 居處」）命中 1 条；按筛选导出 Markdown 含「当前范围：关键词「素问 居處」」与回原文链接；按书目排序导出全部 4 条为完整 `.md`（文件 `augur-notes-2026-12-28.md`，长批注结尾未截断、素问在梅花易数之前）；完整长图 1080 × 1916、保存 PNG 约 1.9MB，筛选《梅花易数》长图 1080 × 887；Esc 关闭预览；无结果时两个导出按钮均禁用；390px 头部按钮 2+1 排布、页面与长图弹窗均无横向溢出、0 console error；共 344 项测试（core 221 / web 97 / agent 26）与构建通过。
 - v0.15.0：打开速查输入「用神」：本地 2 条 + 典籍全文 6 条摘录（每条 1 个 `<mark>`）+ 查看全部，共 9 项；方向键从本地词条切到首个典籍摘录；点击摘录跳转 `/library/sanming-tonghui/ch19?q=用神` 并出现 6 个 `search-hit` 与命中导航；「歧伯」无本地结果时只显示「典籍全文 · 6 条摘录」且不出现空态，点查看全部到 `/library?view=search&q=歧伯` 得 30 条命中与 30 个高亮；Esc 关闭再开重置为目录；单字「道」0 次全文请求；无结果 `zzzzzz` 显示空态；模拟 700ms 延时可看到加载态、恢复后 6 条摘录；模拟 500 显示「典籍全文检索暂时不可用」与回到目录/去问事退路；390px 面板 390×844、正文可滚动、0 横向溢出、0 console error；共 347 项测试（core 221 / web 100 / agent 26）与构建通过。
+- v0.16.0：`npm run check` 通过 356 条单测（core 221 / web 109 / agent 26）与 Web/Agent 构建；26 个桌面页面巡检 0 破图、0 非预期 console error、站内链接 0 失效，390px 12 个页面 0 横向溢出；真实点击验收覆盖首页示例→问事→报告→追问→分享长图、排盘四页签、摇签、典籍检索、⌘K 速查、文章 Markdown、章节划线定位、笔记编辑/长图/Markdown 下载、账号 JSON 导出（含 `chapterTitle`）、普通用户访问 `/admin` 仅权限空态、移动抽屉；`/articles/*` 与 `/reading/*` 不存在返回真实 404；`/api/library/search?limit=abc` 回退 30、`limit=0`→1；旧 `useTheme` 与重复转义/Canvas/剪贴板实现已删除。
 - `--disable-webgl` 与 `prefers-reduced-motion` 回退新实拍图，不出现旧资源请求。

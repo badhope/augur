@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { copyText } from '~/utils/browser'
+
 useHead({
   title: '摇签 · 一签一问',
   meta: [
@@ -163,12 +165,12 @@ async function shake() {
 
 async function copyShare() {
   if (!shareText.value) return
-  try {
-    await navigator.clipboard.writeText(shareText.value)
-    copied.value = true
+  const ok = await copyText(shareText.value)
+  copied.value = ok
+  if (ok) {
     window.setTimeout(() => (copied.value = false), 1800)
-  } catch {
-    copied.value = false
+  } else {
+    window.prompt('请手动复制分享内容', shareText.value)
   }
 }
 </script>
