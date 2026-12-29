@@ -1,0 +1,802 @@
+/* ==========================================================================
+   Augur · 亮色主题「宣纸青岚」
+   在 day.css 的宣纸基调之上，修正首页主视觉、观测 HUD 与后期深色组件的亮色细节。
+   所有规则只在 html[data-theme='light'] 生效，不影响默认的玄穹暗色主题。
+   ========================================================================== */
+
+html[data-theme='light'] body {
+  background-color: #f6f0e3;
+  color: var(--ink);
+}
+
+/* ── 首页 Hero：宣纸观星台插画 ─────────────────────────────── */
+html[data-theme='light'] .home-hero {
+  isolation: isolate;
+}
+
+html[data-theme='light'] .home-hero > .container {
+  position: relative;
+  z-index: 2;
+}
+html[data-theme='light'] .hero-cosmos {
+  background: transparent;
+}
+
+html[data-theme='light'] .hero-cosmos::before {
+  display: none;
+}
+
+html[data-theme='light'] .hero-cosmos__light {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: block;
+  width: min(70%, 920px);
+  height: 100%;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 15%, #000 92%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 15%, #000 92%, transparent 100%);
+}
+
+html[data-theme='light'] .hero-cosmos__light-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center right;
+  user-select: none;
+  pointer-events: none;
+}
+
+html[data-theme='light'] .hero-cosmos__veil {
+  background:
+    linear-gradient(90deg, rgba(246, 240, 227, 0.98) 0%, rgba(246, 240, 227, 0.94) 30%, rgba(246, 240, 227, 0.42) 47%, rgba(246, 240, 227, 0) 62%),
+    linear-gradient(180deg, rgba(246, 240, 227, 0.12) 0%, transparent 18%, transparent 78%, rgba(246, 240, 227, 0.55) 100%);
+}
+
+html[data-theme='light'] .hero-sky-rail {
+  border-color: var(--gold-line);
+  background: rgba(255, 252, 245, 0.86);
+  box-shadow: 0 14px 36px rgba(72, 48, 20, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  color: var(--ink-soft);
+  text-shadow: none;
+  backdrop-filter: blur(14px) saturate(1.1);
+}
+
+html[data-theme='light'] .hero-sky-rail-kicker {
+  color: var(--red-deep);
+}
+
+html[data-theme='light'] .hero-sky-rail strong {
+  color: var(--ink);
+}
+
+html[data-theme='light'] .hero-sky-rail em {
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .hero-sky-rail-next {
+  color: var(--jade-deep);
+}
+
+html[data-theme='light'] .hero-sky-rail-hint {
+  color: var(--muted);
+}
+
+@media (max-width: 980px) {
+  html[data-theme='light'] .hero-cosmos__light {
+    top: 0;
+    right: 0;
+    bottom: auto;
+    width: 100%;
+    height: 46%;
+    opacity: 0.72;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 62%, transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 62%, transparent 100%);
+  }
+
+  html[data-theme='light'] .hero-cosmos__light-img {
+    object-position: 74% 30%;
+  }
+
+  html[data-theme='light'] .hero-cosmos__veil {
+    background: linear-gradient(
+      180deg,
+      rgba(246, 240, 227, 0.9) 0%,
+      rgba(246, 240, 227, 0.78) 26%,
+      rgba(246, 240, 227, 0.48) 42%,
+      rgba(246, 240, 227, 0.12) 56%,
+      rgba(246, 240, 227, 0.45) 100%
+    );
+  }
+}
+
+/* ── 深色组件在亮色主题下的统一样式修正 ─────────────────────
+   xuanqiong.css 中面向暗夜星空写死的高饱和深底组件，统一改用 day.css 的宣纸 token。 */
+
+html[data-theme='light'] .reader-selection-hint {
+  border-color: var(--line);
+  background: var(--card-strong);
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .reader-selection-hint .reader-hint-sep {
+  color: var(--line);
+}
+
+html[data-theme='light'] .reader-selection-hint .reader-hint-cloud {
+  color: var(--jade-deep);
+}
+
+html[data-theme='light'] .reader-selection-hint .reader-hint-link {
+  color: var(--gold-deep);
+}
+
+/* 笔记页 */
+html[data-theme='light'] .notes-tools,
+html[data-theme='light'] .notes-empty,
+html[data-theme='light'] .note-card {
+  border-color: var(--line-soft);
+  background: var(--card-strong);
+  color: var(--ink-soft);
+  box-shadow: var(--shadow-sm);
+}
+
+html[data-theme='light'] .notes-tools {
+  background: var(--card);
+}
+
+html[data-theme='light'] .notes-empty {
+  border-style: dashed;
+  border-color: var(--line);
+  background: var(--card);
+}
+
+html[data-theme='light'] .notes-empty strong,
+html[data-theme='light'] .note-card-chapter {
+  color: var(--ink);
+}
+
+html[data-theme='light'] .note-card:hover {
+  background: #fffdf8;
+  box-shadow: var(--shadow);
+}
+
+html[data-theme='light'] .note-card {
+  border-left-color: var(--gold);
+}
+
+html[data-theme='light'] .note-card.is-jade {
+  border-left-color: var(--jade);
+}
+
+html[data-theme='light'] .note-card.is-cinnabar {
+  border-left-color: var(--red);
+}
+
+html[data-theme='light'] .notes-search-input,
+html[data-theme='light'] .notes-book-select {
+  border-color: var(--line);
+  background: var(--card-strong);
+  color: var(--ink);
+}
+
+html[data-theme='light'] .notes-book-select option {
+  background: #fffbf3;
+  color: #1d2823;
+}
+
+html[data-theme='light'] .notes-search-input::placeholder {
+  color: var(--muted);
+}
+
+html[data-theme='light'] .notes-clear-btn {
+  background: var(--accent-soft);
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .notes-filter-chip,
+html[data-theme='light'] .notes-sort {
+  border-color: var(--line-soft);
+  background: var(--card-strong);
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .notes-filter-chip.active {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  color: var(--ink);
+}
+
+html[data-theme='light'] .notes-filter-chip b {
+  background: var(--gold-soft);
+  color: var(--gold-deep);
+}
+
+html[data-theme='light'] .notes-filter-chip.active b {
+  background: var(--gold-line);
+  color: var(--gold-deep);
+}
+
+html[data-theme='light'] .notes-sort-btn {
+  color: var(--muted);
+}
+
+html[data-theme='light'] .notes-sort-btn.active {
+  background: var(--gold-soft);
+  color: var(--ink);
+}
+
+html[data-theme='light'] .notes-result-line {
+  color: var(--muted);
+}
+
+html[data-theme='light'] .notes-result-line strong {
+  color: var(--ink);
+}
+
+html[data-theme='light'] .notes-reset-btn {
+  color: var(--red-deep);
+}
+
+html[data-theme='light'] .notes-book-head .eyebrow {
+  color: var(--gold-deep);
+}
+
+html[data-theme='light'] .notes-book-count {
+  border-color: var(--gold-line);
+  background: var(--gold-soft);
+  color: var(--gold-deep);
+}
+
+html[data-theme='light'] .note-color-chip,
+html[data-theme='light'] .note-card.is-jade .note-color-chip {
+  color: var(--gold-deep);
+}
+
+html[data-theme='light'] .note-card.is-jade .note-color-chip,
+html[data-theme='light'] .note-card-open {
+  color: var(--jade-deep);
+}
+
+html[data-theme='light'] .note-card.is-cinnabar .note-color-chip {
+  color: var(--red-deep);
+}
+
+html[data-theme='light'] .note-card-time {
+  color: var(--muted);
+}
+
+html[data-theme='light'] .note-card-quote {
+  border-left-color: var(--gold);
+  background: var(--gold-soft);
+  color: var(--ink);
+}
+
+html[data-theme='light'] .note-card.is-jade .note-card-quote {
+  border-left-color: var(--jade);
+  background: var(--jade-soft);
+}
+
+html[data-theme='light'] .note-card.is-cinnabar .note-card-quote {
+  border-left-color: var(--red);
+  background: var(--red-soft);
+}
+
+html[data-theme='light'] .note-card-note {
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .note-card-note.is-empty {
+  color: var(--muted);
+}
+
+html[data-theme='light'] .note-card-actions {
+  border-top-color: var(--line-soft);
+}
+
+html[data-theme='light'] .note-action-btn {
+  border-color: var(--line);
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .note-action-btn:hover {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+}
+
+html[data-theme='light'] .note-action-btn.is-danger {
+  border-color: var(--accent-line);
+  color: var(--red-deep);
+}
+
+/* 章节划线弹层与笔记面板 */
+html[data-theme='light'] .reader-select-pop,
+html[data-theme='light'] .reader-note-card,
+html[data-theme='light'] .reader-notes-panel {
+  border-color: var(--line);
+  background: var(--card-strong);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+html[data-theme='light'] .reader-select-head,
+html[data-theme='light'] .reader-pop-close {
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .reader-pop-close:hover {
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme='light'] .reader-color-pill {
+  border-color: var(--line-soft);
+  background: var(--card);
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .reader-color-pill.active {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  color: var(--ink);
+}
+
+html[data-theme='light'] .reader-color-pill.is-jade.active {
+  border-color: var(--jade);
+  background: var(--jade-soft);
+}
+
+html[data-theme='light'] .reader-color-pill.is-cinnabar.active {
+  border-color: var(--red);
+  background: var(--red-soft);
+}
+
+html[data-theme='light'] .reader-note-head,
+html[data-theme='light'] .reader-notes-head {
+  border-bottom-color: var(--line-soft);
+}
+
+html[data-theme='light'] .reader-note-head .eyebrow,
+html[data-theme='light'] .reader-notes-head .eyebrow {
+  color: var(--gold-deep);
+}
+
+html[data-theme='light'] .reader-note-head h3,
+html[data-theme='light'] .reader-notes-head h3 {
+  color: var(--ink);
+}
+
+html[data-theme='light'] .reader-note-quote {
+  border-left-color: var(--gold);
+  background: var(--gold-soft);
+  color: var(--ink);
+}
+
+html[data-theme='light'] .reader-note-card .field-label {
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .reader-note-textarea {
+  border-color: var(--line);
+  background: var(--card);
+  color: var(--ink);
+}
+
+html[data-theme='light'] .reader-note-textarea::placeholder {
+  color: var(--muted);
+}
+
+html[data-theme='light'] .reader-notes-empty,
+html[data-theme='light'] .reader-notes-item {
+  border-color: var(--line-soft);
+  background: var(--card);
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .reader-notes-empty strong {
+  color: var(--ink);
+}
+
+html[data-theme='light'] .reader-notes-item:hover {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+}
+
+html[data-theme='light'] .reader-notes-quote {
+  color: var(--ink);
+}
+
+html[data-theme='light'] .reader-notes-note {
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .reader-notes-note.is-empty {
+  color: var(--muted);
+}
+
+html[data-theme='light'] .reader-notes-all {
+  color: var(--gold-deep);
+}
+
+html[data-theme='light'] .reader-notes-edit {
+  border-color: var(--line);
+  color: var(--ink-soft);
+}
+
+/* 书架条 */
+html[data-theme='light'] .library-shelf-strip {
+  border-color: var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+}
+
+html[data-theme='light'] .shelf-card {
+  border-color: var(--line-soft);
+  background: var(--card-strong);
+  color: var(--ink);
+}
+
+html[data-theme='light'] .shelf-card:hover {
+  border-color: var(--gold);
+  background: #fffdf8;
+}
+
+html[data-theme='light'] .shelf-card strong {
+  color: var(--ink);
+}
+
+html[data-theme='light'] .shelf-card > span:not(.shelf-card-tag) {
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .shelf-card em {
+  color: var(--muted);
+}
+
+html[data-theme='light'] .shelf-card-tag {
+  background: var(--jade-soft);
+  color: var(--jade-deep);
+}
+
+html[data-theme='light'] .shelf-card-fav .shelf-card-tag {
+  border-color: var(--gold-line);
+  background: var(--gold-soft);
+  color: var(--gold-deep);
+}
+
+html[data-theme='light'] .shelf-toggle-btn.active {
+  border-color: var(--gold-line);
+  background: var(--gold-soft);
+  color: var(--gold-deep);
+}
+
+/* 共诊追问 */
+html[data-theme='light'] .followup-item,
+html[data-theme='light'] .followup-form {
+  border-color: var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+}
+
+html[data-theme='light'] .followup-answer {
+  background: var(--card-strong);
+}
+
+html[data-theme='light'] .followup-head strong,
+html[data-theme='light'] .followup-master strong {
+  color: var(--ink);
+}
+
+html[data-theme='light'] .followup-head time,
+html[data-theme='light'] .followup-master em,
+html[data-theme='light'] .followup-cite,
+html[data-theme='light'] .followup-foot .form-hint {
+  color: var(--muted);
+}
+
+html[data-theme='light'] .followup-copy p {
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .followup-copy p.is-lead {
+  color: var(--ink);
+}
+
+html[data-theme='light'] .followup-advice {
+  border-color: var(--jade-line);
+  background: var(--jade-soft);
+}
+
+html[data-theme='light'] .followup-advice p {
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .followup-label {
+  color: var(--gold-deep);
+}
+
+html[data-theme='light'] .followup-no {
+  background: var(--red-soft);
+  color: var(--red-deep);
+}
+
+/* 排盘时间轴 */
+html[data-theme='light'] .chart-timeline {
+  border-color: var(--line);
+  background: var(--card-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+html[data-theme='light'] .timeline-head h4,
+html[data-theme='light'] .timeline-step strong,
+html[data-theme='light'] .timeline-year strong,
+html[data-theme='light'] .timeline-decade-title {
+  color: var(--ink);
+}
+
+html[data-theme='light'] .timeline-step {
+  border-color: var(--line-soft);
+  background: var(--card);
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .timeline-step:hover {
+  border-color: var(--gold);
+}
+
+html[data-theme='light'] .timeline-step.active {
+  border-color: var(--gold);
+  background: linear-gradient(160deg, var(--gold-soft), var(--card-strong));
+}
+
+html[data-theme='light'] .timeline-step.active strong {
+  color: var(--red-deep);
+}
+
+html[data-theme='light'] .timeline-step > span:not(.timeline-step-index),
+html[data-theme='light'] .timeline-step em {
+  color: var(--muted);
+}
+
+html[data-theme='light'] .timeline-step-index {
+  color: var(--gold-deep);
+}
+
+html[data-theme='light'] .timeline-step.current .timeline-step-index {
+  color: var(--red);
+}
+
+html[data-theme='light'] .timeline-decade {
+  border-top-color: var(--line-soft);
+}
+
+html[data-theme='light'] .timeline-decade-head {
+  color: var(--muted);
+}
+
+html[data-theme='light'] .timeline-year {
+  border-color: var(--line-soft);
+  background: var(--card);
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .timeline-year:hover {
+  border-color: var(--gold);
+}
+
+html[data-theme='light'] .timeline-year.active,
+html[data-theme='light'] .timeline-year.active.current {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+}
+
+html[data-theme='light'] .timeline-year-num,
+html[data-theme='light'] .timeline-decade-title strong {
+  color: var(--gold-deep);
+}
+
+html[data-theme='light'] .timeline-year-god {
+  color: var(--jade-deep);
+}
+
+html[data-theme='light'] .timeline-year em {
+  color: var(--muted);
+}
+
+html[data-theme='light'] .timeline-year-note {
+  border-color: var(--line-soft);
+  background: var(--card);
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .timeline-year-note strong {
+  color: var(--gold-deep);
+}
+
+html[data-theme='light'] .ziwei-decadal-stars,
+html[data-theme='light'] .ziwei-decadal-mutagen {
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .palace-cell.timeline-active {
+  border-color: var(--gold) !important;
+  background: var(--gold-soft) !important;
+}
+
+/* 合盘对比 */
+html[data-theme='light'] .compare-mode-switch,
+html[data-theme='light'] .compare-person-field,
+html[data-theme='light'] .compare-summary,
+html[data-theme='light'] .compare-panel,
+html[data-theme='light'] .compare-mid,
+html[data-theme='light'] .cp-side,
+html[data-theme='light'] .compare-tengods-side {
+  border-color: var(--line-soft);
+  background: var(--card-strong);
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .compare-mode-switch {
+  background: var(--card);
+}
+
+html[data-theme='light'] .compare-mode-btn {
+  color: var(--muted);
+}
+
+html[data-theme='light'] .compare-mode-btn:hover {
+  color: var(--ink);
+}
+
+html[data-theme='light'] .compare-mode-btn.active {
+  background: var(--gold-soft);
+  color: var(--red-deep);
+}
+
+html[data-theme='light'] .compare-person-field legend {
+  color: var(--gold-deep);
+}
+
+html[data-theme='light'] .compare-person-card {
+  border-color: var(--line);
+  background: var(--card-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+html[data-theme='light'] .compare-person-card.b {
+  border-color: var(--jade-line);
+}
+
+html[data-theme='light'] .compare-person-head strong,
+html[data-theme='light'] .compare-pillars-line,
+html[data-theme='light'] .compare-panel-head h4,
+html[data-theme='light'] .cp-side strong,
+html[data-theme='light'] .compare-wx-name,
+html[data-theme='light'] .compare-tengods-title,
+html[data-theme='light'] .compare-god-chip,
+html[data-theme='light'] .compare-ziwei-facts {
+  color: var(--ink);
+}
+
+html[data-theme='light'] .cp-side.cp-b strong,
+html[data-theme='light'] .compare-tengods-side.b .compare-tengods-title {
+  color: var(--jade-deep);
+}
+
+html[data-theme='light'] .compare-person-head span,
+html[data-theme='light'] .compare-daymaster,
+html[data-theme='light'] .cp-label,
+html[data-theme='light'] .cp-side em,
+html[data-theme='light'] .cp-side small,
+html[data-theme='light'] .compare-wx-bar b,
+html[data-theme='light'] .compare-wx-who,
+html[data-theme='light'] .compare-disclaimer,
+html[data-theme='light'] .compare-summary li {
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .compare-daymaster strong,
+html[data-theme='light'] .compare-mid strong,
+html[data-theme='light'] .compare-subtitle {
+  color: var(--red-deep);
+}
+
+html[data-theme='light'] .compare-person-card.b .compare-daymaster strong,
+html[data-theme='light'] .compare-mid em {
+  color: var(--jade-deep);
+}
+
+html[data-theme='light'] .compare-mid {
+  background: radial-gradient(circle at 50% 20%, var(--gold-soft), var(--card-strong));
+}
+
+html[data-theme='light'] .compare-mid-label {
+  color: var(--gold-deep);
+}
+
+html[data-theme='light'] .compare-wx-track {
+  background: rgba(46, 108, 89, 0.12);
+}
+
+html[data-theme='light'] .compare-wx-diff {
+  color: var(--gold-deep);
+}
+
+html[data-theme='light'] .compare-wx-diff.zero {
+  color: var(--muted);
+}
+
+html[data-theme='light'] .compare-god-chip {
+  border-color: var(--line-soft);
+  background: var(--card);
+}
+
+html[data-theme='light'] .compare-god-chip small,
+html[data-theme='light'] .compare-ziwei-facts small {
+  color: var(--gold-deep);
+}
+
+html[data-theme='light'] .compare-mutagen-row,
+html[data-theme='light'] .compare-mutagen-row,
+html[data-theme='light'] .compare-mutagen-list > * {
+  border-color: var(--line-soft);
+  background: var(--card);
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .compare-mutagen-badge {
+  color: var(--jade-deep);
+}
+
+html[data-theme='light'] .compare-disclaimer {
+  border-top-color: var(--line-soft);
+}
+
+/* 隐私 / 账号删除 */
+html[data-theme='light'] .privacy-card {
+  border-color: var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+}
+
+html[data-theme='light'] .privacy-card.is-danger {
+  border-color: var(--accent-line);
+  background: #fdf1ec;
+}
+
+html[data-theme='light'] .privacy-card h3 {
+  color: var(--ink);
+}
+
+html[data-theme='light'] .privacy-card.is-danger h3 {
+  color: var(--red-deep);
+}
+
+html[data-theme='light'] .privacy-card > p,
+html[data-theme='light'] .privacy-list li {
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .delete-modal-card {
+  border-color: var(--line);
+  background: var(--card-strong);
+}
+
+html[data-theme='light'] .delete-modal-head h3 {
+  color: var(--ink);
+}
+
+html[data-theme='light'] .delete-modal-body > p {
+  color: var(--ink-soft);
+}
+
+html[data-theme='light'] .delete-modal-body strong {
+  color: var(--red-deep);
+}
+
+html[data-theme='light'] .delete-modal-actions {
+  background: var(--card);
+}

@@ -152,6 +152,16 @@ export const NAV_GROUPS: NavGroup[] = [
         keywords: ['知识库', '术语', '词条', '概念', '四化', '用神', '体用'],
       },
       {
+        id: 'graph',
+        group: 'canon',
+        label: '知识图谱',
+        to: '/graph',
+        path: '/graph',
+        glyph: '图',
+        desc: '把词条、典籍、三师与文章连成一张可缩放、可筛选、可点击的关系地图',
+        keywords: ['图谱', '知识图谱', '关系', '网络', '节点', '连线', 'graph'],
+      },
+      {
         id: 'masters',
         group: 'canon',
         label: '三师榜',

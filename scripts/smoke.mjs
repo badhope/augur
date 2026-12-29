@@ -78,12 +78,25 @@ await check('/api/health 带基础安全头与私有缓存头', async () => {
 })
 
 await check('公共页面全部 200', async () => {
-  const pages = ['/', '/divine', '/chart', '/oracle', '/library', '/library/suwen/ch1', '/knowledge', '/articles', '/articles/three-systems-boundaries', '/about', '/masters']
+  const pages = ['/', '/divine', '/chart', '/oracle', '/library', '/library/suwen/ch1', '/knowledge', '/knowledge/yongshen', '/graph', '/articles', '/articles/three-systems-boundaries', '/about', '/masters']
   for (const page of pages) {
     const { res, text } = await request(page)
     expectEqual(res.status, 200, `${page} 状态`)
     expect(text.includes('Augur'), `${page} 缺少 Augur 页面标识`)
   }
+})
+
+await check('/api/graph 输出可验证的知识关系图', async () => {
+  const { res, text } = await request('/api/graph')
+  expectEqual(res.status, 200, '/api/graph 状态')
+  const body = JSON.parse(text)
+  expect(body.ok === true, '/api/graph 应返回 ok')
+  const ids = new Set(body.data.nodes.map((node) => node.id))
+  expect(body.data.nodes.length >= 30, '图谱节点过少')
+  expect(body.data.edges.length >= 50, '图谱关系过少')
+  expect(body.data.edges.every((edge) => ids.has(edge.source) && ids.has(edge.target)), '存在悬空边')
+  expect(body.data.nodes.some((node) => node.id === 'concept:yongshen'), '缺少用神词条')
+  expect(body.data.nodes.some((node) => node.id === 'master:ziping'), '缺少三师节点')
 })
 
 await check('不存在的内容返回真实 404', async () => {
