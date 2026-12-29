@@ -200,6 +200,7 @@ const baziStems = [
 const ziweiPalaces = ['命', '兄', '夫', '子', '财', '疾', '迁', '友', '官', '田', '福', '父']
 const meihuaLines = [1, 1, 0, 1, 0, 0]
 
+const { isLight } = useTheme()
 const todayExpanded = ref(false)
 const todayParts = computed(() => {
   const text = today.value?.text ?? ''
@@ -228,7 +229,7 @@ const bookSeals = ['三', '滴', '紫', '梅']
         <span v-if="today.ganzhi.nextSolarTerm" class="hero-sky-rail-next">
           下一节气 {{ today.ganzhi.nextSolarTerm }} · {{ today.ganzhi.nextSolarTermAt?.slice(5, 10) }}
         </span>
-        <span class="hero-sky-rail-hint">拖动观星 · 点击共鸣</span>
+        <span class="hero-sky-rail-hint">{{ isLight ? '宣纸观星 · 静观其变' : '拖动观星 · 点击共鸣' }}</span>
       </aside>
       <div class="container">
         <StarMansionRibbon />
