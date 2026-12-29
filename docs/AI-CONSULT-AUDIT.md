@@ -48,3 +48,5 @@
   - `@mastra/ai-sdk` 官方 `handleChatStream` 直连——需要把当前 `stream.ts` 的多模型回退、隐藏推理计数、本地 fallback 重构为 Mastra Agent 配置或外层包装；目前官方 AI SDK UI stream 适配已落地，继续评估。
   - `@assistant-ui/vue`（0.0.10 早期）与 `@copilotkit/vue`（peer 依赖较重）——暂不引入生产依赖，仅借鉴交互与部件结构。
   - 只读工具不需要人工审批卡（`recipe-tool-approval`/CopilotKit human-in-the-loop）——Augur 当前 4 个工具均为确定性只读查询，无付费/写操作；未来若加入写操作（生成推送/回填应验计划）再引入审批。
+
+- **v1.7.1 增补**：`.agent-box` 使用 `overflow: clip` 避免装饰环造成的横向可滚动区域在点击/聚焦后裁切会诊内容（`ai-consult.test.ts` 第 7 条防回归）。

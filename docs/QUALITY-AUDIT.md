@@ -274,3 +274,9 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 - **证据清单与预算**：`meta` 事件附 `evidence`/`budget`，适配层写非 transient `data-consult-evidence`；新增 `AiEvidencePanel.vue`（上下文预算色条/图例 + 问题/追问/上下文/盘面事实/两师摘要/古籍片段）。
 - **服务端持久化**：新增 `ai_consults` 表与 `GET/PUT /api/readings/:id/ai-consult`（加密 UIMessage[]，本人/访客可读写，80 条/300KB 上限，可清空）；账号导出/注销与 `account.ts` 同步；报告页优先服务端恢复 + 本机缓存 + 完成时防抖保存；新增「复制全文」。
 - **验证**：`npm run check` 通过 **381 tests（core 221 / web 117 / agent 43）** + typecheck/边界/内容/build；本地生产构建 Playwright 验证：初始会诊 → 证据面板显示约 896 tokens/古籍 2 则/盘面事实/两师摘要 → 追问完成（气泡、历史轮、证据标记「追问轮」、建议 chips）→ 编辑最后追问保存重发（气泡更新、仅保留 1 条历史）→ 新标签页（无 sessionStorage）从服务端恢复 1 条追问/1 个历史轮、0 次重复 `/api/consult/ui` 请求、0 console error；线上部署后复验真实模型多轮追问、编辑重发、跨标签恢复与移动端。
+
+## 18. v1.7.1 AI 会诊容器横向滚动裁切修复（2026-12-30）
+
+- 线上验收截图排查发现：`.agent-box` 的 `::before/::after` 装饰光环向容器右侧多伸出 84px，配合 `overflow: hidden` 使容器成为可程序化横向滚动的区域；在 Playwright 点击/聚焦追问按钮后，`.ai-consult-box` 出现横向 `scrollLeft`，导致 AI 会诊卡片内标题/说明/「复制全文」左侧被裁切。
+- 修复：`main.css` `.agent-box` 增加 `overflow: clip`（保留 `overflow: hidden` 旧浏览器回退），装饰光环仍被裁剪但容器不再可滚动；新增 `ai-consult.test.ts` 第 7 条断言防回归。
+- 验证：`npm run check` 通过 **382 tests（core 221 / web 118 / agent 43）**+typecheck/边界/内容/build；线上部署后 Playwright 复测追问全流程截图卡片左侧内边距完整、`box.scrollLeft === 0`、`scrollWidth === clientWidth` 行为不再引起裁切、0 console error。

@@ -2,9 +2,14 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v1.7.0**（2026-12-30）
+当前正式版本：**v1.7.1**（2026-12-30）
 
 ---
+
+## v1.7.1 · 修复 AI 会诊容器被装饰光环横向滚动裁切（2026-12-30）
+
+- `.agent-box` 由 `overflow: hidden` 改为 `overflow: hidden; overflow: clip;`：四角装饰光环（`::before/::after` 向右伸出 84px）曾使该容器成为可横向滚动区域，在部分点击/聚焦/滚动定位后会残留 `scrollLeft`，把 AI 会诊标题、说明与按钮左侧裁掉；`overflow: clip` 不再产生滚动容器，装饰光环仍正常裁切。
+- 新增 `apps/web/tests/ai-consult.test.ts` 1 例防回归断言；`npm run check` 通过 **382 tests（core 221 / web 118 / agent 43）**+typecheck/边界/内容/build；版本统一 `1.7.1`。
 
 ## v1.7.0 · AI 会诊多轮追问、服务端持久化与证据/预算面板（2026-12-30）
 

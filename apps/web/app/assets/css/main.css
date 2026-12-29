@@ -2021,6 +2021,7 @@ ol {
 .agent-box {
   position: relative;
   overflow: hidden;
+  overflow: clip;
   padding: 30px 32px;
   border-radius: 22px;
   border: 1px solid var(--line-soft);
