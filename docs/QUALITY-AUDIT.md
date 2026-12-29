@@ -1,6 +1,6 @@
-# Augur 全仓质量审计（v0.16.0 → v1.4.0）
+# Augur 全仓质量审计（v0.16.0 → v1.4.1）
 
-> 审计日期：2026-12-28（v1.0.0 收尾）/ 2026-12-29（v1.1.0 生态替换、v1.2.0 体验升级、v1.3.0 亮色主题与知识图谱、v1.3.1 亮色 3D 回归与物理渲染、v1.3.2 亮色响应式 Hero 文案与 3D 贴合修复、v1.4.0 移动端 3D 凸显/高清贴图/风铃物理/仿真环境，见第 7、8、9、10、11、12 节）· 正式入口 https://augur.badhope.top
+> 审计日期：2026-12-28（v1.0.0 收尾）/ 2026-12-29（v1.1.0 生态替换、v1.2.0 体验升级、v1.3.0 亮色主题与知识图谱、v1.3.1 亮色 3D 回归与物理渲染、v1.3.2 亮色响应式 Hero 文案与 3D 贴合修复、v1.4.0 移动端 3D 凸显/高清贴图/风铃物理/仿真环境、v1.4.1 全站巡检打磨，见第 7、8、9、10、11、12、13 节）· 正式入口 https://augur.badhope.top
 
 v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、有没有该合并/调整/补充、手写轮子能否换成成熟生态、真实点击下有没有问题」四个问题，从仓库到线上做一次全链路体检。结论先行：**主闭环健康，没有发现权限绕过或数据泄露；修复 2 个真实边界 bug、3 处服务端效率/口径问题、1 处首页假数据兜底、1 处非交互空按钮可访问性问题，并把 Markdown、HTML/正则转义、Canvas 公共能力与浏览器下载/剪贴板替换为生态包或统一工具。** v1.0.0 在此基础上完成文档收口、仓库清理、页面文案/锚点修复、检索缓存、SEO/安全头、书架竞态修复与部署后冒烟脚本。
 
@@ -236,3 +236,12 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 | 仿真背景与环境 | `buildSky` shader 增 `uTime`：极光/高层云带缓慢流动；`buildCloudSea` 三层水平云海平面（云海贴图异步替换、漂移回卷）；`buildSkyLanterns` 8 盏远景孔明灯缓慢升空循环；`buildEmbers` 110 粒山腰萤火/浮尘游走；云/雾气换 HD cloud-sea + 呼吸透明度；PMREM 环境反射 + 实时阴影 | 亮/暗主题背景层次更丰富；桌面与移动端无报错、无溢出；运行期降档隐藏半数云海/孔明灯、保留核心氛围 |
 | 回归 | `hero.test.ts` 文件清单扩到 17 张，新增 `DistanceConstraint / windChimeAnchors / chimePhysics / buildCloudSea / buildSkyLanterns / buildEmbers / skyMatRef / swayWindChimes` 与手机相机 `camBase.x = -1.45` 断言 | `npm run check` 通过 356 tests（core 221 / web 109 / agent 26）+ build；smoke 11/11 |
 
+
+## 13. v1.4.1 全站效果巡检与打磨（2026-12-29）
+
+- 巡检范围：线上 `https://augur.badhope.top` 亮色桌面 16 路由 + 亮色移动 16 路由 + 暗色桌面 7 路由，逐页截图与指标采集（HTTP 状态、console/page error、横向溢出、标题）；另做真实交互：问事→报告、排盘四页签、移动端快速查找、移动主题切换并刷新持久化、移动端底部抽屉、首页 3D 触摸共振。结果：38 个巡检页面全部 HTTP 200、`scrollWidth === clientWidth`、0 pageerror / 0 console error；交互链路全部可用。
+- 发现并修复 2 处真实体验问题：
+  1. **移动端二级频道栏激活项被右边缘裁掉**：`/graph` 窄屏下 「知识图谱」激活项 `x 349..446` 超出 `52..390` 的可视容器且 `scrollLeft=0`，用户看不到当前所在入口。`ChannelBar.vue` 新增 `revealActiveLink()`：挂载、路由切换、窗口 resize 与 `document.fonts.ready` 后把 `.channel-link.active` 水平居中滚入视野（`scrollTo` 只改横向，不跳页面）；`nav.css` ≤860px 给 `.channel-links` 加右侧 22px 渐隐 mask 与 26px 尾部留白，提示仍可横滑。
+  2. **个人中心待应验统计注释在 390px 下单个「0」落单换行**：`me.vue` 将注释拆成「共 N 条 / 已应验 N / 未应验 N」不可拆片段（`.stat-note-seg{white-space:nowrap}`），`main.css` `.stat-note` 增加 `text-wrap: balance`。
+- 回归：`navigation.test.ts` 新增 2 条断言（频道栏 `revealActiveLink/scrollTo/nextTick/document.fonts` 与 CSS mask、个人中心 `.stat-note-seg` 与 `text-wrap: balance`）；`npm run check` 通过 **358 tests（core 221 / web 111 / agent 26）** + typecheck/boundaries/content/build；本地与线上 `smoke` 11/11。
+- 发布：版本统一 `1.4.1`；README/CHANGELOG/PLATFORM/PRODUCT-AUDIT/QUALITY-AUDIT 同步；三端仓库 main + tag `v1.4.1`、GitHub Release；生产环境部署并复验移动端 `/graph` 激活项可见、`/me` 统计注释不落单、0 error。

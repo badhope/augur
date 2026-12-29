@@ -372,7 +372,7 @@ async function revokeReadingShare(row: ReadingRow) {
       <NuxtLink to="/ledger" class="stat-card">
         <span class="stat-label">待应验断言</span>
         <strong class="stat-value">{{ me?.stats.claims.pending ?? 0 }}</strong>
-        <span class="stat-note">共 {{ me?.stats.claims.total ?? 0 }} 条 · 已应验 {{ me?.stats.claims.hit ?? 0 }} · 未应验 {{ me?.stats.claims.miss ?? 0 }}</span>
+        <span class="stat-note"><span class="stat-note-seg">共 {{ me?.stats.claims.total ?? 0 }} 条</span><span class="stat-note-seg">已应验 {{ me?.stats.claims.hit ?? 0 }}</span><span class="stat-note-seg">未应验 {{ me?.stats.claims.miss ?? 0 }}</span></span>
       </NuxtLink>
       <div class="stat-card">
         <span class="stat-label">加密出生档案</span>

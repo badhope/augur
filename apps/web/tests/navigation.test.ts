@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
 import {
   FLAT_NAV,
   NAV_GROUPS,
@@ -53,5 +56,28 @@ describe('全站多级导航目录', () => {
     const canon = NAV_GROUPS.find((group) => group.id === 'canon')!
     expect(isGroupActive(canon, '/knowledge', { category: 'meihua' })).toBe(true)
     expect(isGroupActive(canon, '/divine')).toBe(false)
+  })
+})
+
+describe('窄屏频道栏与指标卡细节（v1.4.1）', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url))
+
+  it('二级频道栏进入页面时把激活项滚入视野并提示横向滑动', () => {
+    const bar = readFileSync(resolve(root, 'app/components/ChannelBar.vue'), 'utf8')
+    expect(bar).toContain('revealActiveLink')
+    expect(bar).toContain('scrollTo')
+    expect(bar).toContain('nextTick')
+    expect(bar).toContain('document.fonts')
+    const navCss = readFileSync(resolve(root, 'app/assets/css/nav.css'), 'utf8')
+    expect(navCss).toContain('mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 22px), transparent 100%)')
+    expect(navCss).toContain('padding-right: 26px')
+  })
+
+  it('个人中心应验统计注释按片段换行，避免单个数字落单', () => {
+    const me = readFileSync(resolve(root, 'app/pages/me.vue'), 'utf8')
+    expect(me).toContain('stat-note-seg')
+    const css = readFileSync(resolve(root, 'app/assets/css/main.css'), 'utf8')
+    expect(css).toContain('.stat-note-seg')
+    expect(css).toContain('text-wrap: balance')
   })
 })
