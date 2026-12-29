@@ -4,6 +4,11 @@
 
 <script setup lang="ts">
 import * as THREE from 'three'
+import * as CANNON from 'cannon-es'
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import {
   HERO_LITE_FRAME_INTERVAL,
   readHeroDeviceProfile,
@@ -104,8 +109,22 @@ let pointerVel = { x: 0, y: 0 }
 let orbitState = { yaw: 0, pitch: 0, vyaw: 0, vpitch: 0, targetYaw: 0, targetPitch: 0 }
 let dragState = { active: false, moved: false, touch: false, startX: 0, startY: 0, lastX: 0, lastY: 0, lastT: 0, velX: 0 }
 let qualityReduced = false
-let qualityTier: HeroQualityTier = 'high'
+let qualityTier: HeroQualityTier = 'ultra'
 let runtimeLite = false
+let runtimeReduced = false
+let composer: EffectComposer | null = null
+let bloomPass: UnrealBloomPass | null = null
+let keyLightRef: THREE.DirectionalLight | null = null
+let physicsWorld: CANNON.World | null = null
+let physicsEnabled = false
+let flywheelBody: CANNON.Body | null = null
+interface LanternPhysics {
+  lantern: HangingLantern
+  body: CANNON.Body
+  anchor: { x: number; y: number; z: number }
+  length: number
+}
+let lanternPhysics: LanternPhysics[] = []
 let constellationGroup: THREE.Group | null = null
 let frameIndex = 0
 let perfProbeRaf = 0
@@ -113,7 +132,7 @@ let perfProbeLast = 0
 let perfProbeSamples = 0
 let perfProbeTotal = 0
 let perfProbeGraceUntil = 0
-const camBase = { x: -0.95, y: 2.42, z: 10.3, lx: -0.95, ly: 2.32, lz: 0 }
+const camBase = { x: -0.95, y: 2.62, z: 10.3, lx: -0.95, ly: 2.18, lz: 0 }
 const disposables: Array<{ dispose: () => void }> = []
 
 function track<T extends { dispose: () => void }>(item: T): T {
@@ -126,9 +145,15 @@ function seg(high: number, lite: number): number {
   return qualityTier === 'lite' ? lite : high
 }
 
-/** 轻量档 / 运行期降档统一 1x DPR，避免高 DPR 屏幕的像素填充压力 */
+function isUltraActive() {
+  return qualityTier === 'ultra' && !runtimeReduced && !runtimeLite && !qualityReduced
+}
+
+/** 三档 DPR 上限：轻量 1x；高画质桌面 1.65x / 窄屏 1.15x；超清 2x（运行期降档依次回落） */
 function pixelRatioCap(): number {
   if (qualityTier === 'lite' || runtimeLite || qualityReduced) return 1
+  if (isUltraActive()) return isNarrow ? 1.35 : 2
+  if (runtimeReduced) return isNarrow ? 1.1 : 1.45
   return isNarrow ? 1.15 : 1.65
 }
 
@@ -647,7 +672,7 @@ function loadHeroTexture(name: string, srgb: boolean): Promise<THREE.Texture> {
         texture.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
         texture.wrapS = THREE.RepeatWrapping
         texture.wrapT = THREE.RepeatWrapping
-        texture.anisotropy = Math.min(8, renderer?.capabilities.getMaxAnisotropy() ?? 4)
+        texture.anisotropy = Math.min(qualityTier === 'ultra' ? 16 : 8, renderer?.capabilities.getMaxAnisotropy() ?? 4)
         resolve(texture)
       },
       undefined,
@@ -1276,7 +1301,7 @@ function buildMountains() {
 }
 
 function buildStars(starTex: THREE.Texture) {
-  const count = qualityTier === 'lite' ? 420 : lowPower ? 900 : 2400
+  const count = qualityTier === 'lite' ? 420 : lowPower ? 900 : isUltraActive() ? 3600 : 2400
   const rand = mulberry32(99)
   const positions = new Float32Array(count * 3)
   const colors = new Float32Array(count * 3)
@@ -1313,7 +1338,7 @@ function buildStars(starTex: THREE.Texture) {
 }
 
 function buildBrightStars(starTex: THREE.Texture) {
-  const count = qualityTier === 'lite' ? 10 : lowPower ? 16 : 34
+  const count = qualityTier === 'lite' ? 10 : lowPower ? 16 : isUltraActive() ? 46 : 34
   const rand = mulberry32(733)
   const positions = new Float32Array(count * 3)
   const colors = new Float32Array(count * 3)
@@ -1377,7 +1402,7 @@ function buildConstellations() {
 }
 
 function buildOrbitDust(starTex: THREE.Texture) {
-  const count = qualityTier === 'lite' ? 32 : lowPower ? 68 : 165
+  const count = qualityTier === 'lite' ? 32 : lowPower ? 68 : isUltraActive() ? 230 : 165
   const rand = mulberry32(311)
   const positions = new Float32Array(count * 3)
   const velocities = new Float32Array(count * 3)
@@ -1475,7 +1500,7 @@ function makeLiteNebulaTexture() {
 function buildMeteors() {
   const group = new THREE.Group()
   meteors = []
-  const count = qualityTier === 'lite' ? 1 : lowPower ? 2 : 3
+  const count = qualityTier === 'lite' ? 1 : lowPower ? 2 : isUltraActive() ? 4 : 3
   const nowSec = performance.now() * 0.001
   for (let i = 0; i < count; i += 1) {
     const geo = track(new THREE.BufferGeometry())
@@ -1706,6 +1731,195 @@ function buildEclipseOrb(materials: ReturnType<typeof createMaterials>) {
 }
 
 
+/* ── 真实渲染增强：阴影 / HDR Bloom / 物理引擎（按三档画质启停） ───────── */
+
+function disposeComposer() {
+  try {
+    composer?.dispose()
+  } catch {
+    /* ignore */
+  }
+  composer = null
+  bloomPass = null
+}
+
+/** 超清档：HDR 选择性 Bloom（高阈值只提亮日食、灯火与金饰高光，不把整屏洗白） */
+function setupComposer(width: number, height: number) {
+  if (qualityTier !== 'ultra' || !renderer || !scene || !camera) return
+  disposeComposer()
+  try {
+    const instance = new EffectComposer(renderer)
+    instance.setPixelRatio(renderer.getPixelRatio())
+    instance.setSize(width, height)
+    instance.addPass(new RenderPass(scene, camera))
+    const bloom = new UnrealBloomPass(new THREE.Vector2(width, height), 0.14, 0.42, 1.15)
+    instance.addPass(bloom)
+    instance.addPass(new OutputPass())
+    composer = instance
+    bloomPass = bloom
+  } catch {
+    composer = null
+    bloomPass = null
+  }
+}
+
+function renderSceneNow() {
+  if (!renderer || !scene || !camera) return
+  if (composer && isUltraActive() && !runtimeLite) {
+    // 线性 HDR 管线用较低曝光配合 OutputPass（与直渲染的逐材质 ACES 观感对齐，避免过曝泛白）
+    renderer.toneMappingExposure = 0.38
+    composer.render()
+  } else {
+    renderer.toneMappingExposure = 1.12
+    renderer.render(scene, camera)
+  }
+}
+
+/** 高画质与超清档：开启实时软阴影；轻量档与运行期降档关闭 */
+function configureShadows(
+  platform: THREE.Object3D,
+  pavRight: THREE.Object3D,
+  pavLeft: THREE.Object3D,
+  ground: THREE.Mesh,
+) {
+  const enabled = qualityTier !== 'lite'
+  if (renderer) {
+    renderer.shadowMap.enabled = enabled
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  }
+  if (!keyLightRef) return
+  keyLightRef.castShadow = enabled
+  if (!enabled) return
+  const size = qualityTier === 'ultra' ? 2048 : 1024
+  keyLightRef.shadow.mapSize.set(size, size)
+  const cam = keyLightRef.shadow.camera
+  cam.left = -6
+  cam.right = 6
+  cam.top = 7.5
+  cam.bottom = -3
+  cam.near = 0.5
+  cam.far = 24
+  cam.updateProjectionMatrix()
+  keyLightRef.shadow.bias = -0.0006
+  keyLightRef.shadow.normalBias = 0.025
+  const mark = (root: THREE.Object3D) => {
+    root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh
+      if (!mesh.isMesh) return
+      const mat = mesh.material as THREE.MeshStandardMaterial | undefined
+      if (mat && mat.isMeshStandardMaterial) {
+        mesh.castShadow = true
+        mesh.receiveShadow = true
+      }
+    })
+  }
+  if (armillary) mark(armillary)
+  mark(platform)
+  mark(pavRight)
+  mark(pavLeft)
+  ground.receiveShadow = true
+}
+
+/** 引入 cannon-es 物理世界：悬灯为真实单摆刚体约束，浑天仪为带角惯量的飞轮刚体 */
+function setupPhysics() {
+  physicsEnabled = qualityTier !== 'lite'
+  if (!physicsEnabled || !scene) return
+  try {
+    const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.4, 0) })
+    world.broadphase = new CANNON.SAPBroadphase(world)
+    world.allowSleep = false
+    physicsWorld = world
+    scene.updateMatrixWorld(true)
+    const pos = new THREE.Vector3()
+    const scl = new THREE.Vector3()
+    lanternPhysics = []
+    for (const lantern of hangingLanterns) {
+      lantern.arm.getWorldPosition(pos)
+      lantern.arm.getWorldScale(scl)
+      const worldLength = Math.max(0.14, lantern.length * Math.abs(scl.y))
+      const anchor = new CANNON.Body({ mass: 0 })
+      anchor.position.set(pos.x, pos.y, pos.z)
+      world.addBody(anchor)
+      const body = new CANNON.Body({
+        mass: 0.46,
+        shape: new CANNON.Sphere(0.072),
+        position: new CANNON.Vec3(pos.x + lantern.angle * worldLength, pos.y - worldLength, pos.z),
+        linearDamping: 0.05,
+        angularDamping: 0.24,
+      })
+      body.fixedRotation = true
+      body.updateMassProperties()
+      world.addBody(body)
+      const constraint = new CANNON.PointToPointConstraint(
+        anchor,
+        new CANNON.Vec3(0, 0, 0),
+        body,
+        new CANNON.Vec3(0, worldLength, 0),
+      )
+      world.addConstraint(constraint)
+      lanternPhysics.push({ lantern, body, anchor: { x: pos.x, y: pos.y, z: pos.z }, length: worldLength })
+    }
+    flywheelBody = new CANNON.Body({
+      mass: 1.4,
+      shape: new CANNON.Sphere(0.3),
+      position: new CANNON.Vec3(0, 3.4, 0),
+      linearDamping: 0.9,
+      angularDamping: 0.46,
+    })
+    world.addBody(flywheelBody)
+  } catch (error) {
+    console.warn('[Augur] 物理引擎初始化失败，回退简化单摆', error)
+    physicsEnabled = false
+    physicsWorld = null
+    lanternPhysics = []
+    flywheelBody = null
+  }
+}
+
+function disablePhysics() {
+  physicsEnabled = false
+  physicsWorld = null
+  lanternPhysics = []
+  flywheelBody = null
+}
+
+/** 施加浑天仪角冲量：超清/高画质走飞轮刚体角动量，轻量档退回阻尼增益 */
+function addSpinImpulse(amount: number) {
+  if (physicsEnabled && flywheelBody) {
+    flywheelBody.angularVelocity.y = Math.max(-24, Math.min(24, flywheelBody.angularVelocity.y + amount * 6.4))
+    spinBoost = Math.max(-1.2, Math.min(1.5, flywheelBody.angularVelocity.y * 0.062))
+  } else {
+    spinBoost = Math.max(-1.1, Math.min(1.1, spinBoost + amount))
+  }
+}
+
+function stepPhysics(dt: number, t: number, pulseEnergy: number) {
+  if (!physicsWorld || !physicsEnabled) return
+  for (const item of lanternPhysics) {
+    const windX =
+      (Math.sin(t * 0.65 + item.lantern.phase) * 0.5 + Math.sin(t * 1.1 + item.lantern.phase * 2.3) * 0.18 + pulseEnergy * 1.25) * 0.8
+    const windZ = Math.cos(t * 0.48 + item.lantern.phase * 1.4) * 0.22
+    item.body.applyForce(new CANNON.Vec3(windX, 0, windZ), item.body.position)
+  }
+  physicsWorld.step(1 / 60, dt, 3)
+  for (const item of lanternPhysics) {
+    const dx = item.body.position.x - item.anchor.x
+    const dz = item.body.position.z - item.anchor.z
+    const dy = Math.max(0.05, item.anchor.y - item.body.position.y)
+    const angleZ = Math.max(-0.62, Math.min(0.62, Math.atan2(dx, dy)))
+    const angleX = Math.max(-0.46, Math.min(0.46, Math.atan2(-dz, dy)))
+    item.lantern.arm.rotation.z = angleZ
+    item.lantern.arm.rotation.x = angleX
+    item.lantern.angle = angleZ
+    item.lantern.vel = 0
+    if (item.lantern.glow) item.lantern.glow.opacity = 0.48 + Math.sin(t * 2.1 + item.lantern.phase) * 0.12 + pulseEnergy * 0.12
+  }
+  if (flywheelBody) {
+    flywheelBody.angularVelocity.y = Math.max(-24, Math.min(24, flywheelBody.angularVelocity.y))
+    spinBoost = Math.max(-1.2, Math.min(1.5, flywheelBody.angularVelocity.y * 0.062))
+  }
+}
+
 function setupScene(host: HTMLElement) {
   // 先按设备能力选初始画质档：低端手机/省流模式直接走轻量 WebGL 档，高配设备走完整档再由帧率探针决定是否降档
   const profile = readHeroDeviceProfile()
@@ -1715,6 +1929,7 @@ function setupScene(host: HTMLElement) {
   host.dataset.quality = qualityTier
   host.dataset.qualityReason = 'device'
   host.classList.toggle('is-lite', qualityTier === 'lite')
+  host.classList.toggle('is-ultra', qualityTier === 'ultra')
 
   scene = new THREE.Scene()
   scene.fog = new THREE.FogExp2(0x081522, 0.014)
@@ -1731,11 +1946,13 @@ function setupScene(host: HTMLElement) {
     alpha: false,
     powerPreference: qualityTier === 'lite' ? 'default' : 'high-performance',
   })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qualityTier === 'lite' ? 1 : isNarrow ? 1.15 : 1.65))
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCap()))
   renderer.setSize(width, height, false)
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.12
+  renderer.shadowMap.enabled = qualityTier !== 'lite'
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.domElement.className = 'hero-cosmos3d__canvas'
   host.appendChild(renderer.domElement)
 
@@ -1920,6 +2137,7 @@ function setupScene(host: HTMLElement) {
   const keyLight = new THREE.DirectionalLight(0xc2d8f5, 3.1)
   keyLight.position.set(-5, 7, 6)
   scene.add(keyLight)
+  keyLightRef = keyLight
   const rimLight = new THREE.DirectionalLight(0xe5a25f, 2.2)
   const accent = props.wuxing ? WUXING_RIM_ACCENT[props.wuxing] : undefined
   if (accent) rimLight.color.setHex(accent)
@@ -1933,6 +2151,9 @@ function setupScene(host: HTMLElement) {
   }
 
   layoutCamera(width, height)
+  configureShadows(platform, pavRight, pavLeft, ground)
+  setupPhysics()
+  setupComposer(width, height)
 }
 
 function layoutCamera(width: number, height: number) {
@@ -1999,10 +2220,20 @@ function triggerPulse() {
   pulseState.active = true
   pulseState.t = 0
   pulseState.energy = 1
-  spinBoost = Math.max(-1.1, Math.min(1.1, spinBoost + 0.34))
+  addSpinImpulse(0.34 + Math.random() * 0.1)
   armSpring.vx += (Math.random() - 0.5) * 0.38
   armSpring.vz += (Math.random() - 0.5) * 0.28
-  for (const lantern of hangingLanterns) lantern.vel += (Math.random() - 0.5) * 1.25
+  if (physicsEnabled && lanternPhysics.length) {
+    for (const item of lanternPhysics) {
+      item.body.wakeUp()
+      item.body.applyImpulse(
+        new CANNON.Vec3((Math.random() - 0.5) * 0.95 + 0.14, 0.04, (Math.random() - 0.5) * 0.36),
+        item.body.position,
+      )
+    }
+  } else {
+    for (const lantern of hangingLanterns) lantern.vel += (Math.random() - 0.5) * 1.25
+  }
   if (orbitMotes) {
     const { positions, velocities, count } = orbitMotes
     for (let i = 0; i < count; i += 1) {
@@ -2059,7 +2290,7 @@ function onDragPointerUp(event: PointerEvent) {
     if (!isHeroControl(event.target)) triggerPulse()
     return
   }
-  spinBoost = Math.max(-0.8, Math.min(0.8, spinBoost + Math.max(-0.6, Math.min(0.6, -dragState.velX * 0.0011))))
+  addSpinImpulse(Math.max(-0.6, Math.min(0.6, -dragState.velX * 0.0011)))
   orbitState.targetYaw = 0
   orbitState.targetPitch = 0
 }
@@ -2104,6 +2335,7 @@ function renderFrame(now: number) {
   }
   pulseState.energy *= Math.exp(-dt * 2.2)
   const pulseEnergy = pulseState.active ? pulseState.energy : 0
+  stepPhysics(dt, t, pulseEnergy)
 
   // 浑天仪：阻尼弹簧倾斜 + 惯性自转
   const targetTiltX = pointer.y * 0.035 + orbitState.pitch * 0.16 + Math.sin(t * 0.11) * 0.004
@@ -2112,7 +2344,7 @@ function renderFrame(now: number) {
   armSpring.vz += ((targetTiltZ - armSpring.z) * 22 - armSpring.vz * 6.5) * dt
   armSpring.x += armSpring.vx * dt
   armSpring.z += armSpring.vz * dt
-  spinBoost *= Math.exp(-dt * 1.15)
+  if (!(physicsEnabled && flywheelBody)) spinBoost *= Math.exp(-dt * 1.15)
   if (armillary) {
     armillary.rotation.y += dt * (0.055 + spinBoost)
     armillary.rotation.x = armSpring.x
@@ -2220,18 +2452,20 @@ function renderFrame(now: number) {
     const item = energyRibbonMats[i]!
     item.mat.opacity = item.base * (0.72 + 0.28 * Math.sin(t * 1.3 + item.phase) + pulseEnergy * 0.5)
   }
-  // 檐角悬灯：单摆方程 θ'' = -(g/L)sinθ - cθ' + 风扰
-  for (const lantern of hangingLanterns) {
-    const wind =
-      Math.sin(t * 0.65 + lantern.phase) * 0.45 +
-      Math.sin(t * 1.1 + lantern.phase * 2.3) * 0.16 +
-      pulseEnergy * 0.9
-    const acc = -(5.8 / lantern.length) * Math.sin(lantern.angle) - 0.7 * lantern.vel + wind
-    lantern.vel += acc * dt
-    lantern.angle = Math.max(-0.55, Math.min(0.55, lantern.angle + lantern.vel * dt))
-    lantern.arm.rotation.z = lantern.angle
-    lantern.arm.rotation.x = lantern.angle * 0.4
-    if (lantern.glow) lantern.glow.opacity = 0.48 + Math.sin(t * 2.1 + lantern.phase) * 0.12
+  // 檐角悬灯：高画质/超清档由 cannon-es 刚体单摆驱动（stepPhysics 已同步）；轻量档用简化单摆方程
+  if (!(physicsEnabled && physicsWorld)) {
+    for (const lantern of hangingLanterns) {
+      const wind =
+        Math.sin(t * 0.65 + lantern.phase) * 0.45 +
+        Math.sin(t * 1.1 + lantern.phase * 2.3) * 0.16 +
+        pulseEnergy * 0.9
+      const acc = -(5.8 / lantern.length) * Math.sin(lantern.angle) - 0.7 * lantern.vel + wind
+      lantern.vel += acc * dt
+      lantern.angle = Math.max(-0.55, Math.min(0.55, lantern.angle + lantern.vel * dt))
+      lantern.arm.rotation.z = lantern.angle
+      lantern.arm.rotation.x = lantern.angle * 0.4
+      if (lantern.glow) lantern.glow.opacity = 0.48 + Math.sin(t * 2.1 + lantern.phase) * 0.12
+    }
   }
   updateMeteors(dt, t)
   if (galaxySprite) {
@@ -2246,7 +2480,7 @@ function renderFrame(now: number) {
   camera.position.y = camBase.y + orbitState.pitch * 1.7 - pointer.y * 0.16
   camera.lookAt(camBase.lx + pointer.x * 0.08, camBase.ly - pointer.y * 0.04 + orbitState.pitch * 0.15, camBase.lz)
 
-  renderer.render(scene, camera)
+  renderSceneNow()
 
   if (lowPower || runtimeLite) {
     // 移动端 / 轻量档 / 运行期降档约 30fps，给低端机留出主线程与合成余量
@@ -2276,8 +2510,10 @@ function onResize() {
   const height = host.clientHeight || 800
   renderer.setSize(width, height, false)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCap()))
+  composer?.setPixelRatio(renderer.getPixelRatio())
+  composer?.setSize(width, height)
   layoutCamera(width, height)
-  if (visible && !document.hidden) renderer.render(scene!, camera)
+  if (visible && !document.hidden) renderSceneNow()
 }
 
 function resetPerfProbeWindow() {
@@ -2312,10 +2548,15 @@ function perfProbe(now: number) {
       perfProbeSamples += 1
       if (perfProbeSamples >= 30) {
         if (shouldEnableRuntimeLite(perfProbeSamples, perfProbeTotal / perfProbeSamples)) {
-          applyRuntimeLite('fps')
-          return
+          if (qualityTier === 'ultra' && !runtimeReduced) {
+            applyRuntimeReduced('fps')
+            perfProbeGraceUntil = performance.now() + 1200
+          } else {
+            applyRuntimeLite('fps')
+            return
+          }
         }
-        // 未超阈值则开启下一个 30 帧观测窗口，避免旧样本稀释新的卡顿
+        // 未超阈值（或刚降到高画质档）则开启下一个 30 帧观测窗口，避免旧样本稀释新的卡顿
         perfProbeSamples = 0
         perfProbeTotal = 0
       }
@@ -2331,12 +2572,39 @@ function startPerfProbe() {
   perfProbeRaf = window.requestAnimationFrame(perfProbe)
 }
 
-/** 运行期自动降档：像素比降至 1x、约 30fps、关闭环境反射并隐藏次级特效与隔帧更新 */
+/** 超清档帧率不足时先降到高画质档：关闭 Bloom、阴影降为 1024、DPR 回落到 1.45x，保留物理与 PBR */
+function applyRuntimeReduced(reason: 'fps' = 'fps') {
+  if (runtimeReduced || runtimeLite || disposed) return
+  runtimeReduced = true
+  disposeComposer()
+  const host = hostRef.value
+  if (host) {
+    host.dataset.quality = 'high'
+    host.dataset.qualityReason = reason
+    host.classList.add('is-runtime-reduced')
+  }
+  if (renderer && host) {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCap()))
+    renderer.setSize(host.clientWidth || window.innerWidth, host.clientHeight || 800, false)
+    if (keyLightRef?.shadow) {
+      keyLightRef.shadow.mapSize.set(1024, 1024)
+      keyLightRef.shadow.map?.dispose()
+      keyLightRef.shadow.map = null
+      keyLightRef.shadow.needsUpdate = true
+    }
+    renderer.shadowMap.needsUpdate = true
+  }
+  resetPerfProbeWindow()
+}
+
+/** 运行期自动降档：像素比降至 1x、约 30fps、关闭环境反射/阴影/物理/后处理与次级特效 */
 function applyRuntimeLite(reason: 'fps' | 'device' = 'fps') {
   if (runtimeLite || disposed) return
   runtimeLite = true
   qualityReduced = true
   stopPerfProbe()
+  disposeComposer()
+  disablePhysics()
   const host = hostRef.value
   if (host) {
     host.dataset.quality = 'lite'
@@ -2346,7 +2614,9 @@ function applyRuntimeLite(reason: 'fps' | 'device' = 'fps') {
   if (renderer && host) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1))
     renderer.setSize(host.clientWidth || window.innerWidth, host.clientHeight || 800, false)
+    renderer.shadowMap.enabled = false
   }
+  if (keyLightRef) keyLightRef.castShadow = false
   if (scene) scene.environment = null
   if (galaxySprite) galaxySprite.visible = false
   if (nebulaDome) nebulaDome.visible = false
@@ -2369,7 +2639,7 @@ function onVisibilityChange() {
     resetPerfProbeWindow()
   } else if (visible) {
     startLoop()
-    if (qualityTier === 'high' && !runtimeLite && !perfProbeRaf) startPerfProbe()
+    if (qualityTier !== 'lite' && !runtimeLite && !perfProbeRaf) startPerfProbe()
   }
 }
 
@@ -2421,13 +2691,13 @@ onMounted(() => {
   }
 
   // 先渲染一帧再淡入，避免首帧闪烁；高清贴图与星云背景随后异步升级
-  renderer.render(scene, camera)
+  renderSceneNow()
   if (sceneMaterials && qualityTier !== 'lite') void upgradeHeroTextures(sceneMaterials)
   requestAnimationFrame(() => {
     ready.value = true
     emit('ready')
     startLoop()
-    if (qualityTier === 'high') startPerfProbe()
+    if (qualityTier !== 'lite') startPerfProbe()
   })
 })
 
@@ -2435,7 +2705,11 @@ onBeforeUnmount(() => {
   disposed = true
   stopLoop()
   stopPerfProbe()
+  disposeComposer()
+  disablePhysics()
   runtimeLite = false
+  runtimeReduced = false
+  keyLightRef = null
   qualityTier = 'high'
   constellationGroup = null
   frameIndex = 0

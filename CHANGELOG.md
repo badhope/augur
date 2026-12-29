@@ -2,9 +2,29 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v1.3.0**（2026-12-29）
+当前正式版本：**v1.3.1**（2026-12-29）
 
 ---
+
+## v1.3.1 · 亮色 3D 观星台回归、cannon-es 物理与三档真实渲染（2026-12-29）
+
+**3D 主视觉回归（亮暗双主题）**
+- 修复 v1.3.0 亮色主题把首页 3D 观星台替换为 2D 插画的问题：`HeroCosmos.vue` 在亮色与暗色下都异步加载真实 Three.js 场景 `HeroCosmos3D.vue`，删除 `hero-light.webp / hero-light-960.webp` 与 `hero-cosmos__light` 分支；仅 `prefers-reduced-motion`、无 WebGL 或上下文丢失时回退 3D 场景实拍图。
+- 重写 `light.css` 首页 Hero 段：桌面端 3D 舞台占右侧约 74% 宽度并带左侧宣纸渐隐遮罩，标题与问事入口保持可读；≤980px / ≤720px 切换为标题上方独立 3D 舞台（392px / 350px 高），宣纸 veil 在移动端隐藏；HUD「拖动观星 · 点击共鸣」在两种主题统一显示。
+
+**物理引擎（cannon-es 0.20.0）**
+- 引入 `cannon-es@0.20.0`：`CANNON.World`（gravity -9.4、SAPBroadphase）；檐角悬灯改为 0.46kg 球体刚体 + 静态锚点 `PointToPointConstraint`，按世界坐标与缩放计算摆长，风扰与点击共振走 `applyForce / applyImpulse`，由刚体位移反算灯臂姿态。
+- 浑天仪新增 1.4kg 飞轮刚体，点击与拖拽甩动施加真实角冲量，飞轮角速度（±24 rad/s 限幅）按比例驱动环带自转，角阻尼自然衰减；轻量档与运行期降级回退简化单摆与阻尼增益。
+
+**真实渲染与三档画质**
+- `heroQuality.ts` 扩展为 `ultra / high / lite` 三档并新增 GPU 分类：读取 WebGL 渲染器，区分独显 / 核显 / 软件渲染；省流、软件渲染、内存 ≤ 4GB 或核心 ≤ 4 为 `lite`；宽屏桌面 + 8GB+/8 线程+ + 独显（或未知 GPU 高分屏）为 `ultra`；其余为 `high`。
+- 超清档 `ultra`：Three.js 内置 `EffectComposer + RenderPass + UnrealBloomPass（strength 0.14 / radius 0.42 / threshold 1.15）+ OutputPass` HDR 泛光，2048 PCFSoft 实时阴影，2x DPR（窄屏 1.35x），3600 星点 / 46 亮星 / 230 轨道尘 / 4 流星，16x 各向异性，物理 + 完整 PBR/PMREM；线性 HDR 管线降曝光至 0.38 配平 ACES，避免金属环过曝泛白。
+- 高画质 `high`：1024 实时阴影、1.65x DPR、完整 PBR/PMREM 与物理，不含 Bloom；轻量 `lite`：低面数/半分辨率贴图、1x DPR、约 30fps、关闭物理/阴影/HD 贴图/PMREM。
+- 运行期自然降级：帧率探针连续 30 帧平均帧间隔 > 38ms 时，`ultra` 先降为 `high`（关闭 Bloom、阴影降至 1024、DPR 1.45x，保留物理与 PBR），仍不达标再降 `lite`（关闭物理/阴影/环境反射/次级特效并进入 30fps 节流）；降档同步更新 `dataset.quality / qualityReason` 与 `is-runtime-reduced / is-runtime-lite` 类名。
+
+**验证与发布**
+- 本地 Playwright 以设备画像注入实测：`ultra / high / lite` 三档、亮/暗主题、1440 桌面与 390 移动端均输出真实 3D canvas、0 pageerror / 0 console error、390 无横向溢出、HUD 提示正确；帧率探针模拟卡顿实测 `ultra → high → lite` 两段自动降档。
+- 文档与版本号同步至 v1.3.1；亮色 3D 首页实拍图更新到 `docs/assets/screenshots/home-light-desktop.jpg`。
 
 ## v1.3.0 · 亮色主题、知识图谱与重型交互整理（2026-12-29）
 
