@@ -9,18 +9,18 @@
 
 <p align="center">
   <a href="https://github.com/badhope/augur/actions/workflows/ci.yml"><img src="https://github.com/badhope/augur/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/badhope/augur/releases/tag/v1.3.0"><img src="https://img.shields.io/badge/version-1.3.0-c0392b" alt="version"></a>
+  <a href="https://github.com/badhope/augur/releases/tag/v1.3.1"><img src="https://img.shields.io/badge/version-1.3.1-c0392b" alt="version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2c6e49" alt="license"></a>
   <img src="https://img.shields.io/badge/Nuxt-4.x-00DC82" alt="Nuxt 4">
   <img src="https://img.shields.io/badge/Agent-Mastra-111827" alt="Mastra">
   <a href="https://augur.badhope.top"><img src="https://img.shields.io/badge/online-augur.badhope.top-d8b36b" alt="online"></a>
 </p>
 
-**当前版本：** `v1.3.0` · **运行环境：** Node.js ≥ 22.5 · **在线入口：** <https://augur.badhope.top>
+**当前版本：** `v1.3.1` · **运行环境：** Node.js ≥ 22.5 · **在线入口：** <https://augur.badhope.top>
 
 Augur 名字取自古罗马的「观兆者」。它把传统术数放回可核对、可讨论、可被证伪的位置：**盘面由确定性程序计算，观点由不同门派分别给出，引文逐字回到古籍原文，判断交给时间和应验簿检验。**
 
-- **亮色主题「宣纸青岚」**：首次访问默认亮色宣纸主题，顶部导航与移动抽屉可一键切换暗夜玄穹并记住偏好；亮色首页使用宣纸观星台插画，暗色首页仍是实时 Three.js 3D 观星台。
+- **明暗双主题 + 实时 3D 观星台**：首次访问默认亮色「宣纸青岚」，顶部导航与移动抽屉可一键切换暗色「玄穹观星台」并记住偏好；两种主题都加载真实 Three.js 3D 观星台（亮色为右侧宣纸渐隐舞台、移动端为标题上方舞台），不再用 2D 插画替代主视觉。
 - **知识图谱 `/graph`**：把 13 条词条、12 部古籍、三师与 7 篇方法论文章连成关系网络（35 节点 / 81 条关系）；基于 AntV G6，支持力导向/环形/同心/网格布局、搜索高亮、类型筛选、缩放/全屏、节点详情与 `?node=` 深链分享。
 - **确定性排盘**：子平八字、紫微斗数、梅花易数三套本地内核；真太阳时、节气月令、四柱十神、十二宫四化、本互变三卦与大运/大限时间轴都不经过模型。
 - **两师独立会诊**：每次问事由两位不同门派的先生各自按本门盘面与方法论作答，并排呈现分歧；未填生辰时只排可排之盘，缺盘席明确说明，不编造盘面。
@@ -31,7 +31,7 @@ Augur 名字取自古罗马的「观兆者」。它把传统术数放回可核�
 - **重型应用的小工具**：全局回到顶部（滚动进度环）、章节/文章阅读进度条、图谱与词条一键复制链接、三师榜与知识库直达知识图谱；个人中心的报告分享收进可展开菜单，界面保持分级展开。
 - **云端书架与笔记**：匿名书架仅存本机，登录后自动合并上云；章节页支持三色划线、写笔记、编辑与二次确认删除；`/library/notes` 跨书总览支持搜索、筛选、排序、导出 Markdown 与 1080px 摘录长图。
 - **报告分享**：只读分享链接不含出生信息，支持离屏 HTML 模板 + `modern-screenshot` 生成脱敏长图；同一盘追问最多 3 次，加密保存且不进公开分享。
-- **玄穹观星台 3D**：首页实时 Three.js 场景（古铜铭文浑天仪、太极日食、观星台、云海星河、PBR 贴图与环境反射、悬灯单摆/引力微粒/拖拽/星盘共鸣），按设备能力分档，低端自动进入轻量 WebGL，无 WebGL / 减少动态偏好回退实拍图。
+- **玄穹观星台 3D · 物理与三档真实渲染**：首页实时 Three.js 场景（古铜铭文浑天仪、太极日食、观星台、云海星河、2048px PBR 贴图与 PMREM 环境反射）；`cannon-es` 物理引擎驱动檐角悬灯单摆刚体与浑天仪飞轮角动量；按设备能力分 `ultra / high / lite` 三档——超清档带 HDR Bloom、2048 实时软阴影、2x DPR、物理与全量 PBR，高画质档带 1024 阴影与物理，轻量档低模 30fps；运行期帧率不足按 `ultra → high → lite` 自动降档，无 WebGL / 减少动态偏好回退 3D 实拍图。
 - **AI 会诊可选**：Mastra Agent 只做第三位整理者，支持主备模型回退、超时/空返回降级、工具步数与进程内观测；不配置模型、超时或报错时全站照常本地运行。
 
 ---
@@ -41,14 +41,14 @@ Augur 名字取自古罗马的「观兆者」。它把传统术数放回可核�
 | 首页 · 玄穹观星台 | 排盘 · 合盘对比 |
 | --- | --- |
 | ![首页](docs/assets/screenshots/home-desktop.jpg) | ![合盘对比](docs/assets/screenshots/chart-compare.jpg) |
-| **亮色首页 · 宣纸观星台** | **知识图谱 · 关系网络** |
+| **亮色首页 · 宣纸青岚 3D 观星台** | **知识图谱 · 关系网络** |
 | ![亮色首页](docs/assets/screenshots/home-light-desktop.jpg) | ![知识图谱](docs/assets/screenshots/graph-desktop.jpg) |
 | **典籍阅览室 · 原文阅读** | **我的笔记 · 跨书总览** |
 | ![典籍阅读](docs/assets/screenshots/library-reader.jpg) | ![我的笔记](docs/assets/screenshots/notes-desktop.jpg) |
 
 <p align="center">
   <img src="docs/assets/screenshots/home-mobile.jpg" width="300" alt="移动端首页">
-  <br><sub>移动端首页 · 轻量 WebGL / 减少动态偏好回退实拍图</sub>
+  <br><sub>移动端首页 · 标题上方 3D 观星台舞台（弱设备自动轻量/实拍回退）</sub>
 </p>
 
 ---
@@ -120,12 +120,12 @@ node apps/agent/dist/server.mjs   # 可选：启动 Agent
 ## 质量与验证
 
 ```bash
-npm run check        # typecheck + 边界门禁 + 353 条单测 + 内容门禁 + Web/Agent 构建
+npm run check        # typecheck + 边界门禁 + 355 条单测 + 内容门禁 + Web/Agent 构建
 npm run eval -w @augur/agent   # Agent harness 离线评测 7 例
 npm run smoke        # 部署后冒烟（默认 http://127.0.0.1:3000）
 ```
 
-- 单测：**353 条**（core 221 / web 106 / agent 26），CI 必需检查 `Type check & build`。
+- 单测：**355 条**（core 221 / web 108 / agent 26），CI 必需检查 `Type check & build`。
 - 边界门禁：客户端越权、机器人/IM 渠道回流、硬编码密钥、安全网关位置、版本号与文档版本一致性。
 - 内容门禁：每篇文章汉字数、二级标题、引用、边界表达与禁用词检查。
 - 体验层：全字库霞鹜文楷（34,715 字形）、`motion-v` 弹簧动效、`vue-sonner` 轻提示队列、`@number-flow/vue` 数字滚动、原生 View Transitions 页面过渡；`@vueuse/core` 接管组件事件与防抖。
@@ -139,7 +139,7 @@ npm run smoke        # 部署后冒烟（默认 http://127.0.0.1:3000）
 - [docs/PLATFORM.md](./docs/PLATFORM.md) — 架构、页面、数据、安全、缓存、SEO 与部署
 - [docs/PRODUCT-AUDIT.md](./docs/PRODUCT-AUDIT.md) — 最终产品能力矩阵、边界与收尾结论
 - [docs/QUALITY-AUDIT.md](./docs/QUALITY-AUDIT.md) — v0.16.0 全仓审计、v1.0.0 收尾复验与 v1.1.0 生态替换复验
-- [docs/ECOSYSTEM-AUDIT.md](./docs/ECOSYSTEM-AUDIT.md) — v1.1.0 全模块生态替换、v1.2.0 体验层升级、v1.3.0 图谱与主题生态矩阵
+- [docs/ECOSYSTEM-AUDIT.md](./docs/ECOSYSTEM-AUDIT.md) — v1.1.0 全模块生态替换、v1.2.0 体验层升级、v1.3.0 图谱与主题生态矩阵、v1.3.1 物理引擎与后处理渲染
 - [CHANGELOG.md](./CHANGELOG.md) — 完整版本沿革
 
 Augur 不承诺「必应验」「100% 准确」，不提供医疗诊断、法律意见或投资建议；涉及自伤 / 他伤的问题直接阻断并给出求助渠道。所有术数内容仅供传统文化研究、阅读与个人反思，不能预测未来，也不能替代你基于现实信息的判断。

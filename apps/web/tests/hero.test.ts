@@ -22,6 +22,11 @@ describe('首页主视觉只保留新 3D 场景（v0.3.1）', () => {
     expect(source).not.toContain('hero-cosmos__dust')
     expect(source).toContain("import('./HeroCosmos3D.vue')")
     expect(source).toContain('/images/hero-3d-fallback')
+    // v1.3.1：亮暗双主题都走实时 3D，不再有亮色 2D 插画分支
+    expect(source).not.toContain('hero-light')
+    expect(source).not.toContain('hero-cosmos__light')
+    expect(existsSync(resolve(root, 'public/images/hero/hero-light.webp'))).toBe(false)
+    expect(existsSync(resolve(root, 'public/images/hero/hero-light-960.webp'))).toBe(false)
     for (const file of ['hero-3d-fallback.avif', 'hero-3d-fallback.webp', 'hero-3d-fallback-960.avif', 'hero-3d-fallback-960.webp']) {
       expect(existsSync(resolve(root, 'public/images', file)), file).toBe(true)
     }
@@ -75,6 +80,10 @@ describe('观星台高清材质、背景与物理交互（v0.5.0）', () => {
     expect(page).toContain('hero-sky-rail')
     expect(page).toContain('today.ganzhi.solarTerm')
     expect(source).toContain('WUXING_RIM_ACCENT')
+    // v1.3.1：cannon-es 物理世界、HDR 后处理与实时阴影
+    for (const token of ['CANNON.World', 'PointToPointConstraint', 'EffectComposer', 'UnrealBloomPass', 'PCFSoftShadowMap', 'applyRuntimeReduced']) {
+      expect(source, token).toContain(token)
+    }
     const css = readFileSync(resolve(root, 'app/assets/css/xuanqiong.css'), 'utf8')
     expect(css).toContain('.hero-sky-rail')
     expect(css).toContain('prefers-reduced-motion')

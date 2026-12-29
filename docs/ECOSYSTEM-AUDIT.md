@@ -144,7 +144,7 @@
 | --- | --- | --- | --- |
 | 知识图谱画布 | 无图谱能力 | `@antv/g6@^5.1.1`（Canvas 渲染、内置 d3-force/circular/concentric/grid 布局、drag-canvas/zoom-canvas/drag-element 行为、focusElement/fitView/setElementState） | `/graph` 35 节点 / 81 边；四布局切换、缩放、适应、全屏、点击选中高亮邻居与详情面板；关闭布局动画后同步布局并稳定适配画布，0 pageerror |
 | 亮色主题切换 | 暗色硬编码、无亮色入口 | `useTheme` + `localStorage` + 首帧内联脚本；`theme-dark.css` 全量 `html[data-theme='dark']` 作用域化；`light.css` 宣纸化覆盖 | 默认亮色、切换暗色并刷新持久化；亮色首页、笔记、阅读、合盘、时间轴、隐私卡片与图表组件视觉复核 |
-| 首页亮色主视觉 | 亮色仍加载/露出暗色 3D 场景 | 宣纸观星台插画（`image_gen` 生成后本地化为 `hero-light.webp / hero-light-960.webp`）+ `<picture>` 自适应 | 亮色首页不加载 Three 分包，插画清晰、文字对比度达标；暗色仍加载实时 3D |
+| 首页亮色主视觉（v1.3.1 更正） | v1.3.0 曾用宣纸观星台 2D 插画替代亮色 3D；用户反馈 3D 消失 | **移除 2D 插画与 `hero-light*` 资源，亮暗双主题统一加载真实 Three.js 3D**，`light.css` 用右侧宣纸渐隐舞台 + 移动端顶部舞台排版；配套 `cannon-es@0.20.0`（物理引擎）与 Three.js 内置后处理（`EffectComposer / RenderPass / UnrealBloomPass / OutputPass`）及实时阴影 | 亮色/暗色、1440/390 均真实 3D canvas、0 error、390 无溢出；`ultra/high/lite` 三档与卡顿自动降档实测通过 |
 | 小工具 | 无回到顶部/阅读进度/复制链接 | `@vueuse/core` 的 `useWindowScroll`/`useWindowSize` + Lucide 图标 + `useAppToast` | 回到顶部进度环、章节/文章阅读进度条、图谱/词条复制链接；减少动态偏好下退化无动画 |
 | 按钮分级收纳 | 个人中心每条问事记录并排 3 个按钮 | 原生 `<details>` 展开菜单 + CSS 弹出层 | 可见操作从 3 个降为「查看报告」+「分享 ▾」，展开后提供生成/复制链接与停止分享 |
 | 图谱数据层 | 关系散落在词条/书目/文章里 | `packages/shared/src/graph.ts` 类型契约 + `server/utils/knowledge-graph.ts` 由真实底座数据组装 | 单测 `knowledge-graph.test.ts` 校验节点/边唯一、无悬空边、无孤立节点与关键关系；smoke 验证接口输出 |
