@@ -28,12 +28,20 @@ export const BirthSchema = z.object({
 })
 
 export const ReadingCreateSchema = z.object({
-  question: z.string().trim().min(2, '问题至少写两个字').max(600, '问题请控制在 600 字以内'),
+  question: z.string().trim().min(2, '问题至少写两个字').max(4000, '问题请控制在 4000 字以内（可完整粘贴背景与约束）'),
   domain: z.enum(DOMAIN_IDS).default('general'),
   birth: BirthSchema.optional(),
 })
 
 export type ReadingCreateInput = z.infer<typeof ReadingCreateSchema>
+
+/** AI 流式会诊：在问事基础上可附带补充上下文（追问、背景说明等），完整送入模型 */
+export const ConsultStreamSchema = ReadingCreateSchema.extend({
+  context: z.string().trim().max(4000, '补充上下文请控制在 4000 字以内').optional(),
+  askedAt: z.number().int().positive().optional(),
+})
+
+export type ConsultStreamInput = z.infer<typeof ConsultStreamSchema>
 
 export const ChartBaziSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -156,7 +164,7 @@ export const ProfileSaveSchema = z.object({
 
 /** 同一份报告内的追问：沿用原盘与两位先生，只换问题 */
 export const FollowUpCreateSchema = z.object({
-  question: z.string().trim().min(2, '追问至少写两个字').max(200, '追问请控制在 200 字以内'),
+  question: z.string().trim().min(2, '追问至少写两个字').max(1000, '追问请控制在 1000 字以内'),
   domain: z.enum(DOMAIN_IDS).optional(),
 })
 

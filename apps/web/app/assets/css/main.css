@@ -2318,6 +2318,254 @@ ol {
   font-style: normal;
 }
 
+/* ── AI 流式会诊（第三位会诊者） ───────────────────────────── */
+.ai-consult-body {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.ai-consult-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.ai-status-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+.ai-consult-status.is-live .ai-status-dot {
+  background: var(--red);
+  animation: aiConsultPulse 1.4s ease-out infinite;
+}
+
+.ai-consult-status.is-error {
+  border-color: rgba(192, 57, 43, 0.32);
+}
+
+.ai-status-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ink-soft);
+}
+
+.ai-status-copy strong {
+  font-family: var(--font-serif);
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.ai-status-elapsed {
+  flex: none;
+  margin-left: auto;
+  padding-top: 3px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--red-deep);
+}
+
+.ai-thinking {
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.ai-thinking summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  font-size: 13.5px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  list-style: none;
+}
+
+.ai-thinking summary::-webkit-details-marker {
+  display: none;
+}
+
+.ai-thinking summary strong {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--gold-deep);
+}
+
+.ai-thinking summary em {
+  font-style: normal;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.ai-thinking-body {
+  display: grid;
+  gap: 8px;
+  padding: 0 14px 12px;
+}
+
+.ai-thinking-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.ai-tool-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-tool-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: var(--card-strong);
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.ai-tool-list li em {
+  font-style: normal;
+  color: var(--muted);
+}
+
+.ai-tool-list li.is-done em {
+  color: var(--jade-deep);
+}
+
+.ai-tool-list li.is-error em {
+  color: var(--red-deep);
+}
+
+.ai-consult-answer {
+  font-size: 16.5px;
+  line-height: 1.9;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.ai-consult-answer h1,
+.ai-consult-answer h2 {
+  margin: 24px 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line-soft);
+  font-family: var(--font-serif);
+  font-size: 22px;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.ai-consult-answer h1:first-child,
+.ai-consult-answer h2:first-child {
+  margin-top: 0;
+}
+
+.ai-consult-answer h3 {
+  margin: 18px 0 6px;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  color: var(--ink);
+}
+
+.ai-consult-answer p {
+  margin: 10px 0;
+}
+
+.ai-consult-answer ul,
+.ai-consult-answer ol {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+  padding-left: 1.4em;
+}
+
+.ai-consult-answer li {
+  line-height: 1.85;
+}
+
+.ai-consult-answer blockquote {
+  margin: 12px 0;
+  padding: 9px 14px;
+  border-left: 3px solid var(--jade);
+  border-radius: 0 10px 10px 0;
+  background: var(--jade-soft);
+  color: var(--ink-soft);
+}
+
+.ai-consult-answer a {
+  color: var(--red-deep);
+  text-decoration: underline;
+}
+
+.ai-consult-fallback {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.ai-consult-fallback p {
+  margin: 0;
+}
+
+@keyframes aiConsultPulse {
+  0% { box-shadow: 0 0 0 0 rgba(192, 57, 43, 0.35); }
+  70% { box-shadow: 0 0 0 7px rgba(192, 57, 43, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(192, 57, 43, 0); }
+}
+
+@media (max-width: 640px) {
+  .ai-consult-status {
+    flex-wrap: wrap;
+    padding: 12px 13px;
+  }
+
+  .ai-status-elapsed {
+    margin-left: 21px;
+  }
+
+  .ai-consult-answer {
+    font-size: 16px;
+    line-height: 1.85;
+  }
+
+  .ai-consult-answer h2 {
+    font-size: 20px;
+  }
+
+  .ai-thinking summary {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+}
+
 @media (max-width: 640px) {
   .agent-box {
     padding: 22px 18px;

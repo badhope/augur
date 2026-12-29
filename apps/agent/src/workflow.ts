@@ -36,10 +36,11 @@ const PassageSchema = z.object({
 })
 
 export const ConsultInputSchema = z.object({
-  question: z.string().trim().min(2, '问题至少写两个字').max(600, '问题请控制在 600 字以内'),
+  question: z.string().trim().min(2, '问题至少写两个字').max(4000, '问题请控制在 4000 字以内'),
   domain: DomainSchema.default('general'),
   birth: BirthSchema.optional(),
   askedAt: z.number().int().positive().optional(),
+  context: z.string().trim().max(4000, '补充上下文请控制在 4000 字以内').optional(),
 })
 export type ConsultInput = z.infer<typeof ConsultInputSchema>
 
@@ -62,6 +63,7 @@ const PreparedSchema = z.object({
   masterA: MasterSchema,
   masterB: MasterSchema,
   passages: z.array(PassageSchema),
+  context: z.string().optional(),
 })
 
 const ConsultedSchema = z.object({
@@ -70,6 +72,7 @@ const ConsultedSchema = z.object({
   masterB: MasterSchema,
   passages: z.array(PassageSchema),
   match: z.any(),
+  context: z.string().optional(),
 })
 
 const AttemptSchema = z.object({
@@ -177,6 +180,7 @@ const prepareStep = createStep({
       masterA,
       masterB,
       passages,
+      ...(inputData.context ? { context: inputData.context } : {}),
     }
   },
 })
@@ -200,6 +204,7 @@ const consultStep = createStep({
       masterB: inputData.masterB,
       passages: inputData.passages,
       match,
+      ...(inputData.context ? { context: inputData.context } : {}),
     }
   },
 })
@@ -244,8 +249,10 @@ const advisorStep = createStep({
       const brief =
         answerBrief?.map((item) => `【${item.masterId} 的回答摘要】\n${item.text.slice(0, 1400)}`).join('\n\n') ??
         '本次没有可用的回答摘要。'
+      const contextBlock = inputData.context ? `用户补充上下文：\n${inputData.context}` : ''
       const prompt = [
         `用户问题：${inputData.request.question}`,
+        ...(contextBlock ? [contextBlock] : []),
         `领域：${inputData.request.domain}`,
         `可核对的古籍片段：\n${passagesForPrompt(passages)}`,
         brief,

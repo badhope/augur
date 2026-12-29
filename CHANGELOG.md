@@ -2,9 +2,25 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v1.4.1**（2026-12-29）
+当前正式版本：**v1.5.0**（2026-12-29）
 
 ---
+
+## v1.5.0 · 真正会思考的流式 AI 会诊与输入上限扩容（2026-12-29）
+
+**问题修复：完整上下文不再被吞**
+- 首页 `/` 与问事页 `/divine` 问题输入上限由 600 字扩到 **4000 字**（`ReadingCreateSchema` 与 `ConsultStreamSchema` 同步，计数 `x / 4000`）；报告页追问由 200 字扩到 **1000 字**（`FollowUpCreateSchema`）；模型提示词明确要求逐条纳入用户给出的时间、约束与已尝试做法，不吞上下文。
+
+**AI 会诊升级为自动流式思考会诊**
+- 新建 `apps/agent/src/stream.ts`：`POST /api/consult/stream` 以 NDJSON 流返回 `status / meta / thinking / tool / phase / delta / reset / done / error` 事件；先做安全网关与确定性排盘/两师/古籍检索，再由按主备模型计划创建的专用 Mastra Agent（4 个只读工具，最多 3 次工具调用）在内部真实思考，输出 450–900 字四段 Markdown（处境判断 / 两师分歧与我的取舍 / 接下来可以做的 / 需要时间验证的）。
+- **思考隐藏但可见**：`reasoning-delta/reasoning` 只累计字数并每 60 字上报 `thinking{chars}`，绝不把原始推理文本发往前端；`<details>` 折叠区展示「思考过程与工具步骤」、隐藏推理字数、工具调用完成状态与耗时。
+- **流式与回退**：`text-delta` 逐段输出 Markdown 并由前端淡入渲染；主模型中途失败先发 `reset` 清屏再切备用模型，`done` 上报模型、耗时、隐藏字数、工具次数、步骤、tokens 与古籍数；全部候选失败或未配置模型时返回本地规则整理/错误提示，页面保留两师确定性报告，可点「重新会诊」重试；同一标签页会话用 `sessionStorage` 缓存结果，刷新不重复请求模型。
+- **Web 代理**：新增 `apps/web/server/api/consult/stream.post.ts`，经 `AUGUR_AGENT_URL` 转发流并回传 `application/x-ndjson; charset=utf-8`、`cache-control: no-cache, no-transform`、`x-accel-buffering: no`，上游 JSON 错误转标准错误包；客户端断开时中止上游请求。
+- **报告页 UI**：新增 `#ai-consult` 章节并紧邻「两师会诊」前（目录同步），进入报告自动启动；状态条显示 准备 / 深度思考 / 流式输出 / 会诊完成（模型、耗时、隐藏字数、工具次数、古籍数），正文用现有 Markdown 渲染器排版并适配亮暗主题与移动端；旧「请求 AI 会诊补充」按钮与短要点区块移除。
+
+**验收与文档**
+- 新增 `apps/agent/tests/stream.test.ts` 4 例：无模型本地整理且保留上下文、推理原文不泄露且上报隐藏字数/工具事件、主模型中途失败 `reset` 后备用模型接管、全部失败返回错误事件；`app.test.ts` 新增流式接口 2 例（NDJSON 本地流、输入校验与安全阻断 422）；Web 平台测试同步 4000/1000 边界与 `ConsultStreamSchema` 上下文校验。
+- `npm run check` 通过 **364 tests（core 221 / web 111 / agent 32）** + typecheck/边界/内容/build；版本统一 `v1.5.0`，README/PLATFORM/PRODUCT-AUDIT/QUALITY-AUDIT/服务页脚/关于页/banner 同步。
 
 ## v1.4.1 · 全站效果巡检与打磨（2026-12-29）
 
