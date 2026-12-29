@@ -21,7 +21,7 @@ app.get('/health', (c) => {
   return c.json({
     ok: true,
     service: 'augur-agent',
-    version: '1.7.1',
+    version: '1.8.0',
     mode: ready ? 'mastra' : 'local',
     model: ready ? agentModelId : null,
     models,
@@ -38,7 +38,7 @@ app.get('/api/harness/metrics', (c) => {
     ok: true,
     data: {
       service: 'augur-agent',
-      version: '1.7.1',
+      version: '1.8.0',
       modelPlan: getAdvisorModelIds(),
       tools: listConsultToolIds(),
       maxSteps: resolveAgentMaxSteps(),
@@ -197,7 +197,12 @@ app.post('/api/consult/ui', async (c) => {
     ...(context ? { context } : {}),
     ...(typeof askedAt === 'number' ? { askedAt } : {}),
   }
-  return createConsultUiResponse(input, { signal: c.req.raw.signal, ...(followUp ? { followUp } : {}) })
+  const preferredModel = typeof parsed.data.model === 'string' ? parsed.data.model.trim() : ''
+  return createConsultUiResponse(input, {
+    signal: c.req.raw.signal,
+    ...(followUp ? { followUp } : {}),
+    ...(preferredModel ? { preferredModel } : {}),
+  })
 })
 
 app.notFound((c) => c.json({ ok: false, code: 'NOT_FOUND', message: '接口不存在' }, 404))

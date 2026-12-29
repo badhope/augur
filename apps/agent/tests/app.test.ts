@@ -18,7 +18,7 @@ describe('Augur AI 会诊模块 HTTP 接口', () => {
     }
     expect(body.ok).toBe(true)
     expect(body.service).toBe('augur-agent')
-    expect(body.version).toBe('1.7.1')
+    expect(body.version).toBe('1.8.0')
     expect(['local', 'mastra']).toContain(body.mode)
     expect(Array.isArray(body.models)).toBe(true)
     expect(body.fallbackCount).toBe(Math.max(0, body.models.length - 1))
@@ -112,6 +112,21 @@ describe('Augur AI 会诊模块 HTTP 接口', () => {
     expect(body).toContain('"type":"text-delta"')
     expect(body).toContain('"type":"data-consult-done"')
     expect(body).toContain('半年毕业')
+  })
+
+  it('UIMessage Stream 接口接受模型偏好字段并在 meta 中回显', async () => {
+    const res = await app.request('/api/consult/ui', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        question: '最近在考虑要不要换个方向发展？',
+        domain: 'career',
+        model: 'openai/preferred-model',
+      }),
+    })
+    expect(res.status).toBe(200)
+    const body = await res.text()
+    expect(body).toContain('"preferredModel":"openai/preferred-model"')
   })
 
   it('UIMessage Stream 接口支持多轮 AI 追问并返回 followup 证据', async () => {

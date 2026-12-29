@@ -38,6 +38,7 @@ export type ConsultUiDataTypes = {
     masterB?: string
     passageCount?: number
     configuredModels?: string[]
+    preferredModel?: string | null
   }
   'consult-reset': { message: string }
   'consult-done': ConsultDoneData
@@ -197,6 +198,7 @@ export function createConsultUiStream(
               ...(typeof ev.masterB === 'string' ? { masterB: ev.masterB } : {}),
               ...(typeof ev.passageCount === 'number' ? { passageCount: ev.passageCount } : {}),
               ...(Array.isArray(ev.configuredModels) ? { configuredModels: ev.configuredModels.map(String) } : {}),
+              preferredModel: options.preferredModel ?? null,
             },
             transient: true,
           } as never)

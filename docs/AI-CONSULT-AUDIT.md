@@ -50,3 +50,14 @@
   - 只读工具不需要人工审批卡（`recipe-tool-approval`/CopilotKit human-in-the-loop）——Augur 当前 4 个工具均为确定性只读查询，无付费/写操作；未来若加入写操作（生成推送/回填应验计划）再引入审批。
 
 - **v1.7.1 增补**：`.agent-box` 使用 `overflow: clip` 避免装饰环造成的横向可滚动区域在点击/聚焦后裁切会诊内容（`ai-consult.test.ts` 第 7 条防回归）。
+
+## 4. v1.8.0 超集覆盖矩阵（继续学习不照搬）
+
+| 参考项目 | 借鉴的交互/结构 | Augur v1.8.0 落地 | 超出项 |
+| --- | --- | --- | --- |
+| taibu（AGPL 只参考结构与交互，不复制代码） | QuoteSelection/MessageQuotes 选中引用；ConversationExportDialog 导出弹窗；JumpToLatest 回到最新 | `AiQuoteSelection.vue` 选区浮钮 + Markdown 引用块 + 气泡引用卡片；`AiConsultExportDialog.vue` 导出 Markdown/JSON 弹窗；固定「回到最新」浮钮（移动端错开回到顶部） | 引用自动截断/上限保护与正文拆分；导出可选是否含工具参数/证据、隐藏推理永不导出、北京时间文件名、JSON schema；公开只读分享仍不含 AI 对话 |
+| nuxt-chat-vue（MIT） | MessageActions 复制/点赞/点踩；DictateButton 语音输入 | 每条助手回答（历史+最新）均有「复制 / 有用 / 需要改进」；`AiDictateButton.vue` 原生 Web Speech API 中文语音输入 | 反馈服务端加密持久化 + 跨标签恢复 + 账号导出；语音结果 1000 字上限保护与不支持浏览器自动隐藏 |
+| vercel-chatbot（Apache-2.0） | model-selector 模型选择；conversation/suggestion 交互 | 追问区模型下拉（自动/具体候选）+ `/api/consult/models` + 请求 `model` + `preferredModel` meta | 模型只重排候选顺序，失败仍自动回退其余候选；选择存 localStorage；模型列表实时取自 agent `/health` |
+| assistant-ui / iztro / mingyu / copilotkit / ag-ui 等 | branch picker、工具审批、证据层、生成式 UI | 保留 v1.6/v1.7 的部件化 UI、证据清单、多轮追问与持久化；本轮补齐导出/引用/语音/反馈 | 只读工具仍不需要人工审批；隐藏推理不发送也不导出 |
+
+**仍为 P2 的边界（如实记录）**：`@mastra/ai-sdk` 官方 `handleChatStream` 直连评估；`@assistant-ui/vue`（0.0.10 早期）/`@copilotkit/vue`（重 peer）不引入生产依赖；回答分支版本切换（branch picker）；共享会话链接（涉及 AI 对话隐私，默认不开放）。

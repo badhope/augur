@@ -2,9 +2,19 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v1.7.1**（2026-12-30）
+当前正式版本：**v1.8.0**（2026-12-30）
 
 ---
+
+## v1.8.0 · AI 会诊超集补全：引用追问、模型偏好、反馈持久化、导出与回到最新（2026-12-30）
+
+- **选中引用追问（参考 taibu QuoteSelection/MessageQuotes）**：新增 `AiQuoteSelection.vue`，选中 AI 回答中的文字后浮出「引用追问」按钮；以 Markdown 引用块追加到 1000 字追问输入框（超限自动缩短/提示），追问气泡单独渲染引用卡片与正文；`extractQuotedFollowup` / `appendConsultQuote` 纯函数单测覆盖。
+- **模型偏好选择（参考 vercel-chatbot model-selector）**：新增 `GET /api/consult/models` 只读代理 apps/agent `/health`（不可用返回空列表）；`ConsultUiRequestSchema` 增加 `model` 字段；`stream.ts` 新增 `orderStreamAgents` 仅重排候选顺序、失败仍回退，meta 记录 `preferredModel`；报告页追问区新增模型下拉（自动/具体候选），选择持久化到 localStorage 并随请求发送。
+- **反馈点赞/点踩并服务端持久化（参考 nuxt-chat-vue MessageActions）**：`ReadingAiConsultSaveSchema` 增加 `feedback`（最多 80 条 up/down）；`ai_consults` 加密 payload 保存 `{messages, feedback}`；`GET/PUT /api/readings/:id/ai-consult`、本机缓存、账号导出同步支持；最新回答与每条历史回答都有「复制 / 有用 / 需要改进」操作条（历史轮紧凑版），投票状态 `aria-pressed` 与高亮可见，刷新/跨标签页从服务端恢复。
+- **导出会诊记录（参考 taibu ConversationExportDialog）**：新增 `AiConsultExportDialog.vue` 与 `utils/aiConsultExport.ts`——可勾选是否包含工具调用参数/复核结果与证据上下文；支持下载 Markdown、下载 JSON、复制 Markdown；文件名按北京时间 `augur-ai-consult-YYYY-MM-DD.md/.json`；隐藏推理永不进入导出；公开只读分享仍不含 AI 对话。
+- **语音输入追问（参考 nuxt-chat-vue DictateButton）**：新增 `AiDictateButton.vue`，使用浏览器 Web Speech API（zh-CN、零依赖），不支持自动隐藏，录音态可停止，识别结果追加到追问框并限制 1000 字。
+- **回到最新（参考 taibu JumpToLatest）**：AI 会诊区域长内容且最新内容在视口下方时出现「回到最新」浮钮（移动端与回到顶部错开），点击滚到追问区底部；补充 `AiMessageActions` 反馈/紧凑模式与预览样式。
+- **测试/门禁**：新增 agent `orderStreamAgents`/preferredModel 测试 2 例 + app model meta 测试 1 例；web `ai-consult.test.ts` 新增引用/导出/schema 5 例；`npm run check` 通过 **390 tests（core 221 / web 123 / agent 46）**+typecheck/边界/内容/build；版本统一 `1.8.0`；README/PLATFORM/PRODUCT-AUDIT/QUALITY-AUDIT 第 19 节/AI-CONSULT-AUDIT 第 4 节同步。
 
 ## v1.7.1 · 修复 AI 会诊容器被装饰光环横向滚动裁切（2026-12-30）
 

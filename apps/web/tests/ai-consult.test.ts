@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { consultToolLabel, parseConsultError, sliceConsultPartsAfterReset } from '../app/utils/aiConsult'
+import { appendConsultQuote, consultToolLabel, extractQuotedFollowup, normalizeConsultQuote, parseConsultError, sliceConsultPartsAfterReset } from '../app/utils/aiConsult'
+import { aiConsultExportFilename, buildAiConsultExportJson, buildAiConsultExportMarkdown, type ConsultExportMessage } from '../app/utils/aiConsultExport'
 import { ConsultUiRequestSchema, ReadingAiConsultSaveSchema } from '../../../packages/shared/src/index'
 
 const mainCssPath = fileURLToPath(new URL('../app/assets/css/main.css', import.meta.url))
@@ -63,6 +64,8 @@ describe('AI 会诊多轮请求与服务端保存契约', () => {
       trigger: 'submit-message',
     })
     expect(parsed.success).toBe(true)
+    expect(ConsultUiRequestSchema.safeParse({ question: '够长的问题', domain: 'career', model: 'openai/deepseek-v4.1-flash-OR' }).success).toBe(true)
+    expect(ConsultUiRequestSchema.safeParse({ question: '够长的问题', domain: 'career', model: 'x'.repeat(121) }).success).toBe(false)
     expect(ConsultUiRequestSchema.safeParse({ question: '够长的问题', domain: 'career', messages: [{ id: 'x', role: 'invalid', parts: [] }] }).success).toBe(false)
   })
 
@@ -71,6 +74,9 @@ describe('AI 会诊多轮请求与服务端保存契约', () => {
     expect(ReadingAiConsultSaveSchema.safeParse({ messages: [{ id: 'a1', role: 'assistant', parts: [{ type: 'text', text: 'answer' }] }] }).success).toBe(true)
     expect(ReadingAiConsultSaveSchema.safeParse({ messages: [{ id: '', role: 'assistant', parts: [] }] }).success).toBe(false)
     expect(ReadingAiConsultSaveSchema.safeParse({ messages: Array.from({ length: 81 }, (_, i) => ({ id: `m${i}`, role: 'user', parts: [] })) }).success).toBe(false)
+    expect(ReadingAiConsultSaveSchema.safeParse({ messages: [], feedback: { 'a1': 'up', 'a2': 'down' } }).success).toBe(true)
+    expect(ReadingAiConsultSaveSchema.safeParse({ messages: [], feedback: { 'a1': 'meh' } }).success).toBe(false)
+    expect(ReadingAiConsultSaveSchema.safeParse({ messages: [], feedback: Object.fromEntries(Array.from({ length: 81 }, (_, i) => [`m${i}`, 'up'])) }).success).toBe(false)
   })
 })
 
@@ -79,5 +85,92 @@ describe('AI 会诊容器滚动稳定性', () => {
     const css = readFileSync(mainCssPath, 'utf8')
     const block = css.match(/\.agent-box\s*\{[^}]*\}/)?.[0] ?? ''
     expect(block).toContain('overflow: clip')
+  })
+})
+
+describe('选中引用追问与导出记录', () => {
+  it('normalizeConsultQuote 清洗空白并在 300 字处截断', () => {
+    expect(normalizeConsultQuote('  第一行  \n\n  第二行\t')).toBe('第一行\n第二行')
+    const long = normalizeConsultQuote('字'.repeat(400))
+    expect(long).toHaveLength(300)
+    expect(long.endsWith('…')).toBe(true)
+  })
+
+  it('appendConsultQuote 生成 Markdown 引用块，超 1000 字自动缩短或拒绝', () => {
+    expect(appendConsultQuote('', '先核对盘面事实。')).toBe('> 先核对盘面事实。')
+    expect(appendConsultQuote('那下一步呢？', '第一行\n第二行')).toBe('那下一步呢？\n\n> 第一行\n> 第二行')
+    const full = '问'.repeat(980)
+    const shortened = appendConsultQuote(full, '这是一段很长的引用内容'.repeat(20), 1000)
+    expect(shortened).not.toBeNull()
+    expect(shortened!.length).toBeLessThanOrEqual(1000)
+    expect(shortened!.startsWith(full)).toBe(true)
+    expect(shortened).toContain('> ')
+    expect(appendConsultQuote('问'.repeat(999), '引用', 1000)).toBeNull()
+    expect(appendConsultQuote('', '   ', 1000)).toBe('')
+  })
+
+  it('extractQuotedFollowup 拆出多段引用与正文', () => {
+    expect(extractQuotedFollowup('> 引用一\n> 续行\n\n我的问题\n还有第二行')).toEqual({
+      quotes: ['引用一\n续行'],
+      body: '我的问题\n还有第二行',
+    })
+    expect(extractQuotedFollowup('> 第一段\n\n> 第二段')).toEqual({ quotes: ['第一段', '第二段'], body: '' })
+    expect(extractQuotedFollowup('普通追问')).toEqual({ quotes: [], body: '普通追问' })
+  })
+
+  const messages: ConsultExportMessage[] = [
+    { role: 'user', text: '今年适不适合换工作？' },
+    {
+      role: 'assistant',
+      text: '## 处境判断\n先稳住再图变化。',
+      meta: { mode: 'mastra', model: 'openai/deepseek-v4.1-flash-OR', durationMs: 6600, toolCalls: ['calculate-bazi'], passageCount: 2, fallbackUsed: false },
+      tools: [{ name: 'calculate-bazi', label: '复核子平八字', state: 'output-available', input: { date: '1995-08-16' }, output: { summary: '己土日主' } }],
+      evidence: { mode: 'initial', evidence: { facts: [{ title: '四柱', summary: '乙亥 甲申 己卯 辛未' }], passages: [{ book: '滴天髓', loc: '通神论', text: '刚柔之道' }] }, budget: { totalChars: 1200, estimatedTokens: 900 } },
+      feedback: 'up',
+    },
+    { role: 'user', text: '> 先稳住再图变化。\n\n那第一步先做什么？' },
+    { role: 'assistant', text: '先做可逆的小步验证。', meta: { mode: 'local', model: null, durationMs: 0 } },
+  ]
+
+  it('buildAiConsultExportMarkdown：默认只导出问答与反馈，勾选细节才带工具与证据', () => {
+    const plain = buildAiConsultExportMarkdown(messages, { question: '今年适不适合换工作？', exportedAt: '2026-12-30T02:00:00Z' })
+    expect(plain).toContain('# Augur AI 会诊记录')
+    expect(plain).toContain('- 原问题：今年适不适合换工作？')
+    expect(plain).toContain('## 你的追问')
+    expect(plain).toContain('> 引用会诊原文：先稳住再图变化。')
+    expect(plain).toContain('那第一步先做什么？')
+    expect(plain).toContain('deepseek-v4.1-flash-OR')
+    expect(plain).toContain('用时 6.6s')
+    expect(plain).toContain('**我的反馈**：有用')
+    expect(plain).not.toContain('工具调用与复核结果')
+    expect(plain).not.toContain('"date": "1995-08-16"')
+    expect(plain).not.toContain('本次证据与上下文')
+    const detailed = buildAiConsultExportMarkdown(messages, { question: '今年适不适合换工作？', includeDetails: true })
+    expect(detailed).toContain('### 工具调用与复核结果')
+    expect(detailed).toContain('复核子平八字（calculate-bazi）')
+    expect(detailed).toContain('"date": "1995-08-16"')
+    expect(detailed).toContain('己土日主')
+    expect(detailed).toContain('### 本次证据与上下文')
+    expect(detailed).toContain('乙亥 甲申 己卯 辛未')
+    expect(detailed).toContain('《滴天髓》')
+    expect(detailed).toContain('约 900 tokens')
+  })
+
+  it('buildAiConsultExportJson 输出结构化 schema，按开关裁剪细节', () => {
+    const plain = JSON.parse(buildAiConsultExportJson(messages, { question: '今年适不适合换工作？', exportedAt: '2026-12-30T02:00:00Z' })) as any
+    expect(plain.schema).toBe('augur.ai-consult.export.v1')
+    expect(plain.question).toBe('今年适不适合换工作？')
+    expect(plain.messages).toHaveLength(4)
+    expect(plain.messages[1].feedback).toBe('up')
+    expect(plain.messages[1].tools).toBeUndefined()
+    expect(plain.messages[1].evidence).toBeUndefined()
+    expect(plain.messages[1].meta).toBeUndefined()
+    const detailed = JSON.parse(buildAiConsultExportJson(messages, { question: '今年适不适合换工作？', includeDetails: true })) as any
+    expect(detailed.includeDetails).toBe(true)
+    expect(detailed.messages[1].meta.model).toBe('openai/deepseek-v4.1-flash-OR')
+    expect(detailed.messages[1].tools[0].input.date).toBe('1995-08-16')
+    expect(detailed.messages[1].evidence.budget.estimatedTokens).toBe(900)
+    expect(aiConsultExportFilename('md', '2026-12-30T16:30:00Z')).toBe('augur-ai-consult-2026-12-31.md')
+    expect(aiConsultExportFilename('json', '2026-12-30T02:00:00Z')).toBe('augur-ai-consult-2026-12-30.json')
   })
 })
