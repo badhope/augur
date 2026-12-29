@@ -1,6 +1,6 @@
 # Augur 平台设计
 
-> 状态：v1.3.1 正式版（2026-12-29）· 在线入口 <https://augur.badhope.top>
+> 状态：v1.3.2 正式版（2026-12-29）· 在线入口 <https://augur.badhope.top>
 
 Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的先生各自给出本门读象，标注分歧、古籍引证与可验证断言；需要时由独立可选的 Mastra AI 会诊模块补充一段克制的整理意见。
 
@@ -90,7 +90,7 @@ augur/
 ## 5. 视觉、3D 与性能
 
 - **明暗双主题**：默认亮色「宣纸青岚」（`day.css` 宣纸变量 + `light.css` 亮色细节修正），可一键切换暗色「玄穹观星台」（`theme-dark.css` 全部选择器收敛到 `html[data-theme='dark']`，`xuanqiong.css` 暗色底座与鎏金/朱砂/青玉 token）；偏好写入 `localStorage`，`nuxt.config.ts` 内联脚本在首帧前写入 `html[data-theme]`。`main.css` 提供基础变量与字体变量（全站楷体由 Fontsource 霞鹜文楷 `LXGW WenKai` 提供，34,715 字形），`nav.css` 负责多级导航/抽屉/速查，`modern.css` 负责 Sonner 主题、NumberFlow、View Transitions、回到顶部、阅读进度条与分享折叠菜单，`graph.css` 服务知识图谱页，`poster-doc.css` 仅服务离屏长图模板。9 份 CSS 由 Vite 合并压缩为单一入口，构建期预压缩 br/gzip。
-- **首页主视觉**：亮色与暗色都通过 `HeroCosmos.vue` 异步加载 `HeroCosmos3D.vue`（Three.js 分包），就绪前只显示对应主题的 CSS 星穹/宣纸底，无 2D 插画替代、无旧海报、无新旧交叉淡入；亮色桌面把 3D 观星台放在右侧宣纸渐隐舞台（左 26% 渐隐遮罩保证标题可读），≤980px / ≤720px 移为标题上方独立舞台；仅 `prefers-reduced-motion`、无 WebGL 或上下文丢失回退 3D 实拍图。
+- **首页主视觉**：亮色与暗色都通过 `HeroCosmos.vue` 异步加载 `HeroCosmos3D.vue`（Three.js 分包），就绪前只显示对应主题的 CSS 星穹/宣纸底，无 2D 插画替代、无旧海报、无新旧交叉淡入；亮色桌面把 3D 观星台放在右侧宣纸渐隐舞台（左 26% 渐隐遮罩保证标题可读）；≤980px 平板改为右侧宣纸渐隐叠合舞台（left 14%、高 480px，标题在左紧邻模型），≤720px 手机回到整幅背景叠合层（高 430px + 宣纸径向渐隐），标题与旧版一样落在 Hero 顶部紧贴观星台、不再被独立舞台推低；仅 `prefers-reduced-motion`、无 WebGL 或上下文丢失回退 3D 实拍图。
 - **3D 内容与物理**：7 层古铜铭文环带、八卦纹、青玉灵气带、日冕射线与太极日食核心、观星台/双阁/暖光窗、旋涡星系/云海/星河/亮星与星座连线；首帧后异步升级 6 张 2048px 古铜/青石 PBR 贴图与 2048×1024 星云全景（PMREM 环境反射，失败保留程序化底纹）。`cannon-es` 物理世界（重力 -9.4、SAPBroadphase）驱动檐角悬灯：0.46kg 球体刚体 + 静态锚点 `PointToPointConstraint` 构成真实单摆，风扰 `applyForce`、点击共振 `applyImpulse`；浑天仪 1.4kg 飞轮刚体接受点击/拖拽角冲量并驱动环带自转；轻量档与运行期降级回退解析单摆。
 - **三档画质与真实渲染**：`utils/heroQuality.ts` 读取 WebGL 渲染器区分独显/核显/软件渲染，并按 `saveData`、`deviceMemory`、`hardwareConcurrency`、触屏与视口选择 `ultra`/`high`/`lite`——`lite`（省流/软件渲染/≤4GB/≤4 核/未知内存小触屏）低面数、半分辨率贴图、1x DPR、约 30fps、关闭物理/阴影/PMREM/后处理；`high` 保留完整 PBR/PMREM、物理、1024 PCFSoft 实时阴影、1.65x DPR；`ultra`（宽屏桌面 + 8GB+/8 线程+ + 独显或未知 GPU 高分屏）额外启用 `EffectComposer + RenderPass + UnrealBloomPass + OutputPass` HDR 泛光（strength 0.14 / radius 0.42 / threshold 1.15，线性管线曝光 0.38）、2048 阴影、2x DPR、3600 星点/46 亮星/230 轨道尘/4 流星与 16x 各向异性。帧率探针在 30 帧窗口平均 > 38ms 时运行期自动降档：`ultra → high`（关 Bloom、阴影 1024、DPR 1.45x，保留物理/PBR）→仍慢则 `lite`（关物理/阴影/环境反射/次级特效并 30fps 节流）；`prefers-reduced-motion` 最优先回退实拍图（AVIF/WebP 两档）；上下文丢失/无 WebGL 同样回退。
 - **全站交互**：`CelestialBackdrop.vue` 提供星图与流星；`cosmic-effects.client.ts` 负责卡片 3D 倾斜与滚动显现（触屏与减少动态偏好关闭）；`motion-v` 负责导航下拉、速查面板、移动抽屉与长图弹窗的弹簧进出；`vue-sonner` 负责全站轻提示队列；原生 View Transitions API 负责路由切换过渡。

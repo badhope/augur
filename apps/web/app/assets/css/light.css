@@ -78,49 +78,70 @@ html[data-theme='light'] .hero-sky-rail-hint {
 }
 
 @media (max-width: 980px) {
+  /* 与旧宣纸版一致：3D 观星台不再把标题推到独立舞台下方，文字直接叠在 Hero 上层 */
   html[data-theme='light'] .home-hero > .container {
-    padding-top: 382px;
+    padding-top: 0;
   }
 
+  /* 平板/窄屏：观星台偏右，左侧宣纸渐隐保证标题可读；模型与标题横向相邻 */
   html[data-theme='light'] .hero-cosmos .hero-cosmos3d,
   html[data-theme='light'] .hero-cosmos .hero-cosmos__fallback {
-    top: 0;
-    left: 0;
+    top: -20px;
+    left: 14%;
     right: 0;
     bottom: auto;
-    width: 100%;
-    height: 392px;
-    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 74%, transparent 100%);
-    mask-image: linear-gradient(180deg, #000 0%, #000 74%, transparent 100%);
+    width: 86%;
+    height: 480px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.5) 12%, #000 30%, #000 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.5) 12%, #000 30%, #000 100%);
   }
 
   html[data-theme='light'] .hero-cosmos__veil {
-    display: none;
+    display: block;
+    inset: 0 0 auto 0;
+    height: 480px;
+    background:
+      linear-gradient(90deg, rgba(246, 240, 227, 0.97) 0%, rgba(246, 240, 227, 0.94) 18%, rgba(246, 240, 227, 0.72) 33%, rgba(246, 240, 227, 0.2) 50%, rgba(246, 240, 227, 0) 64%),
+      linear-gradient(180deg, rgba(246, 240, 227, 0.03) 0%, rgba(246, 240, 227, 0.05) 42%, rgba(246, 240, 227, 0.42) 66%, rgba(246, 240, 227, 0.9) 88%, #f6f0e3 100%);
   }
 
   html[data-theme='light'] .hero-cosmos .hero-cosmos3d::after {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  html[data-theme='light'] .home-hero {
+    padding-top: 14px;
+  }
+
+  /* 手机：观星台回到整幅背景层，标题落在旧版位置（紧贴模型），用宣纸径向渐隐保持墨字可读 */
+  html[data-theme='light'] .hero-cosmos .hero-cosmos3d,
+  html[data-theme='light'] .hero-cosmos .hero-cosmos__fallback {
+    top: -34px;
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: 430px;
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 44%, rgba(0, 0, 0, 0.55) 70%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, #000 44%, rgba(0, 0, 0, 0.55) 70%, transparent 100%);
+  }
+
+  html[data-theme='light'] .hero-cosmos__veil {
+    height: 430px;
+    background:
+      radial-gradient(ellipse 92% 60% at 46% 67%, rgba(246, 240, 227, 0.93) 0%, rgba(246, 240, 227, 0.82) 40%, rgba(246, 240, 227, 0.46) 70%, rgba(246, 240, 227, 0.08) 93%, transparent 100%),
+      linear-gradient(180deg, rgba(246, 240, 227, 0.04) 0%, rgba(246, 240, 227, 0.1) 24%, rgba(246, 240, 227, 0.48) 50%, rgba(246, 240, 227, 0.9) 80%, rgba(246, 240, 227, 0.98) 100%);
+  }
+
+  html[data-theme='light'] .hero-cosmos .hero-cosmos3d::after {
+    display: block;
     content: '';
     position: absolute;
     inset: auto 0 0 0;
     height: 54px;
     background: linear-gradient(180deg, transparent, rgba(246, 240, 227, 0.82));
     pointer-events: none;
-  }
-}
-
-@media (max-width: 720px) {
-  html[data-theme='light'] .home-hero {
-    padding-top: 0;
-  }
-
-  html[data-theme='light'] .home-hero > .container {
-    padding-top: 338px;
-  }
-
-  html[data-theme='light'] .hero-cosmos .hero-cosmos3d,
-  html[data-theme='light'] .hero-cosmos .hero-cosmos__fallback {
-    top: 0;
-    height: 350px;
   }
 
   html[data-theme='light'] .hero-cosmos .hero-cosmos__fallback-img {
