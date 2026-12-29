@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { consultToolLabel, parseConsultError, sliceConsultPartsAfterReset } from '../app/utils/aiConsult'
 import { ConsultUiRequestSchema, ReadingAiConsultSaveSchema } from '../../../packages/shared/src/index'
+
+const mainCssPath = fileURLToPath(new URL('../app/assets/css/main.css', import.meta.url))
 
 describe('AI 会诊 v2 工具函数', () => {
   it('工具名同时兼容 Mastra tool key 与对外 tool id', () => {
@@ -67,5 +71,13 @@ describe('AI 会诊多轮请求与服务端保存契约', () => {
     expect(ReadingAiConsultSaveSchema.safeParse({ messages: [{ id: 'a1', role: 'assistant', parts: [{ type: 'text', text: 'answer' }] }] }).success).toBe(true)
     expect(ReadingAiConsultSaveSchema.safeParse({ messages: [{ id: '', role: 'assistant', parts: [] }] }).success).toBe(false)
     expect(ReadingAiConsultSaveSchema.safeParse({ messages: Array.from({ length: 81 }, (_, i) => ({ id: `m${i}`, role: 'user', parts: [] })) }).success).toBe(false)
+  })
+})
+
+describe('AI 会诊容器滚动稳定性', () => {
+  it('agent-box 使用 overflow: clip，避免装饰光环撑出的滚动区域被聚焦/点击横向滚动裁切内容', () => {
+    const css = readFileSync(mainCssPath, 'utf8')
+    const block = css.match(/\.agent-box\s*\{[^}]*\}/)?.[0] ?? ''
+    expect(block).toContain('overflow: clip')
   })
 })

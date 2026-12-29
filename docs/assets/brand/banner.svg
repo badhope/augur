@@ -74,5 +74,5 @@
   </g>
 
   <!-- 右下角版本签名 -->
-  <text x="1136" y="264" text-anchor="end" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="13" letter-spacing="2" fill="#d8b36b" opacity="0.72">v1.7.0 · augur.badhope.top</text>
+  <text x="1136" y="264" text-anchor="end" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="13" letter-spacing="2" fill="#d8b36b" opacity="0.72">v1.7.1 · augur.badhope.top</text>
 </svg>
