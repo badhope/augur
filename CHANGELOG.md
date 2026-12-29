@@ -2,9 +2,14 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v1.5.0**（2026-12-29）
+当前正式版本：**v1.5.1**（2026-12-29）
 
 ---
+
+## v1.5.1 · 流式会诊工具名中文映射修复（2026-12-29）
+
+- 修复线上真实流式会诊中模型工具回调名与 UI 映射不一致：Mastra 上报 `baziTool / ziweiTool / meihuaTool / corpusTool`，旧映射只识别 `calculate-bazi / calculate-ziwei / calculate-meihua / search-classics`，导致折叠区显示「调用 baziTool」。`reading/[id].vue` 补齐两组名称映射为「复核子平八字 / 复核紫微斗数 / 复核梅花卦 / 查阅古籍原文」。
+- 线上实测 `POST /api/consult/stream`（带生辰）返回 417 段 delta + `baziTool`/`ziweiTool` 工具事件 + done（steps 2、古籍 4 则、9.99s），确认流式增量、工具调用与隐藏推理协议正常；本补丁仅修正展示文案。364 tests 保持通过。
 
 ## v1.5.0 · 真正会思考的流式 AI 会诊与输入上限扩容（2026-12-29）
 

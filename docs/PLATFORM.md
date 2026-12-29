@@ -1,6 +1,6 @@
 # Augur 平台设计
 
-> 状态：v1.5.0 正式版（2026-12-29）· 在线入口 <https://augur.badhope.top>
+> 状态：v1.5.1 正式版（2026-12-29）· 在线入口 <https://augur.badhope.top>
 
 Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的先生各自给出本门读象，标注分歧、古籍引证与可验证断言；报告就绪后自动由独立 Mastra AI 会诊模块读取完整问题与上下文，真实思考、调用只读工具并以 Markdown 流式输出第三位会诊意见。
 
@@ -111,7 +111,7 @@ augur/
 - `src/workflow.ts`：`prepare-consult`（安全网关、选两师、检索古籍）→ `compose-blind-match`（确定性两师回答）→ `advisor-note`（可选模型补充，失败回退本地）；
 - `src/evals.ts` / `src/eval.ts`：离线评测 7 例（`npm run eval -w @augur/agent`）。
 
-HTTP：`GET /health`（版本、模式、模型候选、工具、步数）、`GET /api/harness/metrics`、`POST /api/consult`（旧非流式补充，安全阻断 422 `SAFETY_BLOCK`）、`POST /api/consult/stream`（v1.5.0 NDJSON 流式会诊，带 `cache-control: no-cache, no-transform` 与 `x-accel-buffering: no`）。`src/stream.ts` 负责准备上下文、模板指令（450–900 字四段 Markdown）、隐藏推理、工具事件、主备回退与本地规则整理；Web 端 `/api/consult/stream` 仅在配置 `AUGUR_AGENT_URL` 时流式转发。Agent 不可用不影响主问事流程。运营后台通过 `/api/admin/agent-harness` 读取观测。
+HTTP：`GET /health`（版本、模式、模型候选、工具、步数）、`GET /api/harness/metrics`、`POST /api/consult`（旧非流式补充，安全阻断 422 `SAFETY_BLOCK`）、`POST /api/consult/stream`（v1.5.1 NDJSON 流式会诊，带 `cache-control: no-cache, no-transform` 与 `x-accel-buffering: no`）。`src/stream.ts` 负责准备上下文、模板指令（450–900 字四段 Markdown）、隐藏推理、工具事件、主备回退与本地规则整理；Web 端 `/api/consult/stream` 仅在配置 `AUGUR_AGENT_URL` 时流式转发。Agent 不可用不影响主问事流程。运营后台通过 `/api/admin/agent-harness` 读取观测。
 
 当前实现是**确定性两师会诊 + 一个 Mastra Agent 补充**；多 Agent 并行辩论、跨进程持久化指标、计费与额度系统不在范围内，文档不把它们写成已有能力。
 
