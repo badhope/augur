@@ -88,4 +88,17 @@ describe('观星台高清材质、背景与物理交互（v0.5.0）', () => {
     expect(css).toContain('.hero-sky-rail')
     expect(css).toContain('prefers-reduced-motion')
   })
+
+  it('亮色响应式 Hero 不再把标题推到独立舞台下方（v1.3.2）', () => {
+    const css = readFileSync(resolve(root, 'app/assets/css/light.css'), 'utf8')
+    expect(css).not.toContain('padding-top: 382px')
+    expect(css).not.toContain('padding-top: 338px')
+    const tablet = css.slice(css.indexOf('@media (max-width: 980px)'), css.indexOf('@media (max-width: 720px)'))
+    expect(tablet).toContain('padding-top: 0')
+    expect(tablet).toContain('left: 14%')
+    expect(tablet).toContain('hero-cosmos__veil')
+    const mobile = css.slice(css.indexOf('@media (max-width: 720px)'))
+    expect(mobile).toContain('height: 430px')
+    expect(mobile).toContain('radial-gradient')
+  })
 })
