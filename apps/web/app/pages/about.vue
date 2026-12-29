@@ -153,7 +153,7 @@ const flow = [
       <div class="card card-pad" style="display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap">
         <div>
           <h3 style="font-family: var(--font-serif); font-size: 22px; letter-spacing: 0.04em">从读一本书，或者问一件具体的事开始</h3>
-          <p class="form-hint" style="margin-top: 4px">当前为 Augur v1.4.1 正式版，核心功能免费，不设付费排序。</p>
+          <p class="form-hint" style="margin-top: 4px">当前为 Augur v1.5.0 正式版，核心功能免费，不设付费排序。</p>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap">
           <NuxtLink to="/divine" class="btn btn-primary">开始问事 →</NuxtLink>

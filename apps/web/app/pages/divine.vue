@@ -181,13 +181,13 @@ async function submit() {
         <label class="field">
           <span class="field-label">
             <span>你的问题</span>
-            <small>{{ question.length }} / 600</small>
+            <small>{{ question.length }} / 4000</small>
           </span>
           <textarea
             v-model="question"
             class="textarea"
             rows="5"
-            maxlength="600"
+            maxlength="4000"
             placeholder="例如：我在考虑今年九月前从行政岗转到产品岗，目前没有完整项目经验，但公司内部可以申请转岗，应该先补作品还是直接申请？"
           />
         </label>

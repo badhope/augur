@@ -8,6 +8,7 @@ import {
   ChapterAnnotationCreateSchema,
   ChapterAnnotationUpdateSchema,
   ClaimUpdateSchema,
+  ConsultStreamSchema,
   DOMAIN_LABEL,
   FollowUpCreateSchema,
   LibraryShelfSchema,
@@ -92,13 +93,19 @@ describe('共享契约与中文标签', () => {
         birth: { date: '1995/08/16', time: '25:00' },
       }).success,
     ).toBe(false)
+    // v1.5.0：完整上下文可粘贴到 4000 字，不再在 600 字处静默吞掉
+    expect(ReadingCreateSchema.safeParse({ question: '背'.repeat(4000), domain: 'general' }).success).toBe(true)
+    expect(ReadingCreateSchema.safeParse({ question: '背'.repeat(4001), domain: 'general' }).success).toBe(false)
+    expect(ConsultStreamSchema.safeParse({ question: '再问一句', context: '补'.repeat(4000) }).success).toBe(true)
+    expect(ConsultStreamSchema.safeParse({ question: '再问一句', context: '补'.repeat(4001) }).success).toBe(false)
   })
 
-  it('同一盘追问校验：2–200 字，领域可选但必须在白名单内', () => {
+  it('同一盘追问校验：2–1000 字，领域可选但必须在白名单内', () => {
     expect(FollowUpCreateSchema.safeParse({ question: '如果下个月还没消息怎么办？' }).success).toBe(true)
     expect(FollowUpCreateSchema.safeParse({ question: '再问一句', domain: 'career' }).success).toBe(true)
     expect(FollowUpCreateSchema.safeParse({ question: 'a' }).success).toBe(false)
-    expect(FollowUpCreateSchema.safeParse({ question: 'x'.repeat(201) }).success).toBe(false)
+    expect(FollowUpCreateSchema.safeParse({ question: 'x'.repeat(1001) }).success).toBe(false)
+    expect(FollowUpCreateSchema.safeParse({ question: 'x'.repeat(1000), domain: 'career' }).success).toBe(true)
     expect(FollowUpCreateSchema.safeParse({ question: '再问一句', domain: 'unknown-domain' }).success).toBe(false)
   })
 

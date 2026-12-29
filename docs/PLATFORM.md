@@ -1,8 +1,8 @@
 # Augur 平台设计
 
-> 状态：v1.4.1 正式版（2026-12-29）· 在线入口 <https://augur.badhope.top>
+> 状态：v1.5.0 正式版（2026-12-29）· 在线入口 <https://augur.badhope.top>
 
-Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的先生各自给出本门读象，标注分歧、古籍引证与可验证断言；需要时由独立可选的 Mastra AI 会诊模块补充一段克制的整理意见。
+Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的先生各自给出本门读象，标注分歧、古籍引证与可验证断言；报告就绪后自动由独立 Mastra AI 会诊模块读取完整问题与上下文，真实思考、调用只读工具并以 Markdown 流式输出第三位会诊意见。
 
 平台不是 IM 聊天机器人，不是「输入生日判吉凶」的恐吓式算命站，也不提供改运、法事、医疗、法律或投资结论。
 
@@ -16,7 +16,7 @@ Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性
 | 账号体系 | Better Auth 1.7 | 邮箱 + 密码注册登录；匿名访客用 `tj_vid` 安全 Cookie 关联本机记录 |
 | 数据存储 | SQLite + Drizzle ORM + better-sqlite3 | 单机部署，WAL 模式、外键开启、`busy_timeout` |
 | 确定性内核 | `@augur/core` | 八字、紫微、梅花、历法、安全网关、古籍检索与盲测流程 |
-| AI 会诊 | Mastra + Hono（`apps/agent`） | 独立服务，可选配置；不承担平台职责，不依赖平台数据库 |
+| AI 流式会诊 | Mastra + Hono（`apps/agent`） | 独立服务，可选配置模型；NDJSON 流式输出，不承担平台职责，不依赖平台数据库 |
 | 古籍语料 | 12 部公版古籍全文（1,870,466 字） | 随静态资源发布到 `apps/web/public/corpus`，繁简归一检索与章节阅读 |
 | 前端公共工具 | `@vueuse/core`、`lucide-vue-next`、`lru-cache`、`sitemap`、`modern-screenshot`、`motion-v`、`vue-sonner`、`@number-flow/vue`、`@antv/g6`、`@fontsource/lxgw-wenkai`、`marked`、`escape-html`、`escape-string-regexp`、`browser` | 组件事件/防抖走 VueUse，图标走 Lucide，站点地图走 sitemap，服务端缓存走 lru-cache，长图用 HTML/CSS 模板 + modern-screenshot；弹窗/抽屉/下拉走 Motion 弹簧动效，轻提示走 Sonner，数字滚动走 NumberFlow，知识图谱走 AntV G6 5，全站楷体走 Fontsource 霞鹜文楷，页面过渡走原生 View Transitions |
 | API 请求校验 | h3 `readValidatedBody` + Zod `safeParse` | `server/utils/response.ts` 的 `readValidatedJson` 统一处理坏 JSON（`INVALID_BODY`）与字段校验（`INVALID_INPUT`） |
@@ -55,7 +55,7 @@ augur/
 | --- | --- | --- |
 | `/` | 首页 | 玄穹观星台 3D（真实 WebGL + 轻量档）、今日节气/四柱/日主 HUD、问事入口、今日一卦、流程演示、三师与典籍文章入口 |
 | `/divine` | 问事 | 问题、领域与可选生辰/档案；安全阻断提示；提交防抖 |
-| `/reading/:id` | 报告 | 盘面速览、两师页签、**同一盘追问（最多 3 次，加密存 `reading_followups`）**、双栏引文、断言、投票、AI 会诊补充、只读分享管理与脱敏长图 |
+| `/reading/:id` | 报告 | 盘面速览、两师页签、**同一盘追问（最多 3 次，加密存 `reading_followups`）**、双栏引文、断言、投票、自动触发的 AI 流式会诊（隐藏思考/展示工具步骤）、只读分享管理与脱敏长图 |
 | `/s/:token` | 只读分享 | 凭随机令牌阅读脱敏报告，跳过出生信息、时刻与真太阳时；不开放投票与修改；可导出长图 |
 | `/chart` | 排盘工作台 | 八字 / 紫微 / 梅花 / 合盘对比四页签（`?tab=` 直达）；八字大运 × 十年流年时间轴、紫微十二宫大限联动、八字/紫微双盘结构对照；支持保存与载入 |
 | `/oracle` | 摇签小玩 | 16 支原创签文 + 梅花报数起卦；按主题/问法匹配签池与可行一步；不登录、不存记录；可选问题过安全网关 |
@@ -83,7 +83,7 @@ augur/
 4. **两师独立回答**：两位先生基于本门派规则分别作答，输出分歧、行动建议与可验证断言。
 5. **古籍检索与引证**：只列本次盘面或本门方法论实际用到的原文；引文可回到章节并定位。引文层过滤凶断/恐吓片段。
 6. **加密入库**：完整报告、出生信息、盘面、云端书架与笔记以 AES-256-GCM 入库。
-7. **可选 AI 会诊补充**：报告页调用 `/api/consult` → `apps/agent` 生成 3 条、150 字以内的「会诊补充」；未配置、超时、空返回或报错时自动回退本地规则，不影响主报告。
+7. **自动 AI 流式会诊**：报告页进入后调用 `/api/consult/stream` → `apps/agent` 的 NDJSON 流（`status/meta/thinking/tool/phase/delta/reset/done/error`），完整读取问题（≤4000 字）、最多 3 条追问上下文（≤4000 字）与盘面/古籍片段，由 Mastra Agent 内部思考并最多调用 3 次只读工具；原始推理文本绝不发往前端，只上报隐藏字数、工具步骤、耗时与最终 Markdown 增量；主模型失败自动 `reset` 并回退备用模型，全部失败保留两师报告并可用「重新会诊」重试；同一标签页会话缓存结果，刷新不重复消耗模型。
 
 ---
 
@@ -111,7 +111,7 @@ augur/
 - `src/workflow.ts`：`prepare-consult`（安全网关、选两师、检索古籍）→ `compose-blind-match`（确定性两师回答）→ `advisor-note`（可选模型补充，失败回退本地）；
 - `src/evals.ts` / `src/eval.ts`：离线评测 7 例（`npm run eval -w @augur/agent`）。
 
-HTTP：`GET /health`（版本、模式、模型候选、工具、步数）、`GET /api/harness/metrics`、`POST /api/consult`（安全阻断 422 `SAFETY_BLOCK`）。Web 端 `/api/consult` 仅在配置 `AUGUR_AGENT_URL` 时转发；Agent 不可用不影响主问事流程。运营后台通过 `/api/admin/agent-harness` 读取观测。
+HTTP：`GET /health`（版本、模式、模型候选、工具、步数）、`GET /api/harness/metrics`、`POST /api/consult`（旧非流式补充，安全阻断 422 `SAFETY_BLOCK`）、`POST /api/consult/stream`（v1.5.0 NDJSON 流式会诊，带 `cache-control: no-cache, no-transform` 与 `x-accel-buffering: no`）。`src/stream.ts` 负责准备上下文、模板指令（450–900 字四段 Markdown）、隐藏推理、工具事件、主备回退与本地规则整理；Web 端 `/api/consult/stream` 仅在配置 `AUGUR_AGENT_URL` 时流式转发。Agent 不可用不影响主问事流程。运营后台通过 `/api/admin/agent-harness` 读取观测。
 
 当前实现是**确定性两师会诊 + 一个 Mastra Agent 补充**；多 Agent 并行辩论、跨进程持久化指标、计费与额度系统不在范围内，文档不把它们写成已有能力。
 
