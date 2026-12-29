@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createConsultUiStream, extractConsultFollowUp, extractConsultMessageText, normalizeConsultToolName } from '../src/ui-stream.ts'
-import type { StreamAgentCandidate } from '../src/stream.ts'
+import { orderStreamAgents, type StreamAgentCandidate } from '../src/stream.ts'
 
 const INPUT = { question: '我手里有一个工作机会，但要离开现在的城市，三个月内应该怎么选？', domain: 'career' as const }
 
@@ -174,5 +174,29 @@ describe('多轮 AI 追问解析与证据预算', () => {
     expect(evidence?.data?.evidence?.historyCount).toBe(1)
     expect(evidence?.data?.budget?.historyChars).toBeGreaterThan(0)
     expect(chunks.find((chunk) => chunk.type === 'text-delta')?.delta).toContain('这是追问回答')
+  })
+})
+
+describe('AI 会诊模型偏好重排', () => {
+  it('orderStreamAgents 仅重排候选顺序、未知模型不改顺序', () => {
+    const agents = [{ model: 'openai/a' }, { model: 'openai/b' }, { model: 'openai/c' }] as StreamAgentCandidate[]
+    expect(orderStreamAgents(agents, 'openai/c').map((item) => item.model)).toEqual(['openai/c', 'openai/a', 'openai/b'])
+    expect(orderStreamAgents(agents, 'openai/b').map((item) => item.model)).toEqual(['openai/b', 'openai/a', 'openai/c'])
+    expect(orderStreamAgents(agents, 'c').map((item) => item.model)).toEqual(['openai/c', 'openai/a', 'openai/b'])
+    expect(orderStreamAgents(agents, 'unknown')).toBe(agents)
+    expect(orderStreamAgents(agents, '')).toBe(agents)
+    expect(orderStreamAgents(agents, 'openai/a')).toBe(agents)
+  })
+
+  it('preferredModel 把偏好模型排在首位并把状态写进 meta', async () => {
+    const primary = fakeAgent('fake/primary', [{ type: 'text-delta', payload: { text: 'primary answer' } }])
+    const fallback = fakeAgent('fake/fallback', [{ type: 'text-delta', payload: { text: 'fallback preferred answer' } }])
+    const chunks = await readChunks(
+      createConsultUiStream(INPUT, { agents: [primary, fallback], preferredModel: 'fake/fallback' }),
+    )
+    const meta = chunks.find((chunk) => chunk.type === 'data-consult-meta')
+    expect(meta?.data?.configuredModels).toEqual(['fake/fallback', 'fake/primary'])
+    expect(meta?.data?.preferredModel).toBe('fake/fallback')
+    expect(chunks.find((chunk) => chunk.type === 'text-delta')?.delta).toContain('fallback preferred answer')
   })
 })

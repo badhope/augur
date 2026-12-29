@@ -385,6 +385,21 @@ export interface StreamConsultOptions {
   signal?: AbortSignal
   now?: () => number
   followUp?: ConsultFollowUpInput
+  /** 用户偏好的模型 id（只重排候选顺序，失败仍回退其余候选） */
+  preferredModel?: string
+}
+
+/**
+ * 按用户偏好的模型重排候选（优先完整 id，其次短名；未知值原样返回）。
+ * 只调整顺序、不裁剪候选，保证主备回退能力不变。
+ */
+export function orderStreamAgents(agents: StreamAgentCandidate[], preferredModel?: string): StreamAgentCandidate[] {
+  const target = preferredModel?.trim()
+  if (!target || agents.length <= 1) return agents
+  let index = agents.findIndex((item) => item.model === target)
+  if (index < 0) index = agents.findIndex((item) => item.model.split('/').pop() === target)
+  if (index <= 0) return agents
+  return [agents[index]!, ...agents.slice(0, index), ...agents.slice(index + 1)]
 }
 
 /**
@@ -394,7 +409,7 @@ export interface StreamConsultOptions {
 export function createConsultStream(input: ConsultInput, options: StreamConsultOptions = {}): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder()
   const now = options.now ?? (() => Date.now())
-  const agents = options.agents ?? getStreamAgents()
+  const agents = orderStreamAgents(options.agents ?? getStreamAgents(), options.preferredModel)
   const traceId = randomUUID()
   const localAbort = new AbortController()
   let closed = false

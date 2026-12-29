@@ -58,12 +58,22 @@ export const ConsultUiRequestSchema = ConsultStreamSchema.extend({
   trigger: z.string().max(64).optional(),
   messageId: z.string().max(160).optional(),
   id: z.string().max(160).optional(),
+  /** 用户偏好的模型（仅允许 agent 已配置的候选；未知值忽略并保持主备回退） */
+  model: z.string().trim().max(120).optional(),
 })
 export type ConsultUiRequestInput = z.infer<typeof ConsultUiRequestSchema>
 
-/** 服务端保存 AI 会诊多轮对话（仅本人报告可读写，加密存储） */
+/** AI 会诊回答反馈（仅 up/down，按 assistant 消息 id 记录） */
+export const ConsultFeedbackValueSchema = z.enum(['up', 'down'])
+export type ConsultFeedbackValue = z.infer<typeof ConsultFeedbackValueSchema>
+export const ConsultFeedbackMapSchema = z
+  .record(z.string().max(160), ConsultFeedbackValueSchema)
+  .refine((value) => Object.keys(value).length <= 80, { message: '反馈条数不能超过 80 条' })
+
+/** 服务端保存 AI 会诊多轮对话与反馈（仅本人报告可读写，加密存储） */
 export const ReadingAiConsultSaveSchema = z.object({
   messages: z.array(ConsultUiMessageSchema).max(80),
+  feedback: ConsultFeedbackMapSchema.optional(),
 })
 export type ReadingAiConsultSaveInput = z.infer<typeof ReadingAiConsultSaveSchema>
 

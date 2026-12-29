@@ -2881,6 +2881,242 @@ ol {
   gap: 8px;
   align-items: center;
   justify-content: flex-end;
+  margin-left: auto;
+}
+
+/* ── AI 会诊 v4：引用追问 / 语音输入 / 模型偏好 / 反馈 / 导出 / 回到最新 ───── */
+.ai-followup-form-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+}
+
+.ai-model-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ai-model-picker select {
+  max-width: 190px;
+  padding: 4px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ai-model-picker select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ai-followup-quote {
+  display: grid;
+  gap: 3px;
+  padding: 8px 11px;
+  border-left: 3px solid var(--gold);
+  border-radius: 0 9px 9px 0;
+  background: var(--card);
+}
+
+.ai-followup-quote-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.ai-followup-quote p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ai-message-actions.is-compact {
+  gap: 6px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.ai-message-actions.is-compact .ai-action-btn {
+  padding: 4px 9px;
+  font-size: 12px;
+}
+
+.ai-action-vote.is-active.ai-vote-up {
+  border-color: var(--jade);
+  background: var(--jade-soft);
+  color: var(--jade-deep);
+}
+
+.ai-action-vote.is-active.ai-vote-down {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red-deep);
+}
+
+.ai-dictate-btn.is-recording {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red-deep);
+}
+
+.ai-dictate-btn.is-recording svg {
+  animation: aiConsultPulse 1.2s ease-in-out infinite;
+}
+
+/* 选中回答文字后的「引用追问」浮钮（portal 到 body，固定定位） */
+.ai-quote-select {
+  position: fixed;
+  z-index: 130;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  background: var(--glass-strong, var(--card-strong));
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transform: translate(-50%, -100%);
+  backdrop-filter: blur(12px);
+}
+
+.ai-quote-select.is-below {
+  transform: translate(-50%, 0);
+}
+
+.ai-quote-select:hover {
+  border-color: var(--red);
+  color: var(--red-deep);
+}
+
+/* 回到最新会诊内容（与右下角回到顶部上下错开） */
+.ai-jump-latest {
+  position: fixed;
+  right: 22px;
+  bottom: 82px;
+  z-index: 69;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--glass-strong, var(--card-strong));
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(14px);
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.ai-jump-latest:hover {
+  border-color: var(--gold);
+  color: var(--red-deep);
+  transform: translateY(-2px);
+}
+
+.ai-jump-fade-enter-active,
+.ai-jump-fade-leave-active {
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.ai-jump-fade-enter-from,
+.ai-jump-fade-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+/* 导出会诊记录弹窗（复用长图弹窗骨架） */
+.ai-export-card {
+  width: min(720px, 94vw);
+}
+
+.ai-export-body {
+  display: grid;
+  gap: 12px;
+}
+
+.ai-export-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--card);
+  font-size: 13.5px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.ai-export-option input {
+  margin-top: 3px;
+  accent-color: var(--jade-deep);
+}
+
+.ai-export-option span {
+  display: grid;
+  gap: 2px;
+}
+
+.ai-export-option small {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.ai-export-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ai-export-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ai-export-preview {
+  max-height: 220px;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink-soft);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ai-export-actions {
+  flex-wrap: wrap;
 }
 
 /* ── AI 会诊 v3：多轮追问 / 编辑重发 / 证据清单与上下文预算 ───────────── */
@@ -3321,9 +3557,25 @@ ol {
     max-width: 100%;
   }
 
+  .ai-followup-form-head {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .ai-followup-form-tools {
+    width: 100%;
+    justify-content: space-between;
+  }
+
   .ai-followup-form-row {
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     align-items: stretch;
+    gap: 8px;
+  }
+
+  .ai-followup-form-row .ai-followup-input {
+    grid-column: 1 / -1;
   }
 
   .ai-followup-form-row .btn {
@@ -3337,6 +3589,17 @@ ol {
   .ai-budget-title em {
     margin-left: 0;
     width: 100%;
+  }
+
+  .ai-jump-latest {
+    right: 14px;
+    bottom: calc(122px + env(safe-area-inset-bottom, 0px));
+    padding: 7px 11px;
+    font-size: 12px;
+  }
+
+  .ai-model-picker select {
+    max-width: 190px;
   }
 
   .ai-consult-answer {
