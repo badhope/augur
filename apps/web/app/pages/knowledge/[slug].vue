@@ -80,6 +80,11 @@ useHead({
               <span><AugurIcon name="book" /> {{ entry.quotes.length }} 处古籍原文</span>
               <span><AugurIcon name="search" /> {{ entry.searchTerms.length }} 个延伸检索</span>
               <span v-if="relatedEntries.length"><AugurIcon name="layers" /> {{ relatedEntries.length }} 个相关词条</span>
+              <CopyLinkButton variant="ghost" label="复制链接" />
+              <NuxtLink
+                :to="{ path: '/graph', query: { node: `concept:${entry.slug}` } }"
+                class="btn btn-ghost btn-sm kb-graph-link"
+              >图谱关系 →</NuxtLink>
             </div>
           </div>
           <div class="kb-detail-seal" aria-hidden="true">

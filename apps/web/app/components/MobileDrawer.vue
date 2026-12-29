@@ -9,6 +9,7 @@ const route = useRoute()
 const { user } = useCurrentUser()
 const { open, closeDrawer } = useNavDrawer()
 const { reminder: ledgerReminder, reminderCount: ledgerReminderCount } = useLedgerReminder()
+const { isLight, toggleTheme } = useTheme()
 const closeBtn = ref<HTMLButtonElement | null>(null)
 const drawerRef = ref<ComponentPublicInstance | HTMLElement | null>(null)
 
@@ -197,6 +198,10 @@ onBeforeUnmount(() => {
             </div>
 
             <footer class="drawer-foot">
+              <button type="button" class="drawer-theme-toggle" :aria-pressed="isLight" @click="toggleTheme()">
+                <AugurIcon :name="isLight ? 'moon' : 'sun'" />
+                <span>{{ isLight ? '切换到暗色 · 玄穹观星台' : '切换到亮色 · 宣纸青岚' }}</span>
+              </button>
               <template v-if="user">
                 <NuxtLink to="/me" class="drawer-user" @click="closeDrawer">
                   <span class="user-avatar">{{ user.name.slice(0, 1) }}</span>

@@ -9,23 +9,26 @@
 
 <p align="center">
   <a href="https://github.com/badhope/augur/actions/workflows/ci.yml"><img src="https://github.com/badhope/augur/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/badhope/augur/releases/tag/v1.2.0"><img src="https://img.shields.io/badge/version-1.2.0-c0392b" alt="version"></a>
+  <a href="https://github.com/badhope/augur/releases/tag/v1.3.0"><img src="https://img.shields.io/badge/version-1.3.0-c0392b" alt="version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2c6e49" alt="license"></a>
   <img src="https://img.shields.io/badge/Nuxt-4.x-00DC82" alt="Nuxt 4">
   <img src="https://img.shields.io/badge/Agent-Mastra-111827" alt="Mastra">
   <a href="https://augur.badhope.top"><img src="https://img.shields.io/badge/online-augur.badhope.top-d8b36b" alt="online"></a>
 </p>
 
-**当前版本：** `v1.2.0` · **运行环境：** Node.js ≥ 22.5 · **在线入口：** <https://augur.badhope.top>
+**当前版本：** `v1.3.0` · **运行环境：** Node.js ≥ 22.5 · **在线入口：** <https://augur.badhope.top>
 
 Augur 名字取自古罗马的「观兆者」。它把传统术数放回可核对、可讨论、可被证伪的位置：**盘面由确定性程序计算，观点由不同门派分别给出，引文逐字回到古籍原文，判断交给时间和应验簿检验。**
 
+- **亮色主题「宣纸青岚」**：首次访问默认亮色宣纸主题，顶部导航与移动抽屉可一键切换暗夜玄穹并记住偏好；亮色首页使用宣纸观星台插画，暗色首页仍是实时 Three.js 3D 观星台。
+- **知识图谱 `/graph`**：把 13 条词条、12 部古籍、三师与 7 篇方法论文章连成关系网络（35 节点 / 81 条关系）；基于 AntV G6，支持力导向/环形/同心/网格布局、搜索高亮、类型筛选、缩放/全屏、节点详情与 `?node=` 深链分享。
 - **确定性排盘**：子平八字、紫微斗数、梅花易数三套本地内核；真太阳时、节气月令、四柱十神、十二宫四化、本互变三卦与大运/大限时间轴都不经过模型。
 - **两师独立会诊**：每次问事由两位不同门派的先生各自按本门盘面与方法论作答，并排呈现分歧；未填生辰时只排可排之盘，缺盘席明确说明，不编造盘面。
 - **12 部古籍全文可核**：约 187 万字公版古籍，支持繁简归一检索、章节阅读、逐条引文回原文定位；速查面板 `⌘K` 可直接检索全文并高亮摘录。
 - **知识库与方法论文章**：13 条可回查术语词条与 7 篇方法论文章，全部经过内容门禁。
 - **应验簿与三师榜**：报告中的可验证断言自动进入应验簿，到期由本人回填；榜单使用 ELO + 威尔逊下界，小样本明确标注。
 - **个人数据与隐私**：出生档案、报告、追问、盘面、云端书架、章节划线笔记均以 AES-256-GCM 加密存储；个人中心可导出完整 JSON 数据包，或用确认口令注销账号并事务清理数据。
+- **重型应用的小工具**：全局回到顶部（滚动进度环）、章节/文章阅读进度条、图谱与词条一键复制链接、三师榜与知识库直达知识图谱；个人中心的报告分享收进可展开菜单，界面保持分级展开。
 - **云端书架与笔记**：匿名书架仅存本机，登录后自动合并上云；章节页支持三色划线、写笔记、编辑与二次确认删除；`/library/notes` 跨书总览支持搜索、筛选、排序、导出 Markdown 与 1080px 摘录长图。
 - **报告分享**：只读分享链接不含出生信息，支持离屏 HTML 模板 + `modern-screenshot` 生成脱敏长图；同一盘追问最多 3 次，加密保存且不进公开分享。
 - **玄穹观星台 3D**：首页实时 Three.js 场景（古铜铭文浑天仪、太极日食、观星台、云海星河、PBR 贴图与环境反射、悬灯单摆/引力微粒/拖拽/星盘共鸣），按设备能力分档，低端自动进入轻量 WebGL，无 WebGL / 减少动态偏好回退实拍图。
@@ -38,6 +41,8 @@ Augur 名字取自古罗马的「观兆者」。它把传统术数放回可核�
 | 首页 · 玄穹观星台 | 排盘 · 合盘对比 |
 | --- | --- |
 | ![首页](docs/assets/screenshots/home-desktop.jpg) | ![合盘对比](docs/assets/screenshots/chart-compare.jpg) |
+| **亮色首页 · 宣纸观星台** | **知识图谱 · 关系网络** |
+| ![亮色首页](docs/assets/screenshots/home-light-desktop.jpg) | ![知识图谱](docs/assets/screenshots/graph-desktop.jpg) |
 | **典籍阅览室 · 原文阅读** | **我的笔记 · 跨书总览** |
 | ![典籍阅读](docs/assets/screenshots/library-reader.jpg) | ![我的笔记](docs/assets/screenshots/notes-desktop.jpg) |
 
@@ -59,6 +64,7 @@ Augur 名字取自古罗马的「观兆者」。它把传统术数放回可核�
 | `/library`、`/library/:book/:chapter` | 典籍阅览室、分章阅读、全文检索、书架同步、三色划线与章节笔记 |
 | `/library/notes` | 我的笔记：跨书总览、搜索筛选排序、编辑删除、回原文定位、Markdown 与摘录长图导出（私密 noindex） |
 | `/knowledge`、`/knowledge/:slug` | 知识库：术语白话、要点、常见误读与古籍原文 |
+| `/graph` | 知识图谱：AntV G6 关系网络，四布局、搜索、类型筛选、缩放/全屏、详情侧栏、`?node=` 深链分享 |
 | `/masters`、`/articles`、`/ledger` | 三师榜、方法论文章、应验簿 |
 | `/me`、`/login`、`/admin` | 个人中心（档案/记录/导出/注销）、邮箱登录注册、运营后台 |
 | `/about`、`/robots.txt`、`/sitemap.xml` | 平台定位与边界、抓取规则、动态站点地图 |
@@ -133,7 +139,7 @@ npm run smoke        # 部署后冒烟（默认 http://127.0.0.1:3000）
 - [docs/PLATFORM.md](./docs/PLATFORM.md) — 架构、页面、数据、安全、缓存、SEO 与部署
 - [docs/PRODUCT-AUDIT.md](./docs/PRODUCT-AUDIT.md) — 最终产品能力矩阵、边界与收尾结论
 - [docs/QUALITY-AUDIT.md](./docs/QUALITY-AUDIT.md) — v0.16.0 全仓审计、v1.0.0 收尾复验与 v1.1.0 生态替换复验
-- [docs/ECOSYSTEM-AUDIT.md](./docs/ECOSYSTEM-AUDIT.md) — v1.1.0 全模块生态替换审计、v1.2.0 体验层升级与保留矩阵
+- [docs/ECOSYSTEM-AUDIT.md](./docs/ECOSYSTEM-AUDIT.md) — v1.1.0 全模块生态替换、v1.2.0 体验层升级、v1.3.0 图谱与主题生态矩阵
 - [CHANGELOG.md](./CHANGELOG.md) — 完整版本沿革
 
 Augur 不承诺「必应验」「100% 准确」，不提供医疗诊断、法律意见或投资建议；涉及自伤 / 他伤的问题直接阻断并给出求助渠道。所有术数内容仅供传统文化研究、阅读与个人反思，不能预测未来，也不能替代你基于现实信息的判断。
