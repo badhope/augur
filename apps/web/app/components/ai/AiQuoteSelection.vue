@@ -1,0 +1,151 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Quote } from 'lucide-vue-next'
+
+/**
+ * 选中 AI 会诊回答中的文字后，在选区附近浮出「引用」按钮（思路参考 taibu QuoteSelection，
+ * 按 Augur 的会诊结构用 Vue 重写）。只接受完全落在同一条助手回答内的选区。
+ */
+const props = withDefaults(
+  defineProps<{
+    disabled?: boolean
+    containerSelector?: string
+    targetSelector?: string
+  }>(),
+  {
+    disabled: false,
+    containerSelector: '#ai-consult',
+    targetSelector: '.ai-consult-answer, .ai-past-answer',
+  },
+)
+
+const emit = defineEmits<{ quote: [text: string] }>()
+
+const visible = ref(false)
+const buttonStyle = ref<Record<string, string>>({})
+const below = ref(false)
+let quoteText = ''
+let pressedAt = 0
+let accepted = false
+let rafId = 0
+
+function hostElement(node: Node | null): Element | null {
+  return node instanceof Element ? node : (node?.parentElement ?? null)
+}
+
+function hide() {
+  visible.value = false
+  quoteText = ''
+}
+
+function readSelection() {
+  if (props.disabled || typeof window === 'undefined') {
+    hide()
+    return
+  }
+  const selection = window.getSelection()
+  // 点击浮钮会让选区先折叠，600ms 内保留浮钮以便 click/touchend 落地
+  if (performance.now() - pressedAt < 600 && (!selection || selection.isCollapsed)) return
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+    hide()
+    return
+  }
+  const range = selection.getRangeAt(0)
+  const container = document.querySelector(props.containerSelector)
+  if (!container || !container.contains(range.commonAncestorContainer)) {
+    hide()
+    return
+  }
+  const startHost = hostElement(selection.anchorNode)?.closest(props.targetSelector)
+  const endHost = hostElement(selection.focusNode)?.closest(props.targetSelector)
+  if (!startHost || startHost !== endHost) {
+    hide()
+    return
+  }
+  const text = selection.toString().trim()
+  if (text.length < 2) {
+    hide()
+    return
+  }
+  const rect = range.getBoundingClientRect()
+  if (!rect || (rect.width === 0 && rect.height === 0)) {
+    hide()
+    return
+  }
+  const viewportWidth = Math.max(320, window.innerWidth)
+  const left = Math.min(Math.max(rect.left + rect.width / 2, 64), viewportWidth - 64)
+  const isBelow = rect.top < 80
+  const top = isBelow ? Math.min(rect.bottom + 10, window.innerHeight - 52) : Math.max(rect.top - 10, 56)
+  below.value = isBelow
+  buttonStyle.value = { left: `${Math.round(left)}px`, top: `${Math.round(top)}px` }
+  quoteText = text
+  accepted = false
+  visible.value = true
+}
+
+function scheduleRead() {
+  if (rafId) return
+  rafId = requestAnimationFrame(() => {
+    rafId = 0
+    readSelection()
+  })
+}
+
+function onPressStart() {
+  pressedAt = performance.now()
+}
+
+function accept() {
+  if (props.disabled || !quoteText || accepted) return
+  accepted = true
+  const text = quoteText
+  window.getSelection()?.removeAllRanges()
+  hide()
+  emit('quote', text)
+}
+
+onMounted(() => {
+  document.addEventListener('selectionchange', readSelection)
+  document.addEventListener('pointerup', scheduleRead)
+  document.addEventListener('touchend', scheduleRead, { passive: true })
+  document.addEventListener('keyup', readSelection)
+  window.addEventListener('scroll', hide, true)
+  window.addEventListener('resize', hide)
+})
+
+onBeforeUnmount(() => {
+  if (rafId) cancelAnimationFrame(rafId)
+  document.removeEventListener('selectionchange', readSelection)
+  document.removeEventListener('pointerup', scheduleRead)
+  document.removeEventListener('touchend', scheduleRead)
+  document.removeEventListener('keyup', readSelection)
+  window.removeEventListener('scroll', hide, true)
+  window.removeEventListener('resize', hide)
+})
+
+watch(
+  () => props.disabled,
+  (disabled) => {
+    if (disabled) hide()
+  },
+)
+</script>
+
+<template>
+  <Teleport to="body">
+    <button
+      v-if="visible"
+      type="button"
+      class="ai-quote-select no-print"
+      :class="{ 'is-below': below }"
+      :style="buttonStyle"
+      aria-label="引用所选文字到追问"
+      @pointerdown="onPressStart"
+      @mousedown.prevent
+      @touchend.prevent="accept"
+      @click="accept"
+    >
+      <Quote :size="13" aria-hidden="true" /> 引用追问
+    </button>
+  </Teleport>
+</template>

@@ -25,6 +25,7 @@ import type { BlindMatch } from './core-bridge'
 import { LibraryShelfSchema, type AnnotationColor } from '@augur/shared'
 import { isAdminRole, isEnvAdminEmail, type SessionUser } from './auth'
 import { decryptJson, hashIdentity, newId } from './crypto'
+import { sanitizeConsultFeedback } from './ai-consult'
 import { loadChapterTitleMap } from './library-reader'
 import { apiFail } from './response'
 
@@ -145,7 +146,7 @@ export interface AccountExportPayload {
   }>
   libraryShelf: StoredShelfPayload | null
   annotations: AccountExportAnnotation[]
-  aiConsults: Array<{ readingId: string; messages: unknown[]; updatedAt: string }>
+  aiConsults: Array<{ readingId: string; messages: unknown[]; feedback: Record<string, 'up' | 'down'>; updatedAt: string }>
   counts: AccountDataCounts
 }
 
@@ -347,13 +348,18 @@ export async function buildAccountExport(user: SessionUser): Promise<AccountExpo
   const exportAiConsults = aiConsultRows
     .map((row) => {
       try {
-        const payload = decryptJson<{ messages?: unknown[] }>(row.payloadEnc)
-        return { readingId: row.readingId, messages: Array.isArray(payload.messages) ? payload.messages : [], updatedAt: row.updatedAt.toISOString() }
+        const payload = decryptJson<{ messages?: unknown[]; feedback?: unknown }>(row.payloadEnc)
+        return {
+          readingId: row.readingId,
+          messages: Array.isArray(payload.messages) ? payload.messages : [],
+          feedback: sanitizeConsultFeedback(payload.feedback),
+          updatedAt: row.updatedAt.toISOString(),
+        }
       } catch {
         return null
       }
     })
-    .filter((item): item is { readingId: string; messages: unknown[]; updatedAt: string } => Boolean(item))
+    .filter((item): item is { readingId: string; messages: unknown[]; feedback: Record<string, 'up' | 'down'>; updatedAt: string } => Boolean(item))
 
   return {
     format: 'augur-account-export',

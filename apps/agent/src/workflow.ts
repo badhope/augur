@@ -50,6 +50,7 @@ export const ConsultUiRequestSchema = ConsultInputSchema.extend({
   trigger: z.string().max(64).optional(),
   messageId: z.string().max(160).optional(),
   id: z.string().max(160).optional(),
+  model: z.string().trim().max(120).optional(),
 })
 
 const RequestSchema = z.object({
