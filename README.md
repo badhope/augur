@@ -9,18 +9,18 @@
 
 <p align="center">
   <a href="https://github.com/badhope/augur/actions/workflows/ci.yml"><img src="https://github.com/badhope/augur/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/badhope/augur/releases/tag/v1.3.1"><img src="https://img.shields.io/badge/version-1.3.1-c0392b" alt="version"></a>
+  <a href="https://github.com/badhope/augur/releases/tag/v1.3.2"><img src="https://img.shields.io/badge/version-1.3.2-c0392b" alt="version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2c6e49" alt="license"></a>
   <img src="https://img.shields.io/badge/Nuxt-4.x-00DC82" alt="Nuxt 4">
   <img src="https://img.shields.io/badge/Agent-Mastra-111827" alt="Mastra">
   <a href="https://augur.badhope.top"><img src="https://img.shields.io/badge/online-augur.badhope.top-d8b36b" alt="online"></a>
 </p>
 
-**当前版本：** `v1.3.1` · **运行环境：** Node.js ≥ 22.5 · **在线入口：** <https://augur.badhope.top>
+**当前版本：** `v1.3.2` · **运行环境：** Node.js ≥ 22.5 · **在线入口：** <https://augur.badhope.top>
 
 Augur 名字取自古罗马的「观兆者」。它把传统术数放回可核对、可讨论、可被证伪的位置：**盘面由确定性程序计算，观点由不同门派分别给出，引文逐字回到古籍原文，判断交给时间和应验簿检验。**
 
-- **明暗双主题 + 实时 3D 观星台**：首次访问默认亮色「宣纸青岚」，顶部导航与移动抽屉可一键切换暗色「玄穹观星台」并记住偏好；两种主题都加载真实 Three.js 3D 观星台（亮色为右侧宣纸渐隐舞台、移动端为标题上方舞台），不再用 2D 插画替代主视觉。
+- **明暗双主题 + 实时 3D 观星台**：首次访问默认亮色「宣纸青岚」，顶部导航与移动抽屉可一键切换暗色「玄穹观星台」并记住偏好；两种主题都加载真实 Three.js 3D 观星台（亮色桌面为右侧宣纸渐隐舞台，平板/手机回归背景叠合层、标题紧贴观星台），不再用 2D 插画替代主视觉。
 - **知识图谱 `/graph`**：把 13 条词条、12 部古籍、三师与 7 篇方法论文章连成关系网络（35 节点 / 81 条关系）；基于 AntV G6，支持力导向/环形/同心/网格布局、搜索高亮、类型筛选、缩放/全屏、节点详情与 `?node=` 深链分享。
 - **确定性排盘**：子平八字、紫微斗数、梅花易数三套本地内核；真太阳时、节气月令、四柱十神、十二宫四化、本互变三卦与大运/大限时间轴都不经过模型。
 - **两师独立会诊**：每次问事由两位不同门派的先生各自按本门盘面与方法论作答，并排呈现分歧；未填生辰时只排可排之盘，缺盘席明确说明，不编造盘面。
@@ -48,7 +48,7 @@ Augur 名字取自古罗马的「观兆者」。它把传统术数放回可核�
 
 <p align="center">
   <img src="docs/assets/screenshots/home-mobile.jpg" width="300" alt="移动端首页">
-  <br><sub>移动端首页 · 标题上方 3D 观星台舞台（弱设备自动轻量/实拍回退）</sub>
+  <br><sub>移动端首页 · 3D 观星台背景叠合，标题紧贴模型（弱设备自动轻量/实拍回退）</sub>
 </p>
 
 ---
