@@ -1,0 +1,86 @@
+/* ==========================================================================
+   Augur · 现代交互层（Sonner 轻提示 / NumberFlow 数字滚动）
+   ========================================================================== */
+
+[data-sonner-toaster] {
+  font-family: var(--font-sans);
+}
+
+[data-sonner-toaster][data-theme='dark'] {
+  --normal-bg: rgba(9, 15, 30, 0.94);
+  --normal-border: rgba(216, 179, 107, 0.36);
+  --normal-border-hover: rgba(216, 179, 107, 0.55);
+  --normal-text: #f7e5c8;
+  --success-bg: rgba(8, 30, 27, 0.95);
+  --success-border: rgba(127, 214, 194, 0.5);
+  --success-text: #b9f1e5;
+  --error-bg: rgba(38, 12, 13, 0.95);
+  --error-border: rgba(226, 91, 63, 0.55);
+  --error-text: #ffc4ae;
+  --info-bg: rgba(10, 20, 40, 0.95);
+  --info-border: rgba(216, 179, 107, 0.42);
+  --info-text: #f0dfb8;
+  --border-radius: 16px;
+}
+
+[data-sonner-toast].augur-toast {
+  backdrop-filter: blur(16px);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.46), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  font-size: 13.5px;
+  letter-spacing: 0.01em;
+}
+
+[data-sonner-toast].augur-toast [data-title] {
+  font-weight: 500;
+  line-height: 1.55;
+}
+
+[data-sonner-toast].augur-toast [data-button] {
+  border-radius: 999px;
+  background: rgba(216, 179, 107, 0.16);
+  color: #f4dfb8;
+}
+
+.stat-value number-flow-vue {
+  display: inline-block;
+  color: #f3d6a0;
+  -webkit-text-fill-color: #f3d6a0;
+  font: inherit;
+  letter-spacing: inherit;
+  font-variant-numeric: tabular-nums;
+  vertical-align: baseline;
+}
+
+.stat-value number-flow-vue {
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+
+.stat-value.is-rolling number-flow-vue {
+  opacity: 1;
+}
+
+
+/* 原生 View Transitions：页面切换时的轻量淡入与上浮，减少硬切感 */
+::view-transition-old(root) {
+  animation: augur-vt-out 0.24s cubic-bezier(0.4, 0, 0.6, 1) both;
+}
+
+::view-transition-new(root) {
+  animation: augur-vt-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes augur-vt-out {
+  to { opacity: 0; transform: translateY(-6px) scale(0.995); }
+}
+
+@keyframes augur-vt-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.995); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+}

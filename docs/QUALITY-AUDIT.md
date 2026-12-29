@@ -1,6 +1,6 @@
-# Augur 全仓质量审计（v0.16.0 → v1.1.0）
+# Augur 全仓质量审计（v0.16.0 → v1.2.0）
 
-> 审计日期：2026-12-28（v1.0.0 收尾）/ 2026-12-29（v1.1.0 生态替换，见第 7 节）· 正式入口 https://augur.badhope.top
+> 审计日期：2026-12-28（v1.0.0 收尾）/ 2026-12-29（v1.1.0 生态替换、v1.2.0 体验升级，见第 7、8 节）· 正式入口 https://augur.badhope.top
 
 v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、有没有该合并/调整/补充、手写轮子能否换成成熟生态、真实点击下有没有问题」四个问题，从仓库到线上做一次全链路体检。结论先行：**主闭环健康，没有发现权限绕过或数据泄露；修复 2 个真实边界 bug、3 处服务端效率/口径问题、1 处首页假数据兜底、1 处非交互空按钮可访问性问题，并把 Markdown、HTML/正则转义、Canvas 公共能力与浏览器下载/剪贴板替换为生态包或统一工具。** v1.0.0 在此基础上完成文档收口、仓库清理、页面文案/锚点修复、检索缓存、SEO/安全头、书架竞态修复与部署后冒烟脚本。
 
@@ -155,3 +155,24 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 - 交互脚本（Playwright Chromium）：Header 下拉打开/点外部关闭/Esc 关闭；`Ctrl+K` 打开速查输入「用神」700ms 后 6 条典籍全文摘录；移动端 390×844 抽屉打开/Esc 关闭；笔记页搜索 450ms 后 URL 变为 `?q=%E7%B4%A0%E9%97%AE`；报告长图生成后 Esc 关闭；全程 0 pageerror / 0 console error。
 - 长图性能：本地无头浏览器实测报告长图生成约 10s、笔记长图约 5–12s，`modern-screenshot` debug 显示主要耗时在 `canvas to blob`（1080×3996 PNG 编码约 7.2s），DOM 克隆约 0.2s；按钮已有禁用与「正在生成长图…」提示。相较旧 Canvas 方案，牺牲部分生成速度换掉 1,400 余行手写绘图/字体测量代码；如后续需要更快导出，可考虑改为 JPEG 或引入 worker 导出，本轮保持 PNG 交付不变。
 - 已知边界：`poster-doc.css` 作为第 6 份全局 CSS 引入，但所有选择器都限定在 `.poster-doc` / `.poster-capture-host` 下，不影响站内页面；离屏长图模板仅在点击生成时挂载，Vue 在截图完成后立即卸载。
+
+## 8. v1.2.0 体验层先进生态升级复验（2026-12-29）
+
+> 在 v1.1.0 代码层生态替换之后，按「只看效果，只看好用，先进一点」继续替换字体、动效、提示、数字与页面过渡，逐项矩阵见 [`docs/ECOSYSTEM-AUDIT.md`](./docs/ECOSYSTEM-AUDIT.md) 第 6 节。
+
+### 8.1 升级内容
+
+| 模块 | 原实现 | 新生态 | 实测结果 |
+| --- | --- | --- | --- |
+| 全站楷体 | `augur-kai.woff2` 自制子集（仅 1,813 字形，大量常用字缺失后回退） | `@fontsource/lxgw-wenkai@^6.0.0`（霞鹜文楷，34,715 字形） | `LXGW WenKai` 被标题继承；首页 3 个字体子集 `loaded`；生僻/繁体字（宇宙洪荒、龍鳳、醫學等）无缺字；删除旧字体与旧 `@font-face` |
+| 弹簧动效 | 手写 CSS 动画 / Vue `Transition` | `motion-v@^2.15.0` + `MotionConfig reduced-motion="user"` | 导航下拉居中弹簧展开；速查、移动抽屉、报告/笔记长图弹窗进入/退出；Esc 与外部点击正常；减少动态偏好关闭动画；删除旧 `.nav-panel-in`/`.drawer-fade`/`.palette-fade` 死样式 |
+| 轻提示 | 章节页/笔记页自维护 `toast` ref + `useTimeoutFn` + `.reader-toast` | `vue-sonner@^2.1.0` + `useAppToast` + `<Toaster>` | 笔记删除弹出「划线已删除」，`augur-toast` 深色样式生效；支持队列/滑动/关闭按钮；删除旧 `.reader-toast` CSS |
+| 数字滚动 | 静态 SSR 数字 | `@number-flow/vue@^0.5.2`（Shadow DOM 滚轮）+ SSR fallback | 首页最终显示 `12 / 1,870,466 / 0`，金色数字与单位对齐；`number-flow-vue` 不透明正常；踩坑：库导出的全局 `styles` 含 `.section` 规则，注入 `<head>` 会污染站点 `.section`，已移除，仅使用组件内部 Shadow DOM 样式 |
+| 页面过渡 | 硬切换 | Nuxt 原生 View Transitions（`experimental.viewTransition: true`）+ `modern.css` `::view-transition-old/new(root)` | 导航时 `document.startViewTransition` 调用计数 1；淡出上浮 + 新页淡入；`prefers-reduced-motion` 关闭 |
+
+### 8.2 回归与验收
+
+- `npm run check`：typecheck、边界门禁、内容门禁、Web/Agent 构建通过；单测保持 **353 条**（core 221 / web 106 / agent 26）。
+- `npm run smoke`：10 项通过（v1.2.0）。
+- 本地 Playwright（1440×960 / 390×844）：首页字体与数字滚动正常；导航下拉/速查「用神」6 条摘录/移动抽屉/长图弹窗弹簧动效与 Esc 关闭正常；笔记删除 Sonner 提示正常；View Transitions 调用成功；报告长图 1080×3996 生成（约 3–4 秒）、预览、Esc 关闭正常；390px 页面 `scrollWidth=390` 无横向溢出；0 pageerror / 0 console error。
+- 构建：因引入完整霞鹜文楷，客户端包含字体资源约 9.8MB（gzip ≈ 8.4MB）；按用户「只看效果，不看大小或麻烦」保留完整字库，不退回子集。

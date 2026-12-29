@@ -36,12 +36,19 @@ export default defineNuxtConfig({
       siteUrl: process.env.NUXT_PUBLIC_SITE_URL || 'https://augur.badhope.top',
     },
   },
+  modules: ['vue-sonner/nuxt'],
+  experimental: {
+    // 原生 View Transitions API：路由切换使用浏览器合成层的整页过渡
+    viewTransition: true,
+  },
   css: [
+    '@fontsource/lxgw-wenkai/400.css',
     '~/assets/css/main.css',
     '~/assets/css/day.css',
     '~/assets/css/nav.css',
     '~/assets/css/theme-dark.css',
     '~/assets/css/xuanqiong.css',
+    '~/assets/css/modern.css',
     '~/assets/css/poster-doc.css',
   ],
   routeRules: {

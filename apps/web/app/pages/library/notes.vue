@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useDebounceFn, useEventListener, useTimeoutFn } from '@vueuse/core'
+import { useDebounceFn, useEventListener } from '@vueuse/core'
 import {
   ANNOTATION_COLORS,
   ANNOTATION_COLOR_META,
@@ -278,14 +278,9 @@ async function confirmDelete() {
 }
 
 /* ── 轻提示与快捷键 ───────────────────────────────────────── */
-const toast = ref<{ type: 'success' | 'error' | 'info'; text: string } | null>(null)
-const { start: startToastTimer, stop: stopToastTimer } = useTimeoutFn(() => {
-  toast.value = null
-}, 3000, { immediate: false })
+const appToast = useAppToast()
 function showToast(text: string, type: 'success' | 'error' | 'info' = 'success') {
-  toast.value = { text, type }
-  stopToastTimer()
-  startToastTimer()
+  appToast[type](text)
 }
 
 function onGlobalKeydown(event: KeyboardEvent) {
@@ -297,7 +292,6 @@ function onGlobalKeydown(event: KeyboardEvent) {
 useEventListener(window, 'keydown', onGlobalKeydown)
 onBeforeUnmount(() => {
   syncUrlToRoute.cancel()
-  stopToastTimer()
   loadSeq += 1
 })
 </script>
@@ -576,8 +570,5 @@ onBeforeUnmount(() => {
       </div>
     </Teleport>
 
-    <Teleport to="body">
-      <div v-if="toast" class="reader-toast" :class="`is-${toast.type}`" role="status">{{ toast.text }}</div>
-    </Teleport>
   </div>
 </template>

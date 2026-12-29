@@ -1,6 +1,6 @@
-# Augur 全模块生态替换审计（v1.1.0）
+# Augur 全模块生态替换审计（v1.1.0 → v1.2.0）
 
-> 审计日期：2026-12-29 · 对应版本：v1.1.0 · 范围：`apps/web`、`apps/agent`、`packages/core`、`packages/db`、`packages/shared`
+> 审计日期：2026-12-29 · 对应版本：v1.2.0 · 范围：`apps/web`、`apps/agent`、`packages/core`、`packages/db`、`packages/shared`
 
 这轮审计只做一件事：逐模块检查手写实现能否换成成熟开源生态或标准能力，减少长期维护面；换不掉的写清理由，不做为了「用库」而用库的替换。
 
@@ -8,7 +8,7 @@
 
 | 类别 | 数量 | 说明 |
 | --- | --- | --- |
-| 本轮替换为生态/标准能力 | 6 组 | 图标、站点地图、缓存、API 请求校验、DOM 交互、长图导出 |
+| 本轮替换为生态/标准能力 | 11 组 | v1.1.0：图标、站点地图、缓存、API 请求校验、DOM 交互、长图导出；v1.2.0：完整字库、弹簧动效、轻提示、数字滚动、原生页面过渡 |
 | 既有生态依赖复核保留 | 8 组 | Nuxt、Vue、Drizzle、Better Auth、Mastra、Three.js、lunar-typescript/iztro、marked/escape-html |
 | 评估后明确保留的手写模块 | 12 组 | 领域确定性规则、中文全库检索、Canvas/WebGL 场景、卷次解析、幂等 DDL 等 |
 
@@ -79,7 +79,7 @@
 | 替换方案 | `ReportPosterDocument.vue` + `NotesPosterDocument.vue` 用 HTML/CSS 排版，`posterCapture.ts` 调用 `modern-screenshot@^4.7.0` 的 `domToBlob` 导出 PNG（动态 import，不进入首屏包） |
 | 模型与测试 | 模型组装保留在 `reportPoster.ts`（202 行）与 `notesExport.ts`，脱敏白名单与最多 12 条/4 行规则不变；删除 `poster-canvas.test.ts` 与 Canvas 换行测试，保留模型去重/脱敏/清理测试 |
 | 样式文件 | 新增 `assets/css/poster-doc.css`（820 行，全部以 `.poster-doc` 前缀作用域隔离），在 `nuxt.config.ts` 中作为第 6 份全局 CSS 引入 |
-| 踩坑记录 | 隐藏容器若直接带 `position:fixed;left:-20000px` 被当成截图根节点，导出会带偏移；因此外层离屏、内层普通流式 `div` 作为截图根节点；同时预内嵌 `augur-kai.woff2` 为 data URL，避免重复下载字体 |
+| 踩坑记录 | 隐藏容器若直接带 `position:fixed;left:-20000px` 被当成截图根节点，导出会带偏移；因此外层离屏、内层普通流式 `div` 作为截图根节点；同时预内嵌 Fontsource 霞鹜文楷完整字库为 data URL，避免重复下载字体 |
 | 实测 | 报告长图 1080×3996 px、笔记长图 1080×1463 px；Esc 关闭、下载链接、脱敏字段与旧版一致；截图中文字、衬线楷体、卡片、引文与页脚完整 |
 | 权衡 | 首次生成约 5–10 秒（相比旧 Canvas 慢，主要耗在 DOM 克隆与 PNG 编码），按钮已有「正在生成长图…」禁用态；换来 1,400 余行命令式绘图代码与字体测量逻辑不再自维护 |
 
@@ -119,3 +119,20 @@
 - `npm run smoke`：10 项通过（新增 sitemap 闭环/条目数与 API 校验错误码）。
 - 浏览器交互复验：Lucide 图标 28/28 渲染；头部下拉点击外部/Esc 关闭；`⌘K` 速查输入「用神」返回 6 条典籍摘录且 Esc 关闭；移动抽屉 Esc 关闭；笔记页搜索 450ms 后 URL 同步 `?q=%E7%B4%A0%E9%97%AE`；报告长图模态 Esc 关闭；全程 0 pageerror / 0 console error。
 - 长图实测：报告 1080×3996、笔记 1080×1463，视觉截图与脱敏白名单均复核通过。
+
+
+## 6. v1.2.0 体验层先进生态升级
+
+用户明确「只看效果，不看大小或麻烦，只要好用都可以换，先进一点」后，继续引入 5 组先进前端生态，全部直接改善可见体验：
+
+| 模块 | 新生态 | 替换/增强内容 | 效果与验证 |
+| --- | --- | --- | --- |
+| 全站楷体 | `@fontsource/lxgw-wenkai@^6.0.0` | 删除仅 1,813 字形的 `public/fonts/augur-kai.woff2` 与手写 `@font-face`；标题、海报模板统一 `LXGW WenKai` | 霞鹜文楷 34,715 字形（覆盖简繁与生僻字「宇宙洪荒、龙凤、医学」等）；页面 3 个子集加载成功；报告长图 1080×3996 字形完整 |
+| 弹簧动效 | `motion-v@^2.15.0` | 顶部导航下拉、速查面板、移动抽屉、报告/笔记长图弹窗改用 `Motion` + `AnimatePresence`；`MotionConfig reduced-motion="user"` | 导航下拉保持 `translateX(-50%)` 居中并弹簧展开；移动抽屉从右侧弹簧滑入；Esc/外部点击退出正常；减少动态偏好自动跳过动画；删除旧 CSS Transition 关键帧 |
+| 轻提示 | `vue-sonner@^2.1.0`（Nuxt module） | 删除章节页/笔记页自维护 `toast` ref、`useTimeoutFn` 计时器、`reader-toast` 模板与 CSS；新增 `useAppToast` 与全局 `<Toaster>` | 队列化、富色、可滑动/按钮关闭；深色玄穹主题变量；笔记删除实测弹出「划线已删除」；0 console error |
+| 数字滚动 | `@number-flow/vue@^0.5.2` | 首页统计「古籍部数 / 原文字数 / 问事报告数」改为 Shadow DOM 数字滚轮；SSR 静态 fallback，挂载后 0→目标值滚动 | 首页最终显示 `12 / 1,870,466 / 0`，金色数字与单位对齐；减少动态偏好直出；注意不能把库导出的全局 `styles` 注入 Head（其中 `.section` 规则会污染站点 `.section`，仅由组件内部 Shadow DOM 使用） |
+| 页面过渡 | Nuxt 原生 View Transitions API | `experimental.viewTransition: true` + `modern.css` 中 `::view-transition-old/new(root)` | 路由切换调用 `document.startViewTransition` 成功；淡出上浮 + 新页淡入；`prefers-reduced-motion` 关闭；不支持浏览器自动降级 |
+
+样式与清理：新增 `apps/web/app/assets/css/modern.css`（全局样式第 7 份）；删除 `.nav-panel-in`、`.drawer-fade/.drawer-slide`、`.palette-fade` 与 `.reader-toast` 等被新生态替代的死 CSS；`apps/web/app/app.vue` 引入 `MotionConfig` 与 `Toaster`。
+
+验证：`npm run check` 353 条单测与构建通过、`npm run smoke` 10/10；Playwright 本地实测首页字体加载、数字滚动、导航/速查/抽屉/弹窗动效、Sonner toast、View Transitions、长图生成与 Esc 关闭，全程 0 pageerror / 0 console error，390px 移动端无横向溢出。

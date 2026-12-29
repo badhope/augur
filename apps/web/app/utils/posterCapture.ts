@@ -1,3 +1,5 @@
+import lxgwWenKaiUrl from '@fontsource/lxgw-wenkai/files/lxgw-wenkai-extra-400-normal.woff2?url'
+
 export interface RenderedPoster {
   blob: Blob
   width: number
@@ -10,14 +12,14 @@ let fontCssPromise: Promise<string> | null = null
 
 /** 提前把本地楷体内嵌为 data URL，避免每次导出都重复扫描样式表与下载字体 */
 function posterFontCss(): Promise<string> {
-  fontCssPromise ??= fetch('/fonts/augur-kai.woff2')
+  fontCssPromise ??= fetch(lxgwWenKaiUrl)
     .then((res) => {
       if (!res.ok) throw new Error('楷体字体加载失败')
       return res.blob()
     })
     .then((blob) => new Promise<string>((resolve, reject) => {
       const reader = new FileReader()
-      reader.onload = () => resolve(`@font-face{font-family:'Augur Kai';src:url(${String(reader.result)}) format('woff2');font-display:block;}`)
+      reader.onload = () => resolve(`@font-face{font-family:'LXGW WenKai';src:url(${String(reader.result)}) format('woff2');font-weight:400 700;font-display:block;}`)
       reader.onerror = () => reject(reader.error)
       reader.readAsDataURL(blob)
     }))
