@@ -259,3 +259,11 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 - 线上真实模型流式会诊（带生辰）验证：`/api/consult/stream` 返回 417 段 `delta`、`tool` 事件 `baziTool`/`ziweiTool`（各 start/done ok）、`done` mode=mastra、steps=2、古籍 4 则、耗时 9.99s、fallbackUsed=false；不带生辰问题亦返回 392 段 delta、1221 字 Markdown（8.13s），上下文完整纳入。
 - 发现 Mastra 实际回调工具名为 `baziTool / ziweiTool / meihuaTool / corpusTool`，与前端仅映射 `calculate-* / search-classics` 不一致；`reading/[id].vue` 补齐映射，折叠区正确显示「复核子平八字 / 复核紫微斗数 / 复核梅花卦 / 查阅古籍原文」。
 - 版本统一 `1.5.1`，364 tests 保持通过；三端同步并部署 生产环境后线上复查版本与页面展示。
+
+## 16. v1.6.0 AI 会诊融合官方 AI SDK 流协议与部件化 UI（2026-12-30）
+
+- **对照基准**：`references/augur-fusion` 12 个浅克隆上游仓；逐行对照与差距记录见 `docs/AI-CONSULT-AUDIT.md`（参考 Mastra `client-sdks/ai-sdk`、Vercel AI SDK `packages/vue`、`nuxt-chat-vue`、`vercel-chatbot/components/ai-elements`、`assistant-ui` recipe-tool-ui/approval、`iztro` fullstack-demo、`mingyu` 证据层等；`taibu` AGPL 根应用只参考不复制）。
+- **协议层**：新增 `apps/agent/src/ui-stream.ts`（NDJSON → AI SDK v7 UIMessage Stream parts：`text-start/delta/end`、`tool-input-available/tool-output-available/tool-output-error`、`data-consult-status/thinking/meta/reset/done/error`）；`NormalizeConsultToolName` 将 Mastra key 统一为 `calculate-*` / `search-classics`；`POST /api/consult/ui` 用 `createUIMessageStreamResponse({ keepAliveMs: 15_000 })` 输出 SSE + 心跳；旧 `/api/consult/stream` 保留。Web 新增 `server/api/consult/ui.post.ts` 透传 SSE 头与断开 abort。
+- **工具详情**：`stream.ts` tool 事件新增 `id`、脱敏 `input` 与 `output` 摘要（排盘 summary / 古籍 passages 前 3 条 / 截断 preview），过滤 Mastra metadata。
+- **前端**：`reading/[id].vue` 改官方 `@ai-sdk/vue` `useChat` + `DefaultChatTransport`，按 `UIMessage.parts` 渲染；新增 `AiReasoningBlock.vue`（自动展开/收起 + shimmer + 计时 + 隐藏字数）、`AiToolStepCard.vue`（状态徽章 + 参数键值 + 结果/古籍原文）、`AiMessageActions.vue`（停止/复制/重新会诊）、`AiShimmer.vue`；`utils/aiConsult.ts`（工具映射/错误包解析/reset parts 切片）；`sessionStorage` 改存 UIMessage 数组（v2 键），客户端 onMounted 恢复避免 hydration mismatch。
+- **验证**：`npm run check` 通过 **375 tests（core 221 / web 115 / agent 39）** + typecheck/边界/内容/build；本地生产构建 Playwright：`/divine` 提交 → 报告自动触发 `/api/consult/ui` SSE → 「会诊完成」+ 思考块/正文/复制/重新会诊可见；刷新 0 次重复请求；点击重新会诊产生 1 次新请求并完成；0 pageerror / 0 console error；线上部署后复验真实模型流式、工具卡与移动端。

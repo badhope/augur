@@ -1,6 +1,6 @@
 # Augur 平台设计
 
-> 状态：v1.5.1 正式版（2026-12-29）· 在线入口 <https://augur.badhope.top>
+> 状态：v1.6.0 正式版（2026-12-30）· 在线入口 <https://augur.badhope.top>
 
 Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的先生各自给出本门读象，标注分歧、古籍引证与可验证断言；报告就绪后自动由独立 Mastra AI 会诊模块读取完整问题与上下文，真实思考、调用只读工具并以 Markdown 流式输出第三位会诊意见。
 
@@ -16,7 +16,7 @@ Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性
 | 账号体系 | Better Auth 1.7 | 邮箱 + 密码注册登录；匿名访客用 `tj_vid` 安全 Cookie 关联本机记录 |
 | 数据存储 | SQLite + Drizzle ORM + better-sqlite3 | 单机部署，WAL 模式、外键开启、`busy_timeout` |
 | 确定性内核 | `@augur/core` | 八字、紫微、梅花、历法、安全网关、古籍检索与盲测流程 |
-| AI 流式会诊 | Mastra + Hono（`apps/agent`） | 独立服务，可选配置模型；NDJSON 流式输出，不承担平台职责，不依赖平台数据库 |
+| AI 流式会诊 | Mastra + Hono（`apps/agent`）+ `@ai-sdk/vue` `useChat` | 独立服务，可选配置模型；AI SDK v7 UIMessage Stream（SSE + 心跳），旧 NDJSON 保留兼容，不承担平台职责，不依赖平台数据库 |
 | 古籍语料 | 12 部公版古籍全文（1,870,466 字） | 随静态资源发布到 `apps/web/public/corpus`，繁简归一检索与章节阅读 |
 | 前端公共工具 | `@vueuse/core`、`lucide-vue-next`、`lru-cache`、`sitemap`、`modern-screenshot`、`motion-v`、`vue-sonner`、`@number-flow/vue`、`@antv/g6`、`@fontsource/lxgw-wenkai`、`marked`、`escape-html`、`escape-string-regexp`、`browser` | 组件事件/防抖走 VueUse，图标走 Lucide，站点地图走 sitemap，服务端缓存走 lru-cache，长图用 HTML/CSS 模板 + modern-screenshot；弹窗/抽屉/下拉走 Motion 弹簧动效，轻提示走 Sonner，数字滚动走 NumberFlow，知识图谱走 AntV G6 5，全站楷体走 Fontsource 霞鹜文楷，页面过渡走原生 View Transitions |
 | API 请求校验 | h3 `readValidatedBody` + Zod `safeParse` | `server/utils/response.ts` 的 `readValidatedJson` 统一处理坏 JSON（`INVALID_BODY`）与字段校验（`INVALID_INPUT`） |
@@ -35,7 +35,7 @@ augur/
 │  │  ├─ app/                  # 页面、组件、composables、utils、插件与 9 份样式
 │  │  ├─ public/               # 古籍语料 corpus、3D 贴图/回退图、字体、OG 图
 │  │  ├─ server/               # Nitro 接口、认证、加密、缓存与安全中间件
-│  │  └─ tests/                # 108 条 Web 单测（Vitest）
+│  │  └─ tests/                # 115 条 Web 单测（Vitest）
 │  └─ agent/                   # Mastra + Hono 独立 AI 会诊服务
 ├─ packages/
 │  ├─ core/                    # 排盘 / 历法 / 安全网关 / 古籍检索 / 两师读象（221 条单测）
@@ -83,7 +83,7 @@ augur/
 4. **两师独立回答**：两位先生基于本门派规则分别作答，输出分歧、行动建议与可验证断言。
 5. **古籍检索与引证**：只列本次盘面或本门方法论实际用到的原文；引文可回到章节并定位。引文层过滤凶断/恐吓片段。
 6. **加密入库**：完整报告、出生信息、盘面、云端书架与笔记以 AES-256-GCM 入库。
-7. **自动 AI 流式会诊**：报告页进入后调用 `/api/consult/stream` → `apps/agent` 的 NDJSON 流（`status/meta/thinking/tool/phase/delta/reset/done/error`），完整读取问题（≤4000 字）、最多 3 条追问上下文（≤4000 字）与盘面/古籍片段，由 Mastra Agent 内部思考并最多调用 3 次只读工具；原始推理文本绝不发往前端，只上报隐藏字数、工具步骤、耗时与最终 Markdown 增量；主模型失败自动 `reset` 并回退备用模型，全部失败保留两师报告并可用「重新会诊」重试；同一标签页会话缓存结果，刷新不重复消耗模型。
+7. **自动 AI 流式会诊（v1.6.0）**：报告页进入后经 `useChat` + `DefaultChatTransport` 调用 `/api/consult/ui` → `apps/agent` 返回标准 AI SDK v7 UIMessage Stream SSE：`text-start/text-delta/text-end`、`tool-input-available/tool-output-available/tool-output-error` 与 `data-consult-status/thinking/meta/reset/done/error` parts，`keepAliveMs=15000` 心跳保活；完整读取问题（≤4000 字）、最多 3 条追问上下文（≤4000 字）与盘面/古籍片段，由 Mastra Agent 内部思考并最多调用 3 次只读工具，原始推理文本绝不发往前端，只上报隐藏字数；前端按 parts 渲染「隐藏思考块（自动展开/收起 + 耗时）」「工具复核卡（状态徽章 + 传入参数 + 结果摘要/古籍原文）」「Markdown 正文」与「停止生成 / 复制 / 重新会诊」操作条；主模型失败用非 transient `data-consult-reset` part 切分旧 parts 后回退备用模型；`sessionStorage` 缓存 UIMessage 数组（v2）；旧 `/api/consult/stream`（NDJSON）保留兼容。
 
 ---
 
@@ -111,7 +111,7 @@ augur/
 - `src/workflow.ts`：`prepare-consult`（安全网关、选两师、检索古籍）→ `compose-blind-match`（确定性两师回答）→ `advisor-note`（可选模型补充，失败回退本地）；
 - `src/evals.ts` / `src/eval.ts`：离线评测 7 例（`npm run eval -w @augur/agent`）。
 
-HTTP：`GET /health`（版本、模式、模型候选、工具、步数）、`GET /api/harness/metrics`、`POST /api/consult`（旧非流式补充，安全阻断 422 `SAFETY_BLOCK`）、`POST /api/consult/stream`（v1.5.1 NDJSON 流式会诊，带 `cache-control: no-cache, no-transform` 与 `x-accel-buffering: no`）。`src/stream.ts` 负责准备上下文、模板指令（450–900 字四段 Markdown）、隐藏推理、工具事件、主备回退与本地规则整理；Web 端 `/api/consult/stream` 仅在配置 `AUGUR_AGENT_URL` 时流式转发。Agent 不可用不影响主问事流程。运营后台通过 `/api/admin/agent-harness` 读取观测。
+HTTP：`GET /health`（版本、模式、模型候选、工具、步数）、`GET /api/harness/metrics`、`POST /api/consult`（旧非流式补充，安全阻断 422 `SAFETY_BLOCK`）、`POST /api/consult/stream`（旧 NDJSON 流式接口，保留兼容）、`POST /api/consult/ui`（v1.6.0 标准 AI SDK UIMessage Stream，`text/event-stream` + `x-vercel-ai-ui-message-stream: v1` + `keepAliveMs: 15000`）。`src/stream.ts` 负责准备上下文、模板指令（450–900 字四段 Markdown）、隐藏推理、工具 input/output 摘要、主备回退与本地规则整理；`src/ui-stream.ts` 只做 NDJSON → AI SDK parts 协议翻译；Web 端 `/api/consult/ui` 仅在配置 `AUGUR_AGENT_URL` 时转发并透传 SSE 头。Agent 不可用不影响主问事流程。运营后台通过 `/api/admin/agent-harness` 读取观测。
 
 当前实现是**确定性两师会诊 + 一个 Mastra Agent 补充**；多 Agent 并行辩论、跨进程持久化指标、计费与额度系统不在范围内，文档不把它们写成已有能力。
 

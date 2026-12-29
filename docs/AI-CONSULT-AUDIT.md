@@ -1,0 +1,47 @@
+# AI 会诊逐行对照审计（v1.6.0）
+
+> 对照基线：本地 `references/augur-fusion`（浅克隆）中的 Mastra、Vercel AI SDK、nuxt-chat-vue、vercel-chatbot、assistant-ui、iztro、mingyu 等上游源码；对照对象是 Augur `apps/agent/src/stream.ts`、`apps/agent/src/app.ts`、`apps/web/server/api/consult/*`、`apps/web/app/pages/reading/[id].vue`。
+>
+> 原则：**学结构、学协议、学交互，不照搬命名与实现**。Augur 保留「安全网关 → 确定性排盘/两师/古籍检索 → 模型内部思考 → 工具复核」事实底座，所有移植代码按 MIT/Apache-2.0 要求保留来源说明，AGPL 根应用（taibu）不复制代码。
+
+## 1. 上游关键源码与 Augur 对照
+
+| 维度 | 上游参考（可核对文件） | Augur v1.5.1 现状 | 差距/问题 | v1.6.0 处理 |
+| --- | --- | --- | --- | --- |
+| 流式协议 | `mastra/client-sdks/ai-sdk/src/chat-route.ts`、`convert-streams.ts`；`nuxt-chat-vue/server/routes/api/chats/[id].post.ts` 的 `createUIMessageStream` + `createUIMessageStreamResponse` | 自写 NDJSON：`status/meta/thinking/tool/phase/delta/reset/done/error`；前端手写 `fetch + getReader + TextDecoder + JSON.parse` + 40ms 缓冲 | 非标准协议，官方 `useChat`/AI SDK UI 无法直接消费；需自己维护解析与状态机 | 新增 `apps/agent/src/ui-stream.ts`：把现有 NDJSON 事件翻译为 AI SDK v7 UIMessage Stream（text / tool / data-* parts），`POST /api/consult/ui` 输出 SSE；旧 `/api/consult/stream` 保留回退 |
+| SSE 保活/心跳 | `vercel-ai/packages/ai/src/ui-message-stream/create-ui-message-stream-response.ts`（`keepAliveMs`、`createSseStreamWithKeepAlive`）；`mastra/client-sdks/ai-sdk/src/sse-heartbeat.ts`（`withSseHeartbeat`） | 只有 `cache-control: no-transform` 与 `x-accel-buffering:no`；prepare 阶段可能数秒无数据 | 长准备/工具阶段可能被代理判空闲断连 | `createConsultUiResponse` 使用 `createUIMessageStreamResponse({ keepAliveMs: 15_000, headers: ... })`，SSE 自动 `: keep-alive` 注释；响应头带 `x-vercel-ai-ui-message-stream: v1` |
+| 消息模型 | `nuxt-chat-vue/src/components/chat/message/MessageContent.vue`：按 `UIMessage.parts` 分发 `isReasoningUIPart / isToolUIPart / isTextUIPart`；`vercel-chatbot/components/ai-elements/message.tsx` | 仅 `aiConsultText` 字符串 + `aiConsultTools` 数组 + `aiConsultMeta` 对象三份并行状态 | 没有 parts 模型；回退/重试时清空逻辑散落；工具与正文无法按顺序渲染 | 报告页改用官方 `@ai-sdk/vue` `useChat` + `DefaultChatTransport`；直接消费 `aiConsultMessages` 的 `parts`；新增 `apps/web/app/utils/aiConsult.ts` 的 `sliceConsultPartsAfterReset`，回退时只渲染最后一个 `data-consult-reset` 之后的 parts |
+| 回退/重置语义 | `iztro/examples/fullstack-demo/frontend/src/App.tsx`（编辑上一条/重发/流式忙状态）；`vercel-ai/packages/ai/src/ui/process-ui-message-stream.ts`（step reset 与 parts 状态机） | `reset` 事件清空 `aiConsultText/tools/meta`，继续接收备用模型 delta | 如果改成 UIMessage parts，没有原生的"清空当前消息已生成部分"操作 | 适配层在 `reset` 时先 `text-end` 再写**非 transient** `data-consult-reset` part 并重启 `text-start`；前端按 reset 标记切分 parts，旧尝试不展示且不污染新答案 |
+| 思考块 | `vercel-chatbot/components/ai-elements/reasoning.tsx`（流式自动展开、`hasAutoClosed`、1s 自动收起、duration 计时、Shimmer）；`assistant-ui/packages/vue/src/primitives/ChainOfThoughtPrimitiveParts.ts` | `<details class="ai-thinking">` 手动展开；没有计时、没有 shimmer、流式期间不会自动开合 | 思考状态不突出，结束后仍占手动操作 | 新增 `apps/web/app/components/ai/AiReasoningBlock.vue`：准备/思考时自动展开 + 实时计时 + shimmer；结束后 1 秒自动收起；展示隐藏字数、耗时与工具次数；原始推理仍不发送 |
+| 工具调用 UI | `vercel-chatbot/components/ai-elements/tool.tsx`（状态徽章、Parameters JSON、Result/Error 折叠）；`nuxt-chat-vue/src/components/chat/MessageContent.vue` + `tool/*.vue`；`assistant-ui/examples/recipe-tool-ui` | 只有一排中文 chip：`复核子平八字 · 完成`，看不到传入参数与复核结果 | 用户无法核对模型到底查了什么、得到什么；失败时只有"失败"字样 | `stream.ts` 工具事件新增 `id`、脱敏 `input`、`output` 摘要；适配层输出标准 `tool-input-available/tool-output-available/tool-output-error`；新增 `AiToolStepCard.vue`：图标 + 中文名 + tool id + 状态徽章（loader/完成/失败）+ 可展开「传入参数」键值与「复核结果」（排盘 summary / 古籍原文列表） |
+| 工具名归一 | `mastra/client-sdks/ai-sdk/src/transformers.ts`（toolCall 结构）；Augur `tools.ts` 的 key（`baziTool` 等）与 id（`calculate-bazi` 等） | v1.5.1 前端补了双组映射，但流里仍发 `baziTool` | 工具卡 id 展示不统一；后续按 id 分发组件困难 | `ui-stream.ts` 的 `normalizeConsultToolName` 统一把 Mastra key 转成对外 id（`calculate-bazi/ziwei/meihua/search-classics`）；前端工具中文映射同时兼容两组，单测覆盖 |
+| 停止/重试/复制/操作条 | `nuxt-chat-vue/src/pages/chat/[id].vue`（`useChat status/sendMessage/regenerate/stop`）；`MessageActions.vue`；`iztro` 的编辑/重发；`vercel-chatbot/components/ai-elements/prompt-input.tsx` 停止按钮 | 页面顶部只有一个「重新会诊」；流式中不能停止；没有复制会诊意见 | 长回答无法中断；复制只能手动选；重试入口单一 | 改用 `useChat` 的 `stop()/regenerate()`；新增 `AiMessageActions.vue`：流式时显示「停止生成」，完成后显示「复制会诊意见」「重新会诊」；刷新/回退后可重跑 |
+| 错误处理 | `nuxt-chat-vue/src/pages/chat/[id].vue` 的 `onError` 解析 JSON 错误包；`vercel-chatbot` 的错误 toast | 手写 fetch `!response.ok` 时解析 JSON；流中 error 事件写 `aiConsultError` | 改成 `useChat` 后 `DefaultChatTransport` 把非 2xx 响应文本放进 `Error.message`，不解析会直接显示整段 JSON | `aiConsult.ts` 的 `parseConsultError` 解析 `{message}` / `{data:{message}}`；`useChat` `onError` 与 `data-consult-error` part 双通道兜底；失败仍保留两师报告与盘面事实 |
+| 会话缓存/持久化 | `nuxt-chat-vue/server/database/schema.ts` 将 `UIMessage.parts` JSON 落库；`useChat` 用 `messages` 初始化 | `sessionStorage` 存 `{text, meta, thinkingChars, tools}` 自定义结构（v1 缓存键） | 与 UIMessage 结构脱节；刷新会丢工具输入/输出 parts；无服务端会话 | 改为 `sessionStorage` 存完整 `UIMessage[]`（`augur-ai-consult-v2:<id>`），包含 tool parts 与 done 元数据；只在 `onMounted` 客户端恢复，避免 SSR hydration mismatch；服务端持久化列为 P1 |
+| 证据/上下文透明 | `mingyu/src/prompt/prompt-evidence.ts`、`prompt-document.ts`；`mingyu/src/app/components/AgentChatPanel.tsx`、`LivePromptAiDock.tsx`；`taibu/src/lib/ai/prompt-builder.ts`（仅结构参考） | 提示词内部拼接，无界面展示"送入了什么证据" | 用户看不到模型参考了哪些盘面/两师/古籍片段 | 记录为 P1：在 AI 会诊区增加可展开的「本次证据清单」（盘面事实 / 两师摘要 / 古籍命中 / 用户上下文），点击回跳原文；不复制 AGPL 代码 |
+| Prompt 预算/上下文控制 | `mingyu/src/prompt/prompt-brief-compactors.ts`；`taibu/src/lib/ai/model-context.ts` | 问题 4000 字 + context 4000 字 + 两师摘要各 1800 字 + 古籍片段直接拼接，无预算可视化 | 极端输入可能挤占模型上下文；用户无法知道消耗 | 记录为 P1：UI 展示本次上下文长度分段预算，后端加 compaction/截断策略；当前先保留 4000 字上限与现有 75s/候选超时预算 |
+| 多轮 AI 追问/编辑重发 | `iztro/examples/fullstack-demo/frontend/src/App.tsx`（edit/resend stream）；`nuxt-chat-vue/src/pages/chat/[id].vue`（editingMessageId + 删除旧消息）；`mingyu/src/app/components/AgentChatPanel.tsx` | 只有确定性「同一盘追问」；AI 会诊把追问拼成 context 一次性重跑 | 不能和 AI 会诊连续对话、追问、编辑重发 | 记录为 P1：下一版在会诊区加「向 AI 追问」输入框，复用 `useChat` 多轮 messages + 服务端 `context`；保留确定性两师会诊不受影响 |
+| 生成式 UI / 人工确认 | `assistant-ui/examples/recipe-tool-approval/app/page.tsx`；`copilotkit/packages/vue` + `examples/v2/vue`；`ag-ui` events | 无 | 暂不需要：Augur 会诊工具均为只读确定性工具，无付费/写操作，审批优先级低 | 记录为 P2：若未来加入"生成应验计划/推送提醒"等写操作，再引入审批卡或 CopilotKit |
+| 安全与事实边界 | Augur `packages/core` + `workflow.ts` + `stream.ts` | 已有 `checkSafety` 阻塞、确定性排盘、两师、古籍、隐藏推理 | 不能用官方 `handleChatStream` 直接替换业务编排，否则丢掉安全前置、主备回退、隐藏推理计数与本地 fallback | 保留 `stream.ts` 全部业务逻辑；仅在最外层新增协议适配层 `ui-stream.ts`；官方 `@mastra/ai-sdk` 留给后续替换内部模型调用时评估 |
+
+## 2. 本次改动文件
+
+- `apps/agent/src/stream.ts`：tool 事件增加 `id/input/output/error`（新增 `toolInputView`、`toolOutputView`、`toolErrorView`；过滤 Mastra 内部 metadata，截断长文本/古籍摘要）。
+- `apps/agent/src/ui-stream.ts`：新增 NDJSON → AI SDK v7 UIMessage Stream 适配层；`createConsultUiStream` / `createConsultUiResponse`；`normalizeConsultToolName`。
+- `apps/agent/src/app.ts`：新增 `POST /api/consult/ui`（参数校验、安全阻断、SSE Response）。
+- `apps/web/server/api/consult/ui.post.ts`：新增 Web 代理（`ConsultStreamSchema` 校验、透传 SSE 头、客户端断开 abort、超时与 JSON 错误包）。
+- `apps/web/app/utils/aiConsult.ts`：工具中文映射、错误解析、reset parts 切片。
+- `apps/web/app/components/ai/AiReasoningBlock.vue`、`AiToolStepCard.vue`、`AiMessageActions.vue`、`AiShimmer.vue`。
+- `apps/web/app/pages/reading/[id].vue`：AI 会诊由手写 NDJSON reader 改为 `@ai-sdk/vue` `useChat` + `DefaultChatTransport`；按 parts 渲染工具卡/Markdown；缓存改为 UIMessage 数组；保留目录、自动启动、复制、停止、重新会诊、两师报告不受影响。
+- `apps/web/app/assets/css/main.css`：新增 v2 思考块、工具卡、操作条、shimmer 样式（亮暗主题变量、移动端折行）。
+- 依赖：`apps/agent` 增加 `ai@^7.1.22`；`apps/web` 增加 `ai@^7.1.22` 与 `@ai-sdk/vue@^4.0.212`。
+- 测试：`apps/agent/tests/ui-stream.test.ts`(5)、`apps/agent/tests/stream.test.ts`（工具字段断言）、`apps/agent/tests/app.test.ts`（`/api/consult/ui` 2 例）、`apps/web/tests/ai-consult.test.ts`(4)。
+- 文档：README / CHANGELOG / PLATFORM / PRODUCT-AUDIT / QUALITY-AUDIT / 本文件；版本统一 `1.6.0`。
+
+## 3. 未在本次处理（如实记录）
+
+- 服务端 UIMessage 持久化（DB 表 / 用户会话恢复）——目前仍为 `sessionStorage`。
+- 多轮 AI 追问与编辑重发（`iztro` fullstack-demo 的交互）——当前仅单次自动会诊 + 重新会诊；确定性「同一盘追问」独立保留。
+- 「证据清单 / prompt 预算可视化」——`mingyu`/`taibu` 可借鉴，但会涉及后端 prompt 组装重构，单独排期。
+- `@mastra/ai-sdk` 官方 `handleChatStream` 直连——需要把当前 `stream.ts` 的多模型回退、隐藏推理计数、本地 fallback 重构为 Mastra Agent 配置或外层包装；本次先落官方 AI SDK UI stream 适配，后续单独评估。
+- `@assistant-ui/vue`（0.0.10 早期）与 `@copilotkit/vue`（peer 依赖较重）——暂不引入生产依赖，仅借鉴交互与部件结构。

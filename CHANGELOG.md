@@ -2,9 +2,26 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v1.5.1**（2026-12-29）
+当前正式版本：**v1.6.0**（2026-12-30）
 
 ---
+
+## v1.6.0 · AI 会诊融合官方 AI SDK 流协议与部件化 UI（2026-12-30）
+
+**对照上游源码后的融合（不是照搬）**
+- 对照 `references/augur-fusion` 中 Mastra 官方 `client-sdks/ai-sdk`、Vercel AI SDK v7 `packages/vue`、`nuxt-chat-vue`、`vercel-chatbot/components/ai-elements`、`assistant-ui` recipe-tool-ui/approval、`iztro` fullstack-demo、`mingyu` 证据层，逐项核查 Augur AI 会诊的「协议 / 消息模型 / 工具卡 / 思考块 / 操作条 / 异常与回退」差距，完整记录见新增 `docs/AI-CONSULT-AUDIT.md`。
+- **协议层换官方 AI SDK UI Message Stream**：新增 `apps/agent/src/ui-stream.ts`，把现有 NDJSON 事件翻译为标准 `text-start/text-delta/text-end`、`tool-input-available/tool-output-available/tool-output-error` 与 `data-consult-*` parts；`POST /api/consult/ui` 用 `createUIMessageStream` / `createUIMessageStreamResponse` 输出 `text/event-stream`（含 `x-vercel-ai-ui-message-stream: v1`、`keepAliveMs: 15000` SSE 心跳与 `x-accel-buffering: no`）。旧 `/api/consult/stream` 保留兼容。
+- **前端换官方 `@ai-sdk/vue` `useChat`**：报告页移除手写 `fetch + ReadableStream + NDJSON 解析 + 40ms 缓冲`，改用 `useChat` + `DefaultChatTransport`（`/api/consult/ui`）；消息按 parts 渲染，主备模型回退用非 transient `data-consult-reset` 标记切分，只渲染最后一次 reset 之后的 parts；刷新从 `sessionStorage` 恢复 UIMessage（缓存键 v2），不重复请求模型；SSR 侧不读缓存避免 hydration mismatch。
+- **工具事件补全输入/输出**：`stream.ts` 的 tool 事件新增 `id`、脱敏后的 `input`（日期/时间/性别/经度/起卦时刻/问题/检索词等）与 `output` 摘要（排盘 summary 或古籍 passages 前 3 条）；适配层把 Mastra key `baziTool/ziweiTool/meihuaTool/corpusTool` 统一为对外 id `calculate-bazi/calculate-ziwei/calculate-meihua/search-classics`。
+- **新 UI 部件**（放在 `apps/web/app/components/ai/`，参考上游交互后按 Augur 亮暗宣纸主题重写）：
+  - `AiReasoningBlock.vue`：隐藏思考块，准备/思考时自动展开 + shimmer + 实时计时，结束后延迟 1 秒自动收起，显示隐藏字数/耗时/工具次数；原始推理仍不展示。
+  - `AiToolStepCard.vue`：工具复核卡，带工具图标、中文名、tool id、进行中/完成/失败状态徽章（旋转 loader）、可展开的「传入参数」键值与「复核结果」（排盘摘要或《书名》原文列表）。
+  - `AiMessageActions.vue`：操作条，流式时显示「停止生成」，完成后显示「复制会诊意见」「重新会诊」。
+- **Web 代理**：新增 `apps/web/server/api/consult/ui.post.ts`，校验会诊参数后转发到 Agent `/api/consult/ui`，透传 SSE 头并在客户端断开时 abort 上游；`apps/web/app/utils/aiConsult.ts` 抽出工具中文映射、错误包解析、reset parts 切分工具函数。
+
+**测试与门禁**
+- 新增 `apps/agent/tests/ui-stream.test.ts` 5 例（工具名归一、无模型 text/done、隐藏推理不进 UIMessage 且工具 parts 正确、reset 后备用模型、全失败 error part）与 `app.test.ts` 2 例（`/api/consult/ui` SSE 头/事件、400/422 安全阻断）；更新 `stream.test.ts` 工具 id/input/output 断言；新增 `apps/web/tests/ai-consult.test.ts` 4 例。
+- `npm run check` 通过 **375 tests（core 221 / web 115 / agent 39）** + typecheck/边界/内容/build；版本统一 `1.6.0`；README/PLATFORM/PRODUCT-AUDIT/QUALITY-AUDIT 第 16 节同步。
 
 ## v1.5.1 · 流式会诊工具名中文映射修复（2026-12-29）
 
