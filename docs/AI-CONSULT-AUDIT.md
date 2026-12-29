@@ -38,10 +38,13 @@
 - 测试：`apps/agent/tests/ui-stream.test.ts`(5)、`apps/agent/tests/stream.test.ts`（工具字段断言）、`apps/agent/tests/app.test.ts`（`/api/consult/ui` 2 例）、`apps/web/tests/ai-consult.test.ts`(4)。
 - 文档：README / CHANGELOG / PLATFORM / PRODUCT-AUDIT / QUALITY-AUDIT / 本文件；版本统一 `1.6.0`。
 
-## 3. 未在本次处理（如实记录）
+## 3. 原未处理项在 v1.7.0 的补齐情况
 
-- 服务端 UIMessage 持久化（DB 表 / 用户会话恢复）——目前仍为 `sessionStorage`。
-- 多轮 AI 追问与编辑重发（`iztro` fullstack-demo 的交互）——当前仅单次自动会诊 + 重新会诊；确定性「同一盘追问」独立保留。
-- 「证据清单 / prompt 预算可视化」——`mingyu`/`taibu` 可借鉴，但会涉及后端 prompt 组装重构，单独排期。
-- `@mastra/ai-sdk` 官方 `handleChatStream` 直连——需要把当前 `stream.ts` 的多模型回退、隐藏推理计数、本地 fallback 重构为 Mastra Agent 配置或外层包装；本次先落官方 AI SDK UI stream 适配，后续单独评估。
-- `@assistant-ui/vue`（0.0.10 早期）与 `@copilotkit/vue`（peer 依赖较重）——暂不引入生产依赖，仅借鉴交互与部件结构。
+- **服务端 UIMessage 持久化**：已补齐。新增 `ai_consults` 表（`payload_enc` 加密完整 UIMessage[]）与 `GET/PUT /api/readings/:id/ai-consult`；仅本人账号/当前访客/管理员可读、本人/访客可写；最多 80 条、300KB、可清空；账号导出/注销联动；报告页优先服务端恢复、其次本机 `sessionStorage`，每轮完成防抖保存，跨标签页/重新打开恢复且 0 次重复模型请求。
+- **多轮 AI 追问与编辑重发**：已补齐。`extractConsultFollowUp` 区分初始/重新生成/追问轮；`stream.ts` 支持 `followUp`（安全网关、按追问补检古籍、历史承接 prompt、200–700 字直接回答、本地 fallback）；报告页新增追问输入框（2–1000 字）、追问气泡、历史轮渲染、编辑最后一条追问并重发、3 条追问建议 chips。
+- **证据清单 / prompt 预算可视化**：已补齐。`meta` 附带 `evidence`（盘面事实/两师摘要/古籍片段/上下文/历史条数/问题与追问）与 `budget`（问题/上下文/两师/古籍/历史字符数与估算 tokens）；`data-consult-evidence` 随消息持久化；`AiEvidencePanel.vue` 折叠面板展示预算色条、图例与证据清单。
+- **复制全文**：已补齐。头部「复制全文」导出「原问题 + 全部追问 + 全部 AI 回复」Markdown。
+- **仍保留的 P2 项**：
+  - `@mastra/ai-sdk` 官方 `handleChatStream` 直连——需要把当前 `stream.ts` 的多模型回退、隐藏推理计数、本地 fallback 重构为 Mastra Agent 配置或外层包装；目前官方 AI SDK UI stream 适配已落地，继续评估。
+  - `@assistant-ui/vue`（0.0.10 早期）与 `@copilotkit/vue`（peer 依赖较重）——暂不引入生产依赖，仅借鉴交互与部件结构。
+  - 只读工具不需要人工审批卡（`recipe-tool-approval`/CopilotKit human-in-the-loop）——Augur 当前 4 个工具均为确定性只读查询，无付费/写操作；未来若加入写操作（生成推送/回填应验计划）再引入审批。

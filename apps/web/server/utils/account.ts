@@ -8,6 +8,7 @@ import {
   readings,
   readingShares,
   readingFollowups,
+  aiConsults,
   claims,
   votes,
   savedCharts,
@@ -144,6 +145,7 @@ export interface AccountExportPayload {
   }>
   libraryShelf: StoredShelfPayload | null
   annotations: AccountExportAnnotation[]
+  aiConsults: Array<{ readingId: string; messages: unknown[]; updatedAt: string }>
   counts: AccountDataCounts
 }
 
@@ -157,6 +159,7 @@ export interface AccountDataCounts {
   savedCharts: number
   annotations: number
   shelves: number
+  aiConsults: number
 }
 
 function iso(value: Date | null | undefined): string | null {
@@ -182,6 +185,14 @@ export async function buildAccountExport(user: SessionUser): Promise<AccountExpo
   const followupRows = ownedIds.length
     ? db.select().from(readingFollowups).where(inArray(readingFollowups.readingId, ownedIds)).all()
     : []
+  const aiConsultRows =
+    ownedIds.length
+      ? db
+          .select()
+          .from(aiConsults)
+          .where(or(eq(aiConsults.userId, user.id), inArray(aiConsults.readingId, ownedIds)))
+          .all()
+      : db.select().from(aiConsults).where(eq(aiConsults.userId, user.id)).all()
   const claimRows =
     ownedIds.length
       ? db
@@ -333,6 +344,17 @@ export async function buildAccountExport(user: SessionUser): Promise<AccountExpo
     })
     .filter((item): item is AccountExportAnnotation => Boolean(item))
 
+  const exportAiConsults = aiConsultRows
+    .map((row) => {
+      try {
+        const payload = decryptJson<{ messages?: unknown[] }>(row.payloadEnc)
+        return { readingId: row.readingId, messages: Array.isArray(payload.messages) ? payload.messages : [], updatedAt: row.updatedAt.toISOString() }
+      } catch {
+        return null
+      }
+    })
+    .filter((item): item is { readingId: string; messages: unknown[]; updatedAt: string } => Boolean(item))
+
   return {
     format: 'augur-account-export',
     version: 1,
@@ -351,6 +373,7 @@ export async function buildAccountExport(user: SessionUser): Promise<AccountExpo
     savedCharts: exportSavedCharts,
     libraryShelf: exportShelf,
     annotations: exportAnnotations,
+    aiConsults: exportAiConsults,
     counts: {
       readings: readingRows.length,
       followups: followupRows.length,
@@ -361,6 +384,7 @@ export async function buildAccountExport(user: SessionUser): Promise<AccountExpo
       savedCharts: savedChartRows.length,
       annotations: exportAnnotations.length,
       shelves: shelfRow ? 1 : 0,
+      aiConsults: exportAiConsults.length,
     },
   }
 }
@@ -411,6 +435,13 @@ export function deleteAccountData(user: SessionUser): { counts: AccountDataCount
           .where(or(eq(readingFollowups.userId, user.id), inArray(readingFollowups.readingId, ownedIds)))
           .all()
       : tx.select({ id: readingFollowups.id }).from(readingFollowups).where(eq(readingFollowups.userId, user.id)).all()
+    const aiConsultRows = ownedIds.length
+      ? tx
+          .select({ readingId: aiConsults.readingId })
+          .from(aiConsults)
+          .where(or(eq(aiConsults.userId, user.id), inArray(aiConsults.readingId, ownedIds)))
+          .all()
+      : tx.select({ readingId: aiConsults.readingId }).from(aiConsults).where(eq(aiConsults.userId, user.id)).all()
     const claimRows = ownedIds.length
       ? tx
           .select({ id: claims.id })
@@ -448,16 +479,21 @@ export function deleteAccountData(user: SessionUser): { counts: AccountDataCount
       savedCharts: chartIds.length,
       annotations: annotationRows.length,
       shelves: shelfRow ? 1 : 0,
+      aiConsults: aiConsultRows.length,
     }
 
     if (ownedIds.length) tx.delete(readingShares).where(inArray(readingShares.readingId, ownedIds)).run()
     if (ownedIds.length) {
+      tx.delete(aiConsults)
+        .where(or(eq(aiConsults.userId, user.id), inArray(aiConsults.readingId, ownedIds)))
+        .run()
       tx.delete(readingFollowups)
         .where(or(eq(readingFollowups.userId, user.id), inArray(readingFollowups.readingId, ownedIds)))
         .run()
       tx.delete(claims).where(or(eq(claims.userId, user.id), inArray(claims.readingId, ownedIds))).run()
       tx.delete(votes).where(or(eq(votes.userId, user.id), inArray(votes.readingId, ownedIds))).run()
     } else {
+      tx.delete(aiConsults).where(eq(aiConsults.userId, user.id)).run()
       tx.delete(readingFollowups).where(eq(readingFollowups.userId, user.id)).run()
       tx.delete(claims).where(eq(claims.userId, user.id)).run()
       tx.delete(votes).where(eq(votes.userId, user.id)).run()

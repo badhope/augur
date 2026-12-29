@@ -102,6 +102,16 @@ CREATE TABLE IF NOT EXISTS "reading_followups" (
 );
 CREATE INDEX IF NOT EXISTS "reading_followups_reading_idx" ON "reading_followups" ("reading_id", "created_at");
 
+CREATE TABLE IF NOT EXISTS "ai_consults" (
+  "reading_id" text PRIMARY KEY NOT NULL REFERENCES "readings"("id") ON DELETE cascade,
+  "visitor_id" text NOT NULL,
+  "user_id" text REFERENCES "user"("id") ON DELETE set null,
+  "payload_enc" text NOT NULL,
+  "created_at" integer NOT NULL,
+  "updated_at" integer NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "ai_consults_user_idx" ON "ai_consults" ("user_id", "updated_at");
+
 CREATE TABLE IF NOT EXISTS "claims" (
   "id" text PRIMARY KEY NOT NULL,
   "reading_id" text NOT NULL REFERENCES "readings"("id") ON DELETE cascade,
