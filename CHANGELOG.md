@@ -2,9 +2,29 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v1.3.2**（2026-12-29）
+当前正式版本：**v1.4.0**（2026-12-29）
 
 ---
+
+## v1.4.0 · 移动端 3D 凸显、17 张高清 PBR 贴图、风铃链物理与仿真环境（2026-12-29）
+
+**移动端 3D 模型更凸显**
+- `layoutCamera` 手机分支（<700px）改为 `fov 40 / x -1.45 / y 2.95 / z 8.6 / lookAt (-1.45, 2.4, 0)`：浑天仪放大并偏右上方，不再被居中文字和全幅宣纸遮罩洗淡；`light.css` ≤720px veil 改为左侧标题区强宣纸渐隐、右侧模型区近透明，标题加柔和纸色 text-shadow 保持墨字可读；标题仍保持在 y≈207 紧贴模型。
+
+**更多高清贴图（6 → 17 张）**
+- 新增 `bronze-normal`（法线，由 bump 生成）、`gold-albedo / gold-rough`、`wood-albedo / wood-bump`、`roof-tile-albedo / roof-tile-bump`、`paving-albedo / paving-bump`（青苔石板）、`lantern-paper`、`cloud-sea`（RGBA 云海）；`createMaterials` 新增 `paving` 材质用于三层圆台与石阶，双阁木柱/瓦顶/悬灯分别接木纹、琉璃瓦与宣纸灯笼材质。
+- `upgradeHeroTextures` 并行升级 17 张贴图并绑定 `normalMap / roughnessMap / bumpMap / map`，云海/云 sprites 换高清云海纹理；单张失败保留程序化底纹；`lite` 档仍不请求任何 `public/images/hero` 资源。
+
+**物理引擎与物理效果**
+- 继续使用 `cannon-es@0.20.0`：悬灯 0.46kg 球体刚体 + `PointToPointConstraint`、浑天仪 1.4kg 飞轮刚体之外，新增 `buildWindChimes` 取双阁檐角世界坐标为锚点，每串 3 节铜铃刚体（0.12/0.10/0.08kg）用 `CANNON.DistanceConstraint` 串联；`stepPhysics` 风扰 `applyForce` 并同步铜铃位置/倾角，`triggerPulse` 点击给风铃 `applyImpulse`；lite 与运行期降级由 `swayWindChimes` 解析风摆。
+
+**仿真背景与周围环境**
+- `buildSky` shader 新增 `uTime`：极光/高层云带缓慢流动、银河呼吸；`buildCloudSea` 三层水平云海平面（`cloud-sea` 高清纹理异步替换）缓慢漂移；`buildSkyLanterns` 8 盏远景孔明灯升空循环；`buildEmbers` 110 粒山腰萤火/浮尘游走；云 sprites 换高清纹理并呼吸透明度；保留 PMREM 环境反射与实时阴影。
+
+**验证与发布**
+- 本地生产构建 Playwright：超清档首屏后 17 个 `/images/hero/*` 请求全 200、0 error、点击共振画面变化；lite 档 0 hero 请求、0 error；运行期卡顿模拟仍 `ultra → high → lite` 两段自动降档；390 亮色标题 `[18,207,354,110]`、舞台 `[0,42,390,430]`、无横向溢出；768/980/1024/1440 布局无回退。
+- `npm run check` 通过 356 tests（core 221 / web 109 / agent 26）+ typecheck/boundaries/content/build；`npm run smoke` 本地与线上 11/11（版本 1.4.0）。
+- 文档：README、PLATFORM、PRODUCT-AUDIT、QUALITY-AUDIT（第 12 节）、ECOSYSTEM-AUDIT（第 8 节）更新到 v1.4.0；`docs/assets/screenshots/` 首页亮色/暗色/移动端实拍图更新为新贴图与新移动端布局。
 
 ## v1.3.2 · 亮色响应式 Hero 标题与 3D 贴合修复（2026-12-29）
 

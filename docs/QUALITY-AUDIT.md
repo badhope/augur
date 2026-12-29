@@ -1,6 +1,6 @@
-# Augur 全仓质量审计（v0.16.0 → v1.3.2）
+# Augur 全仓质量审计（v0.16.0 → v1.4.0）
 
-> 审计日期：2026-12-28（v1.0.0 收尾）/ 2026-12-29（v1.1.0 生态替换、v1.2.0 体验升级、v1.3.0 亮色主题与知识图谱、v1.3.1 亮色 3D 回归与物理渲染、v1.3.2 亮色响应式 Hero 文案与 3D 贴合修复，见第 7、8、9、10、11 节）· 正式入口 https://augur.badhope.top
+> 审计日期：2026-12-28（v1.0.0 收尾）/ 2026-12-29（v1.1.0 生态替换、v1.2.0 体验升级、v1.3.0 亮色主题与知识图谱、v1.3.1 亮色 3D 回归与物理渲染、v1.3.2 亮色响应式 Hero 文案与 3D 贴合修复、v1.4.0 移动端 3D 凸显/高清贴图/风铃物理/仿真环境，见第 7、8、9、10、11、12 节）· 正式入口 https://augur.badhope.top
 
 v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、有没有该合并/调整/补充、手写轮子能否换成成熟生态、真实点击下有没有问题」四个问题，从仓库到线上做一次全链路体检。结论先行：**主闭环健康，没有发现权限绕过或数据泄露；修复 2 个真实边界 bug、3 处服务端效率/口径问题、1 处首页假数据兜底、1 处非交互空按钮可访问性问题，并把 Markdown、HTML/正则转义、Canvas 公共能力与浏览器下载/剪贴板替换为生态包或统一工具。** v1.0.0 在此基础上完成文档收口、仓库清理、页面文案/锚点修复、检索缓存、SEO/安全头、书架竞态修复与部署后冒烟脚本。
 
@@ -223,3 +223,16 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 - 验收：本地生产构建 Playwright 亮色多视口实测：390×844 标题 `[18,207,354,110]`、3D 舞台 `[0,42,390,430]`、`high`、0 error、无横向溢出；768×1024 标题 `[18,296,732,125]`、舞台 `[108,56,660,480]`、`high`、0 error；980×900 标题 `[28,274,924,157]`、舞台 `[137,56,843,480]`、`high`、0 error；1024/1440 桌面保持右侧舞台与标题原位置；亮色桌面视觉未回退。
 - 门禁：`npm run check` 通过 356 tests（core 221 / web 109 / agent 26）+ typecheck/boundaries/content/build；`npm run smoke` 11/11。
 - 测试/文档/发布：`hero.test.ts` 增加亮色响应式回归断言（禁止 382/338 顶距回流、要求 980 平板 14% 右舞台与 720 手机 430px 背景层）；版本统一 `1.3.2`；README/CHANGELOG/PLATFORM/PRODUCT-AUDIT 同步，`docs/assets/screenshots/home-mobile.jpg` 更新为新版手机亮色 Hero。
+
+## 12. v1.4.0 移动端 3D 凸显、17 张高清 PBR 贴图、风铃链物理与仿真环境（2026-12-29）
+
+### 12.1 本轮交付
+
+| 模块 | 实现 | 验收要点 |
+| --- | --- | --- |
+| 移动端 3D 凸显 | `layoutCamera` 手机分支（<700px）改为 `fov 40 / x -1.45 / y 2.95 / z 8.6 / lookAt -1.45,2.4,0`：浑天仪放大并偏右上方；`light.css` ≤720px veil 改为左侧标题区强宣纸渐隐 + 右侧模型区近透明，`.home-title` 加柔和纸色 text-shadow；标题仍保持 y≈207 紧贴模型 | 390×844 亮色标题 `[18,207,354,110]`、舞台 `[0,42,390,430]`、high、0 error、无横向溢出；浑天仪偏右清晰可见、标题可读 |
+| 更多高清贴图（6→17 张） | 新增 `bronze-normal.webp`（由 bump 计算法线）、`gold-albedo/rough`、`wood-albedo/bump`、`roof-tile-albedo/bump`、`paving-albedo/bump`、`lantern-paper`、`cloud-sea`（RGBA alpha 云海）；`createMaterials` 新增 paving 材质用于三层圆台/石阶；`buildPavilion` 木柱/瓦顶/宣纸灯笼复用 gold/wood/roof/lantern；`upgradeHeroTextures` 并行升级 17 张并接入 normalMap/roughnessMap/bumpMap/cloud map，单张失败保留程序化底纹 | 超清档首屏后 `/images/hero/*` 共 17 个请求全部 200；lite 档 0 个 hero 请求；0 error |
+| 更多物理效果 | `buildWindChimes` 取双阁檐角世界坐标为锚点，`setupPhysics` 为每串 3 节铜铃建 0.12/0.10/0.08kg 刚体，用 `CANNON.DistanceConstraint` 串联锚点；`stepPhysics` 风扰 `applyForce` 并同步网格位置/倾角；`triggerPulse` 点击共振对风铃 `applyImpulse`；`swayWindChimes` 在 lite/降档时解析摆动 | high/ultra 风铃链条真实物理摆动、点击有响应；lite/降档不报错；无物理爆炸 |
+| 仿真背景与环境 | `buildSky` shader 增 `uTime`：极光/高层云带缓慢流动；`buildCloudSea` 三层水平云海平面（云海贴图异步替换、漂移回卷）；`buildSkyLanterns` 8 盏远景孔明灯缓慢升空循环；`buildEmbers` 110 粒山腰萤火/浮尘游走；云/雾气换 HD cloud-sea + 呼吸透明度；PMREM 环境反射 + 实时阴影 | 亮/暗主题背景层次更丰富；桌面与移动端无报错、无溢出；运行期降档隐藏半数云海/孔明灯、保留核心氛围 |
+| 回归 | `hero.test.ts` 文件清单扩到 17 张，新增 `DistanceConstraint / windChimeAnchors / chimePhysics / buildCloudSea / buildSkyLanterns / buildEmbers / skyMatRef / swayWindChimes` 与手机相机 `camBase.x = -1.45` 断言 | `npm run check` 通过 356 tests（core 221 / web 109 / agent 26）+ build；smoke 11/11 |
+

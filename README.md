@@ -9,18 +9,18 @@
 
 <p align="center">
   <a href="https://github.com/badhope/augur/actions/workflows/ci.yml"><img src="https://github.com/badhope/augur/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/badhope/augur/releases/tag/v1.3.2"><img src="https://img.shields.io/badge/version-1.3.2-c0392b" alt="version"></a>
+  <a href="https://github.com/badhope/augur/releases/tag/v1.4.0"><img src="https://img.shields.io/badge/version-1.4.0-c0392b" alt="version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2c6e49" alt="license"></a>
   <img src="https://img.shields.io/badge/Nuxt-4.x-00DC82" alt="Nuxt 4">
   <img src="https://img.shields.io/badge/Agent-Mastra-111827" alt="Mastra">
   <a href="https://augur.badhope.top"><img src="https://img.shields.io/badge/online-augur.badhope.top-d8b36b" alt="online"></a>
 </p>
 
-**当前版本：** `v1.3.2` · **运行环境：** Node.js ≥ 22.5 · **在线入口：** <https://augur.badhope.top>
+**当前版本：** `v1.4.0` · **运行环境：** Node.js ≥ 22.5 · **在线入口：** <https://augur.badhope.top>
 
 Augur 名字取自古罗马的「观兆者」。它把传统术数放回可核对、可讨论、可被证伪的位置：**盘面由确定性程序计算，观点由不同门派分别给出，引文逐字回到古籍原文，判断交给时间和应验簿检验。**
 
-- **明暗双主题 + 实时 3D 观星台**：首次访问默认亮色「宣纸青岚」，顶部导航与移动抽屉可一键切换暗色「玄穹观星台」并记住偏好；两种主题都加载真实 Three.js 3D 观星台（亮色桌面为右侧宣纸渐隐舞台，平板/手机回归背景叠合层、标题紧贴观星台），不再用 2D 插画替代主视觉。
+- **明暗双主题 + 实时 3D 观星台**：首次访问默认亮色「宣纸青岚」，顶部导航与移动抽屉可一键切换暗色「玄穹观星台」并记住偏好；两种主题都加载真实 Three.js 3D 观星台（亮色桌面为右侧宣纸渐隐舞台，平板/手机为 Hero 背景叠合层、标题紧贴观星台；手机相机把浑天仪放大并偏右上方凸显，宣纸渐隐集中在左侧文字区），不再用 2D 插画替代主视觉。
 - **知识图谱 `/graph`**：把 13 条词条、12 部古籍、三师与 7 篇方法论文章连成关系网络（35 节点 / 81 条关系）；基于 AntV G6，支持力导向/环形/同心/网格布局、搜索高亮、类型筛选、缩放/全屏、节点详情与 `?node=` 深链分享。
 - **确定性排盘**：子平八字、紫微斗数、梅花易数三套本地内核；真太阳时、节气月令、四柱十神、十二宫四化、本互变三卦与大运/大限时间轴都不经过模型。
 - **两师独立会诊**：每次问事由两位不同门派的先生各自按本门盘面与方法论作答，并排呈现分歧；未填生辰时只排可排之盘，缺盘席明确说明，不编造盘面。
@@ -31,7 +31,7 @@ Augur 名字取自古罗马的「观兆者」。它把传统术数放回可核�
 - **重型应用的小工具**：全局回到顶部（滚动进度环）、章节/文章阅读进度条、图谱与词条一键复制链接、三师榜与知识库直达知识图谱；个人中心的报告分享收进可展开菜单，界面保持分级展开。
 - **云端书架与笔记**：匿名书架仅存本机，登录后自动合并上云；章节页支持三色划线、写笔记、编辑与二次确认删除；`/library/notes` 跨书总览支持搜索、筛选、排序、导出 Markdown 与 1080px 摘录长图。
 - **报告分享**：只读分享链接不含出生信息，支持离屏 HTML 模板 + `modern-screenshot` 生成脱敏长图；同一盘追问最多 3 次，加密保存且不进公开分享。
-- **玄穹观星台 3D · 物理与三档真实渲染**：首页实时 Three.js 场景（古铜铭文浑天仪、太极日食、观星台、云海星河、2048px PBR 贴图与 PMREM 环境反射）；`cannon-es` 物理引擎驱动檐角悬灯单摆刚体与浑天仪飞轮角动量；按设备能力分 `ultra / high / lite` 三档——超清档带 HDR Bloom、2048 实时软阴影、2x DPR、物理与全量 PBR，高画质档带 1024 阴影与物理，轻量档低模 30fps；运行期帧率不足按 `ultra → high → lite` 自动降档，无 WebGL / 减少动态偏好回退 3D 实拍图。
+- **玄穹观星台 3D · 17 张高清 PBR 贴图、刚体物理与仿真环境**：首页实时 Three.js 场景（古铜铭文浑天仪、太极日食、观星台、双阁、云海星河、PMREM 环境反射）；首帧后异步升级 17 张高清贴图——古铜 albedo/bump/roughness/normal 法线、金饰 albedo/rough、木柱木纹、琉璃瓦、青苔铺地石板、宣纸灯笼、星云全景与云海 alpha 贴图；`cannon-es` 物理引擎驱动檐角悬灯单摆刚体、浑天仪飞轮角动量与双阁檐角铜风铃 `DistanceConstraint` 链（点击共振同步施力，轻量档回退解析风摆）；天穹大气 shader 极光/高层云缓慢流动，多层仿真云海漂移、远景孔明灯升空、山腰萤火浮尘游走；按设备能力分 `ultra / high / lite` 三档（超清 HDR Bloom + 2048 实时软阴影 + 2x DPR；高画质 1024 阴影 + 全量贴图 + 物理；轻量低模 30fps），运行期帧率不足按 `ultra → high → lite` 自动降档，无 WebGL / 减少动态偏好回退 3D 实拍图。
 - **AI 会诊可选**：Mastra Agent 只做第三位整理者，支持主备模型回退、超时/空返回降级、工具步数与进程内观测；不配置模型、超时或报错时全站照常本地运行。
 
 ---
@@ -120,12 +120,12 @@ node apps/agent/dist/server.mjs   # 可选：启动 Agent
 ## 质量与验证
 
 ```bash
-npm run check        # typecheck + 边界门禁 + 355 条单测 + 内容门禁 + Web/Agent 构建
+npm run check        # typecheck + 边界门禁 + 356 条单测 + 内容门禁 + Web/Agent 构建
 npm run eval -w @augur/agent   # Agent harness 离线评测 7 例
 npm run smoke        # 部署后冒烟（默认 http://127.0.0.1:3000）
 ```
 
-- 单测：**355 条**（core 221 / web 108 / agent 26），CI 必需检查 `Type check & build`。
+- 单测：**356 条**（core 221 / web 109 / agent 26），CI 必需检查 `Type check & build`。
 - 边界门禁：客户端越权、机器人/IM 渠道回流、硬编码密钥、安全网关位置、版本号与文档版本一致性。
 - 内容门禁：每篇文章汉字数、二级标题、引用、边界表达与禁用词检查。
 - 体验层：全字库霞鹜文楷（34,715 字形）、`motion-v` 弹簧动效、`vue-sonner` 轻提示队列、`@number-flow/vue` 数字滚动、原生 View Transitions 页面过渡；`@vueuse/core` 接管组件事件与防抖。
