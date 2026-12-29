@@ -383,12 +383,16 @@ const aiConsultReasoningLabel = computed(() => {
 function aiConsultToolLabel(name: string) {
   switch (name) {
     case 'calculate-bazi':
+    case 'baziTool':
       return '复核子平八字'
     case 'calculate-ziwei':
+    case 'ziweiTool':
       return '复核紫微斗数'
     case 'calculate-meihua':
+    case 'meihuaTool':
       return '复核梅花卦'
     case 'search-classics':
+    case 'corpusTool':
       return '查阅古籍原文'
     default:
       return name ? `调用 ${name}` : '调用工具'

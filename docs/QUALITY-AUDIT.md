@@ -253,3 +253,9 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 | 输入上限扩容 | `ReadingCreateSchema` 问题上限 600→4000；新增 `ConsultStreamSchema`（问题 + `context` 各 4000）；`FollowUpCreateSchema` 追问 200→1000；首页/问事页/报告页 `maxlength` 与计数同步 | `platform.test.ts` 覆盖 4000 成功 / 4001 失败、context 4000/4001、追问 1000 成功 / 1001 失败；长文本提交不再被静默截断 |
 | 流式 AI 会诊后端 | 新建 `apps/agent/src/stream.ts` + `POST /api/consult/stream`（Hono）与 `apps/web/server/api/consult/stream.post.ts`（Nuxt 代理）：NDJSON 事件 `status/meta/thinking/tool/phase/delta/reset/done/error`；Mastra Agent 内部思考 + 4 个只读工具（≤3 次）、450–900 字四段 Markdown；`reasoning` 只上报累计字数绝不泄露原文；主模型中途失败 `reset` 清屏并回退备用模型，全部失败保留两师并可重试；无模型输出本地规则整理；上游响应设置 `no-cache, no-transform` 与 `x-accel-buffering: no` | `stream.test.ts` 4 例（推理原文不在 NDJSON、隐藏字数/工具事件、reset 回退、全失败错误）；`app.test.ts` 新增流式本地 NDJSON 与 400/422 安全阻断；`npm run check` 364 tests 通过 |
 | 报告页自动流式会诊 UI | `reading/[id].vue` 进入自动启动 `/api/consult/stream`，40ms 缓冲增量渲染 Markdown；状态条显示准备/深度思考/流式输出/会诊完成（模型、耗时、隐藏字数、工具次数、参考古籍）；折叠区展示隐藏推理说明与工具步骤；`sessionStorage` 缓存同会话结果、刷新不重跑、重新会诊强制重跑；目录新增「AI 会诊」；移除旧 `/api/consult` 手动按钮与短要点区块；`main.css` 新增 `.ai-consult-*` 亮暗主题与移动端样式 | 桌面/移动、亮/暗主题截图验收；真实模型流式增量到达、隐藏推理不出现、工具步骤可见、0 pageerror / 0 console error、无横向溢出 |
+
+## 15. v1.5.1 流式会诊工具名映射修复（2026-12-29）
+
+- 线上真实模型流式会诊（带生辰）验证：`/api/consult/stream` 返回 417 段 `delta`、`tool` 事件 `baziTool`/`ziweiTool`（各 start/done ok）、`done` mode=mastra、steps=2、古籍 4 则、耗时 9.99s、fallbackUsed=false；不带生辰问题亦返回 392 段 delta、1221 字 Markdown（8.13s），上下文完整纳入。
+- 发现 Mastra 实际回调工具名为 `baziTool / ziweiTool / meihuaTool / corpusTool`，与前端仅映射 `calculate-* / search-classics` 不一致；`reading/[id].vue` 补齐映射，折叠区正确显示「复核子平八字 / 复核紫微斗数 / 复核梅花卦 / 查阅古籍原文」。
+- 版本统一 `1.5.1`，364 tests 保持通过；三端同步并部署 GZ 源站后线上复查版本与页面展示。
