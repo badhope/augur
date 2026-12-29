@@ -3,6 +3,9 @@ import { copyText } from '~/utils/browser'
 import { citationBookMap, citationHref } from '~/utils/citation'
 import type { PosterReadingInput } from '~/utils/reportPoster'
 import { renderArticleMarkdown } from '~/utils/markdown'
+import { consultToolLabel, parseConsultError, sliceConsultPartsAfterReset } from '~/utils/aiConsult'
+import { DefaultChatTransport, getToolName, isTextUIPart, isToolUIPart, type UIMessage } from 'ai'
+import { useChat } from '@ai-sdk/vue'
 
 interface ChartFactView {
   kind: string
@@ -194,18 +197,26 @@ function setupTocObserver() {
 
 onMounted(() => {
   nextTick(setupTocObserver)
+  // 客户端挂载后再恢复会话缓存，避免 SSR 与客户端初始消息不一致导致 hydration mismatch
+  const cached = readAiConsultCache()
+  if (cached.length && aiConsultMessages.value.length === 0) aiConsultMessages.value = cached
   // 报告就绪后自动发起一次流式 AI 会诊（同一标签页会话内缓存结果，刷新不重复消耗模型）
   setTimeout(() => {
-    if (detail.value && aiConsultPhase.value === 'idle' && !aiConsultStreaming.value) void runAiConsult(false)
+    if (detail.value && aiConsultState.value === 'idle' && !aiConsultStreaming.value) void runAiConsult(false)
   }, 180)
 })
 watch(tocItems, () => nextTick(setupTocObserver), { deep: true })
 onBeforeUnmount(() => {
   tocObserver?.disconnect()
-  aiConsultAbort?.abort()
-  if (aiConsultFlushTimer) {
-    clearTimeout(aiConsultFlushTimer)
-    aiConsultFlushTimer = null
+  stopAiConsultTimer()
+  if (aiConsultCopiedTimer) {
+    clearTimeout(aiConsultCopiedTimer)
+    aiConsultCopiedTimer = null
+  }
+  try {
+    aiConsultStop()
+  } catch {
+    /* chat 未启动时忽略 */
   }
 })
 
@@ -331,13 +342,7 @@ async function vote(choice: 'a' | 'b' | 'draw') {
   }
 }
 
-interface AiConsultTool {
-  name: string
-  status: 'start' | 'done'
-  ok?: boolean
-}
-
-interface AiConsultDone {
+interface ConsultDoneMeta {
   traceId?: string
   mode?: 'mastra' | 'local' | string
   model?: string | null
@@ -351,196 +356,228 @@ interface AiConsultDone {
   fallbackUsed?: boolean
 }
 
-const aiConsultText = ref('')
-const aiConsultPhase = ref<'idle' | 'preparing' | 'thinking' | 'answering' | 'done' | 'error'>('idle')
-const aiConsultStatus = ref('')
-const aiConsultError = ref('')
-const aiConsultMeta = ref<AiConsultDone | null>(null)
-const aiConsultThinkingChars = ref(0)
-const aiConsultTools = ref<AiConsultTool[]>([])
-const aiConsultStreaming = ref(false)
-let aiConsultAbort: AbortController | null = null
-let aiConsultFlushTimer: ReturnType<typeof setTimeout> | null = null
-let aiConsultBuffer = ''
+type ConsultUiData = {
+  'consult-status': { stage: string; message: string; model?: string | null }
+  'consult-thinking': { chars: number }
+  'consult-meta': { traceId?: string; masterA?: string; masterB?: string; passageCount?: number; configuredModels?: string[] }
+  'consult-reset': { message: string }
+  'consult-done': ConsultDoneMeta
+  'consult-error': { message: string }
+}
+type ConsultUiMessage = UIMessage<unknown, ConsultUiData>
 
-const aiConsultCacheKey = computed(() => `augur-ai-consult-v1:${id}`)
-const aiConsultHtml = computed(() => (aiConsultText.value ? renderArticleMarkdown(aiConsultText.value) : ''))
+const aiConsultCacheKey = computed(() => `augur-ai-consult-v2:${id}`)
+const aiConsultStatusStage = ref('')
+const aiConsultStatusMessage = ref('')
+const aiConsultApiError = ref('')
+const aiConsultThinkingChars = ref(0)
+const aiConsultElapsed = ref(0)
+const aiConsultCopied = ref(false)
+let aiConsultTimer: ReturnType<typeof setInterval> | null = null
+let aiConsultCopiedTimer: ReturnType<typeof setTimeout> | null = null
+
+function startAiConsultTimer() {
+  if (aiConsultTimer) return
+  aiConsultTimer = setInterval(() => {
+    aiConsultElapsed.value += 1
+  }, 1000)
+}
+function stopAiConsultTimer() {
+  if (aiConsultTimer) {
+    clearInterval(aiConsultTimer)
+    aiConsultTimer = null
+  }
+}
+
+function readAiConsultCache(): ConsultUiMessage[] {
+  if (!import.meta.client) return []
+  try {
+    const raw = sessionStorage.getItem(aiConsultCacheKey.value)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as { messages?: ConsultUiMessage[] }
+    if (!Array.isArray(parsed.messages)) return []
+    const assistant = parsed.messages.find((message) => message?.role === 'assistant')
+    if (!assistant?.parts?.length) return []
+    return parsed.messages.filter((message) => message?.role === 'user' || message?.role === 'assistant')
+  } catch {
+    return []
+  }
+}
+
+function buildConsultBody(): Record<string, unknown> {
+  const current = detail.value
+  if (!current) return {}
+  const followUpContext = followUps.value
+    .slice(0, 3)
+    .map((item, index) => `此前追问${index + 1}：${item.question}`)
+    .join('\n')
+  const body: Record<string, unknown> = { question: current.question, domain: current.domain }
+  if (current.match.request.birth) body.birth = current.match.request.birth
+  if (followUpContext) body.context = followUpContext
+  return body
+}
+
+function handleAiConsultData(part: { type?: string; data?: unknown }) {
+  const type = String(part?.type ?? '')
+  const data = (part?.data ?? {}) as Record<string, unknown>
+  if (type === 'data-consult-status') {
+    aiConsultStatusStage.value = String(data.stage ?? '')
+    aiConsultStatusMessage.value = String(data.message ?? '')
+  } else if (type === 'data-consult-thinking') {
+    const chars = Number(data.chars ?? 0)
+    if (Number.isFinite(chars)) aiConsultThinkingChars.value = Math.max(aiConsultThinkingChars.value, Math.round(chars))
+  } else if (type === 'data-consult-reset') {
+    aiConsultStatusStage.value = 'thinking'
+    aiConsultStatusMessage.value = String(data.message ?? '正在切换备用模型…')
+  } else if (type === 'data-consult-error') {
+    aiConsultApiError.value = parseConsultError(String(data.message ?? ''))
+  }
+}
+
+function handleAiConsultError(error: Error) {
+  stopAiConsultTimer()
+  aiConsultApiError.value = parseConsultError(error?.message)
+}
+
+const {
+  messages: aiConsultMessages,
+  status: aiConsultChatStatus,
+  error: aiConsultChatError,
+  sendMessage: aiConsultSendMessage,
+  regenerate: aiConsultRegenerate,
+  stop: aiConsultStop,
+} = useChat<ConsultUiMessage>({
+  id: `reading-ai-${id}`,
+  messages: [],
+  transport: new DefaultChatTransport({
+    api: '/api/consult/ui',
+    body: () => buildConsultBody(),
+  }),
+  onData: handleAiConsultData,
+  onError: handleAiConsultError,
+})
+
+const aiConsultStreaming = computed(() => aiConsultChatStatus.value === 'submitted' || aiConsultChatStatus.value === 'streaming')
+const aiConsultAssistant = computed(() => [...aiConsultMessages.value].reverse().find((message) => message.role === 'assistant'))
+const aiConsultVisibleParts = computed(() => {
+  const parts = aiConsultAssistant.value?.parts ?? []
+  return sliceConsultPartsAfterReset(parts as Array<{ type: string }>).filter((part) => {
+    const type = part.type
+    return type !== 'data-consult-done' && type !== 'data-consult-error' && type !== 'data-consult-meta' && type !== 'step-start'
+  }) as typeof parts
+})
+const aiConsultMeta = computed<ConsultDoneMeta | null>(() => {
+  const parts = aiConsultAssistant.value?.parts ?? []
+  for (let index = parts.length - 1; index >= 0; index -= 1) {
+    const part = parts[index] as { type?: string; data?: unknown }
+    if (part.type === 'data-consult-done') return (part.data as ConsultDoneMeta) ?? null
+  }
+  return null
+})
+const aiConsultDataError = computed(() => {
+  const parts = aiConsultAssistant.value?.parts ?? []
+  for (let index = parts.length - 1; index >= 0; index -= 1) {
+    const part = parts[index] as { type?: string; data?: { message?: string } }
+    if (part.type === 'data-consult-error') return String(part.data?.message ?? '')
+  }
+  return ''
+})
+const aiConsultErrorText = computed(
+  () => aiConsultDataError.value || aiConsultApiError.value || (aiConsultChatError.value ? parseConsultError(aiConsultChatError.value.message) : ''),
+)
+const aiConsultToolParts = computed(() => aiConsultVisibleParts.value.filter((part) => isToolUIPart(part as never)))
+const aiConsultAnswerText = computed(() =>
+  aiConsultVisibleParts.value
+    .filter((part) => isTextUIPart(part as never))
+    .map((part) => (part as { text?: string }).text ?? '')
+    .join('\n')
+    .trim(),
+)
+const aiConsultRunningTool = computed(() =>
+  [...aiConsultToolParts.value]
+    .reverse()
+    .find((part) => ['input-streaming', 'input-available', 'approval-requested'].includes(String((part as { state?: string }).state ?? ''))),
+)
+const aiConsultState = computed<'idle' | 'preparing' | 'thinking' | 'answering' | 'done' | 'error' | 'stopped'>(() => {
+  if (aiConsultStreaming.value) {
+    if (aiConsultStatusStage.value === 'answer' || aiConsultAnswerText.value) return 'answering'
+    if (aiConsultStatusStage.value === 'thinking' || aiConsultToolParts.value.length > 0) return 'thinking'
+    return 'preparing'
+  }
+  if (aiConsultErrorText.value) return 'error'
+  if (aiConsultMeta.value) return 'done'
+  if (aiConsultAssistant.value) return 'stopped'
+  return 'idle'
+})
 const aiConsultModelLabel = computed(() => {
   const model = aiConsultMeta.value?.model ?? ''
   const parts = model.split('/')
   return parts[parts.length - 1] || model
 })
-const aiConsultSeconds = computed(() => ((aiConsultMeta.value?.durationMs ?? 0) / 1000).toFixed(1))
+const aiConsultDoneSeconds = computed(() => ((aiConsultMeta.value?.durationMs ?? 0) / 1000).toFixed(1))
+const aiConsultHiddenChars = computed(() => aiConsultMeta.value?.hiddenReasoningChars ?? aiConsultThinkingChars.value)
 const aiConsultToolCalls = computed(() => {
   if (aiConsultMeta.value?.toolCalls?.length) return aiConsultMeta.value.toolCalls
-  return [...new Set(aiConsultTools.value.map((tool) => tool.name))]
+  return aiConsultToolParts.value.map((part) => {
+    try {
+      return getToolName(part as never)
+    } catch {
+      return String((part as { toolName?: string }).toolName ?? '')
+    }
+  })
 })
 const aiConsultReasoningLabel = computed(() => {
-  const chars = aiConsultMeta.value?.hiddenReasoningChars ?? aiConsultThinkingChars.value
+  const chars = aiConsultHiddenChars.value
   return chars > 0 ? `思考过程已隐藏（${chars.toLocaleString()} 字推理）` : '思考过程已隐藏'
 })
-
-function aiConsultToolLabel(name: string) {
-  switch (name) {
-    case 'calculate-bazi':
-    case 'baziTool':
-      return '复核子平八字'
-    case 'calculate-ziwei':
-    case 'ziweiTool':
-      return '复核紫微斗数'
-    case 'calculate-meihua':
-    case 'meihuaTool':
-      return '复核梅花卦'
-    case 'search-classics':
-    case 'corpusTool':
-      return '查阅古籍原文'
-    default:
-      return name ? `调用 ${name}` : '调用工具'
+const aiConsultLiveTitle = computed(() => {
+  if (aiConsultState.value === 'preparing') return '正在准备会诊…'
+  if (aiConsultState.value === 'thinking') return '正在深度思考…'
+  return '正在流式输出会诊意见…'
+})
+const aiConsultStatusLine = computed(() => {
+  if (aiConsultState.value === 'preparing') return aiConsultStatusMessage.value || '正在排盘、核对盘面并检索古籍…'
+  if (aiConsultState.value === 'thinking') {
+    const running = aiConsultRunningTool.value as { type?: string; toolName?: string } | undefined
+    if (running) {
+      let name = running.toolName ?? ''
+      try {
+        name = getToolName(running as never) || name
+      } catch {
+        /* ignore */
+      }
+      return `正在${consultToolLabel(name)}…`
+    }
+    return aiConsultStatusMessage.value || '已完成排盘，正在深度思考并核对古籍…'
   }
-}
-
-function flushAiConsultBuffer() {
-  if (!aiConsultBuffer) return
-  aiConsultText.value += aiConsultBuffer
-  aiConsultBuffer = ''
-}
-
-function scheduleAiConsultFlush() {
-  if (aiConsultFlushTimer) return
-  aiConsultFlushTimer = setTimeout(() => {
-    aiConsultFlushTimer = null
-    flushAiConsultBuffer()
-  }, 40)
-}
-
-function resetAiConsultState() {
-  if (aiConsultFlushTimer) {
-    clearTimeout(aiConsultFlushTimer)
-    aiConsultFlushTimer = null
-  }
-  aiConsultBuffer = ''
-  aiConsultText.value = ''
-  aiConsultMeta.value = null
-  aiConsultError.value = ''
-  aiConsultThinkingChars.value = 0
-  aiConsultTools.value = []
-  aiConsultStatus.value = ''
-}
+  return aiConsultStatusMessage.value || '正在流式输出会诊意见…'
+})
 
 function persistAiConsult() {
   try {
-    sessionStorage.setItem(
-      aiConsultCacheKey.value,
-      JSON.stringify({
-        text: aiConsultText.value,
-        meta: aiConsultMeta.value,
-        thinkingChars: aiConsultThinkingChars.value,
-        tools: aiConsultTools.value,
-      }),
-    )
+    sessionStorage.setItem(aiConsultCacheKey.value, JSON.stringify({ messages: aiConsultMessages.value }))
   } catch {
     /* 隐私模式或配额不足时忽略缓存 */
   }
 }
 
-function restoreAiConsultFromCache(): boolean {
-  try {
-    const raw = sessionStorage.getItem(aiConsultCacheKey.value)
-    if (!raw) return false
-    const cached = JSON.parse(raw) as { text?: string; meta?: AiConsultDone | null; thinkingChars?: number; tools?: AiConsultTool[] }
-    if (!cached.text || !cached.meta) return false
-    aiConsultText.value = cached.text
-    aiConsultMeta.value = cached.meta
-    aiConsultThinkingChars.value = cached.thinkingChars ?? 0
-    aiConsultTools.value = Array.isArray(cached.tools) ? cached.tools : []
-    aiConsultPhase.value = 'done'
-    aiConsultStatus.value = ''
-    return true
-  } catch {
-    return false
+watch(aiConsultStreaming, (streaming) => {
+  if (streaming) {
+    aiConsultElapsed.value = 0
+    aiConsultApiError.value = ''
+    aiConsultStatusStage.value = 'prepare'
+    startAiConsultTimer()
+  } else {
+    stopAiConsultTimer()
   }
-}
-
-function handleAiConsultEvent(ev: Record<string, unknown>) {
-  const type = String(ev.type ?? '')
-  if (type === 'status') {
-    const stage = String(ev.stage ?? '')
-    aiConsultStatus.value = String(ev.message ?? '')
-    if (stage === 'thinking') aiConsultPhase.value = 'thinking'
-    else if (stage === 'prepare' || stage === 'local') aiConsultPhase.value = 'preparing'
-  } else if (type === 'thinking') {
-    const chars = Number(ev.chars ?? 0)
-    if (Number.isFinite(chars)) aiConsultThinkingChars.value = Math.max(aiConsultThinkingChars.value, Math.round(chars))
-    if (aiConsultPhase.value !== 'answering') aiConsultPhase.value = 'thinking'
-  } else if (type === 'tool') {
-    const name = String(ev.name ?? '')
-    const done = ev.status === 'done'
-    if (!done) {
-      aiConsultTools.value.push({ name, status: 'start' })
-      aiConsultStatus.value = `正在${aiConsultToolLabel(name)}…`
-    } else {
-      const pending = [...aiConsultTools.value].reverse().find((tool) => tool.name === name && tool.status === 'start')
-      if (pending) {
-        pending.status = 'done'
-        pending.ok = ev.ok !== false
-      } else {
-        aiConsultTools.value.push({ name, status: 'done', ok: ev.ok !== false })
-      }
-      aiConsultStatus.value = `已${aiConsultToolLabel(name)}，继续综合判断…`
-    }
-    if (aiConsultPhase.value !== 'answering') aiConsultPhase.value = 'thinking'
-  } else if (type === 'phase') {
-    if (ev.phase === 'answer') {
-      aiConsultPhase.value = 'answering'
-      aiConsultStatus.value = '正在流式输出会诊意见…'
-    }
-  } else if (type === 'delta') {
-    const text = String(ev.text ?? '')
-    if (text) {
-      aiConsultBuffer += text
-      if (aiConsultPhase.value !== 'answering') aiConsultPhase.value = 'answering'
-      scheduleAiConsultFlush()
-    }
-  } else if (type === 'reset') {
-    flushAiConsultBuffer()
-    aiConsultBuffer = ''
-    aiConsultText.value = ''
-    aiConsultTools.value = []
-    aiConsultMeta.value = null
-    aiConsultPhase.value = 'thinking'
-    aiConsultStatus.value = String(ev.message ?? '正在切换备用模型…')
-  } else if (type === 'done') {
-    flushAiConsultBuffer()
-    const toolCalls = Array.isArray(ev.toolCalls) ? (ev.toolCalls as unknown[]).map(String) : []
-    aiConsultMeta.value = {
-      traceId: typeof ev.traceId === 'string' ? ev.traceId : undefined,
-      mode: typeof ev.mode === 'string' ? ev.mode : undefined,
-      model: typeof ev.model === 'string' ? ev.model : null,
-      durationMs: typeof ev.durationMs === 'number' ? ev.durationMs : undefined,
-      hiddenReasoningChars: typeof ev.hiddenReasoningChars === 'number' ? ev.hiddenReasoningChars : aiConsultThinkingChars.value,
-      toolCalls,
-      toolErrors: typeof ev.toolErrors === 'number' ? ev.toolErrors : undefined,
-      steps: typeof ev.steps === 'number' ? ev.steps : undefined,
-      tokens: typeof ev.tokens === 'number' ? ev.tokens : null,
-      passageCount: typeof ev.passageCount === 'number' ? ev.passageCount : undefined,
-      fallbackUsed: Boolean(ev.fallbackUsed),
-    }
-    aiConsultPhase.value = 'done'
-    aiConsultStatus.value = ''
-    persistAiConsult()
-  } else if (type === 'error') {
-    flushAiConsultBuffer()
-    aiConsultPhase.value = 'error'
-    aiConsultError.value = String(ev.message ?? 'AI 会诊暂时不可用，两位先生的确定性会诊仍可继续阅读。')
-  }
-}
+})
+watch([aiConsultChatStatus, aiConsultMeta], () => {
+  if (aiConsultChatStatus.value === 'ready' && aiConsultMeta.value) persistAiConsult()
+})
 
 async function runAiConsult(force = false) {
   if (!detail.value || aiConsultStreaming.value) return
-  flushAiConsultBuffer()
-  aiConsultAbort?.abort()
-  aiConsultAbort = null
-  if (!force && restoreAiConsultFromCache()) return
+  if (!force && aiConsultState.value !== 'idle') return
   if (force) {
     try {
       sessionStorage.removeItem(aiConsultCacheKey.value)
@@ -548,77 +585,38 @@ async function runAiConsult(force = false) {
       /* ignore */
     }
   }
-  resetAiConsultState()
-  aiConsultStreaming.value = true
-  aiConsultPhase.value = 'preparing'
-  aiConsultStatus.value = '正在排盘、核对盘面并检索古籍…'
-  const controller = new AbortController()
-  aiConsultAbort = controller
-  const followUpContext = followUps.value
-    .slice(0, 3)
-    .map((item, index) => `此前追问${index + 1}：${item.question}`)
-    .join('\n')
-  const body: Record<string, unknown> = { question: detail.value.question, domain: detail.value.domain }
-  if (detail.value.match.request.birth) body.birth = detail.value.match.request.birth
-  if (followUpContext) body.context = followUpContext
+  aiConsultApiError.value = ''
+  aiConsultStatusStage.value = ''
+  aiConsultStatusMessage.value = ''
+  aiConsultThinkingChars.value = 0
+  aiConsultElapsed.value = 0
   try {
-    const response = await fetch('/api/consult/stream', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/x-ndjson' },
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    })
-    if (!response.ok) {
-      const payload = (await response.json().catch(() => null)) as { data?: { message?: string }; message?: string } | null
-      throw new Error(payload?.data?.message || payload?.message || 'AI 会诊服务暂不可用')
-    }
-    if (!response.body) throw new Error('当前浏览器不支持流式响应')
-    const reader = response.body.getReader()
-    const decoder = new TextDecoder()
-    let buffer = ''
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      buffer += decoder.decode(value, { stream: true })
-      let newline = buffer.indexOf('\n')
-      while (newline >= 0) {
-        const line = buffer.slice(0, newline).trim()
-        buffer = buffer.slice(newline + 1)
-        if (line) {
-          try {
-            handleAiConsultEvent(JSON.parse(line) as Record<string, unknown>)
-          } catch {
-            /* 忽略不完整行 */
-          }
-        }
-        newline = buffer.indexOf('\n')
-      }
-    }
-    buffer += decoder.decode()
-    if (buffer.trim()) {
-      try {
-        handleAiConsultEvent(JSON.parse(buffer) as Record<string, unknown>)
-      } catch {
-        /* ignore */
-      }
-    }
-    flushAiConsultBuffer()
-    const finalPhase: string = aiConsultPhase.value
-    if (finalPhase !== 'error' && finalPhase !== 'done') {
-      aiConsultPhase.value = 'error'
-      aiConsultError.value = 'AI 会诊未返回完整结果，两位先生的会诊仍可正常阅读。'
-    }
+    if (aiConsultMessages.value.length === 0) await aiConsultSendMessage({ text: detail.value.question })
+    else await aiConsultRegenerate()
   } catch (error) {
-    if (controller.signal.aborted) return
-    flushAiConsultBuffer()
-    if (aiConsultPhase.value !== 'error') {
-      aiConsultPhase.value = 'error'
-      aiConsultError.value = error instanceof Error ? error.message : 'AI 会诊暂时不可用，两位先生的会诊仍可阅读'
-    }
-  } finally {
-    if (aiConsultAbort === controller) aiConsultAbort = null
-    aiConsultStreaming.value = false
+    aiConsultApiError.value = error instanceof Error ? parseConsultError(error.message) : 'AI 会诊暂时不可用，两位先生的确定性会诊仍可阅读'
   }
+}
+
+async function stopAiConsult() {
+  try {
+    await aiConsultStop()
+  } catch {
+    /* ignore */
+  }
+  stopAiConsultTimer()
+}
+
+async function copyAiConsult() {
+  if (!aiConsultAnswerText.value) return
+  const ok = await copyText(aiConsultAnswerText.value)
+  if (!ok) return
+  aiConsultCopied.value = true
+  if (aiConsultCopiedTimer) clearTimeout(aiConsultCopiedTimer)
+  aiConsultCopiedTimer = setTimeout(() => {
+    aiConsultCopied.value = false
+    aiConsultCopiedTimer = null
+  }, 1800)
 }
 
 function followUpSections(answer: AnswerView) {
@@ -750,57 +748,70 @@ function cleanLine(line: string) {
             </button>
           </div>
 
-          <div v-if="aiConsultPhase !== 'idle'" class="ai-consult-body">
-            <div class="ai-consult-status" :class="{ 'is-live': aiConsultStreaming, 'is-error': aiConsultPhase === 'error' }">
+          <div v-if="aiConsultState !== 'idle'" class="ai-consult-body" aria-live="polite">
+            <AiReasoningBlock
+              v-if="aiConsultState === 'preparing' || aiConsultState === 'thinking' || aiConsultState === 'answering' || aiConsultHiddenChars > 0 || aiConsultState === 'done'"
+              :active="aiConsultState === 'preparing' || aiConsultState === 'thinking'"
+              :hidden-chars="aiConsultHiddenChars"
+              :duration-seconds="aiConsultState === 'done' ? Number(aiConsultDoneSeconds) : aiConsultElapsed"
+              :phase="aiConsultState"
+              :tool-count="aiConsultToolParts.length"
+            />
+
+            <div class="ai-consult-status" :class="{ 'is-live': aiConsultStreaming, 'is-error': aiConsultState === 'error' }">
               <span class="ai-status-dot" aria-hidden="true"></span>
               <div class="ai-status-copy">
-                <template v-if="aiConsultPhase === 'error'">
+                <template v-if="aiConsultState === 'error'">
                   <strong>AI 会诊暂未完成</strong>
-                  <span>{{ aiConsultError }}</span>
+                  <span>{{ aiConsultErrorText || 'AI 会诊暂时不可用，两位先生的确定性会诊仍可继续阅读。' }}</span>
                 </template>
-                <template v-else-if="aiConsultPhase === 'done'">
+                <template v-else-if="aiConsultState === 'done'">
                   <strong>会诊完成</strong>
                   <span>
                     {{ aiConsultMeta?.mode === 'mastra' ? (aiConsultModelLabel || 'Mastra 模型') : '本地规则整理' }} · 用时
-                    {{ aiConsultSeconds }}s · {{ aiConsultReasoningLabel
+                    {{ aiConsultDoneSeconds }}s · {{ aiConsultReasoningLabel
                     }}<template v-if="aiConsultToolCalls.length"> · 工具 {{ aiConsultToolCalls.length }} 次</template
                     ><template v-if="aiConsultMeta?.passageCount"> · 参考古籍 {{ aiConsultMeta.passageCount }} 则</template>
                   </span>
                 </template>
+                <template v-else-if="aiConsultState === 'stopped'">
+                  <strong>已停止生成</strong>
+                  <span>已保留生成到一半的会诊意见，可以重新会诊或继续阅读两师会诊。</span>
+                </template>
                 <template v-else>
-                  <strong>{{ aiConsultPhase === 'answering' ? '正在流式输出会诊意见…' : aiConsultPhase === 'thinking' ? '正在深度思考…' : '正在准备会诊…' }}</strong>
-                  <span>{{ aiConsultStatus || '正在排盘、核对盘面并检索古籍…' }}</span>
+                  <strong>
+                    <AiShimmer v-if="aiConsultState === 'preparing' || aiConsultState === 'thinking'">{{ aiConsultLiveTitle }}</AiShimmer>
+                    <template v-else>{{ aiConsultLiveTitle }}</template>
+                  </strong>
+                  <span>{{ aiConsultStatusLine }}</span>
                 </template>
               </div>
-              <span v-if="aiConsultStreaming" class="ai-status-elapsed">流式生成中</span>
+              <span v-if="aiConsultStreaming" class="ai-status-elapsed">{{ aiConsultElapsed }}s · 流式生成中</span>
             </div>
 
-            <details v-if="aiConsultTools.length || aiConsultThinkingChars" class="ai-thinking">
-              <summary>
-                <span>思考与工具过程（原始推理已隐藏）</span>
-                <strong>{{ aiConsultTools.length }} 步工具</strong>
-                <em>展开</em>
-              </summary>
-              <div class="ai-thinking-body">
-                <p v-if="aiConsultThinkingChars" class="ai-thinking-note">
-                  模型已完成内部推理，按产品约定不展示原始思考文本<template v-if="aiConsultMeta?.hiddenReasoningChars">（已隐藏 {{ aiConsultMeta.hiddenReasoningChars.toLocaleString() }} 字）</template>。
-                </p>
-                <p v-else class="ai-thinking-note">
-                  模型在内部完成思考与综合；本页面只展示结论与工具调用记录，不展示原始推理过程。
-                </p>
-                <ul v-if="aiConsultTools.length" class="ai-tool-list">
-                  <li v-for="(tool, i) in aiConsultTools" :key="i" :class="{ 'is-done': tool.status === 'done', 'is-error': tool.ok === false }">
-                    <span>{{ aiConsultToolLabel(tool.name) }}</span>
-                    <em>{{ tool.status === 'done' ? (tool.ok === false ? '失败' : '完成') : '进行中…' }}</em>
-                  </li>
-                </ul>
-              </div>
-            </details>
-
-            <div v-if="aiConsultText" class="ai-consult-answer" v-html="aiConsultHtml" />
-            <div v-else-if="aiConsultPhase === 'error'" class="ai-consult-fallback">
+            <div v-if="aiConsultVisibleParts.length" class="ai-consult-parts">
+              <template v-for="(part, index) in aiConsultVisibleParts" :key="`${(part as { type?: string }).type ?? 'part'}-${index}`">
+                <AiToolStepCard v-if="isToolUIPart(part as never)" :part="part as unknown as Record<string, unknown>" />
+                <div
+                  v-else-if="isTextUIPart(part as never)"
+                  class="ai-consult-answer"
+                  v-html="renderArticleMarkdown((part as { text?: string }).text ?? '')"
+                />
+              </template>
+            </div>
+            <div v-else-if="aiConsultState === 'error'" class="ai-consult-fallback">
               <p>AI 会诊暂时不可用，两位先生的确定性会诊与盘面事实不受影响，可继续往下阅读。</p>
             </div>
+
+            <AiMessageActions
+              :streaming="aiConsultStreaming"
+              :copied="aiConsultCopied"
+              :can-copy="Boolean(aiConsultAnswerText)"
+              :can-regenerate="Boolean(detail)"
+              @copy="copyAiConsult"
+              @stop="stopAiConsult"
+              @regenerate="runAiConsult(true)"
+            />
           </div>
         </div>
       </section>
