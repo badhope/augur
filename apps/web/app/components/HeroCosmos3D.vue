@@ -126,6 +126,22 @@ interface LanternPhysics {
 }
 let lanternPhysics: LanternPhysics[] = []
 let constellationGroup: THREE.Group | null = null
+let skyMatRef: THREE.ShaderMaterial | null = null
+let cloudSeaLayers: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; baseOpacity: number; baseX: number; speed: number; phase: number }[] = []
+let skyLanterns: { sprite: THREE.Sprite; baseX: number; baseY: number; baseZ: number; phase: number; speed: number; sway: number; baseOpacity: number }[] = []
+let emberField: { points: THREE.Points; positions: Float32Array; seeds: Float32Array; count: number } | null = null
+interface WindChimeAnchor {
+  anchor: { x: number; y: number; z: number }
+  meshes: THREE.Mesh[]
+  phase: number
+  linkLength: number
+}
+let windChimeAnchors: WindChimeAnchor[] = []
+interface ChimePhysics {
+  item: WindChimeAnchor
+  bodies: CANNON.Body[]
+}
+let chimePhysics: ChimePhysics[] = []
 let frameIndex = 0
 let perfProbeRaf = 0
 let perfProbeLast = 0
@@ -682,10 +698,11 @@ function loadHeroTexture(name: string, srgb: boolean): Promise<THREE.Texture> {
 }
 
 /**
- * 首帧后再异步换成 2048px 高清贴图与环境反射：
- * - 古铜环带：albedo + bump + roughness 三张 PBR 贴图；
- * - 青石台：albedo + bump；
- * - 背景：2048×1024 星云全景，同时烘成 PMREM 环境贴图给金属提供真实反射。
+ * 首帧后再异步换成高清 PBR 贴图与环境反射（v1.4.0 起共 16 张）：
+ * - 浑天仪古铜：albedo + bump + roughness + normal 法线贴图；金饰/铭文：albedo + roughness + 共享法线；
+ * - 青石台/石阶：albedo + bump；铺地石板：albedo + bump（青苔石板纹）；
+ * - 双阁：木柱木纹 albedo+bump、琉璃瓦顶 albedo+bump；
+ * - 灯火：宣纸灯笼纹；云海/雾气：云海 alpha 贴图；背景：2048×1024 星云全景 + PMREM 环境。
  * 加载失败时保留现有程序化底纹，不阻塞首屏与交互。
  */
 async function upgradeHeroTextures(materials: ReturnType<typeof createMaterials>) {
@@ -703,13 +720,29 @@ async function upgradeHeroTextures(materials: ReturnType<typeof createMaterials>
       return null
     }
   }
-  const [bronzeMap, bronzeBump, bronzeRough, stoneMap, stoneBump, skyMap] = await Promise.all([
+  const [
+    bronzeMap, bronzeBump, bronzeRough, bronzeNormal,
+    stoneMap, stoneBump, skyMap,
+    goldMap, goldRough, woodMap, woodBump, roofMap, roofBump,
+    pavingMap, pavingBump, lanternMap, cloudMap,
+  ] = await Promise.all([
     safe('bronze-albedo.webp', true),
     safe('bronze-bump.webp', false),
     safe('bronze-rough.webp', false),
+    safe('bronze-normal.webp', false),
     safe('stone-albedo.webp', true),
     safe('stone-bump.webp', false),
     safe('sky-nebula.webp', true),
+    safe('gold-albedo.webp', true),
+    safe('gold-rough.webp', false),
+    safe('wood-albedo.webp', true),
+    safe('wood-bump.webp', false),
+    safe('roof-tile-albedo.webp', true),
+    safe('roof-tile-bump.webp', false),
+    safe('paving-albedo.webp', true),
+    safe('paving-bump.webp', false),
+    safe('lantern-paper.webp', true),
+    safe('cloud-sea.webp', true),
   ])
   if (disposed || !scene) return
   if (bronzeMap) {
@@ -719,6 +752,11 @@ async function upgradeHeroTextures(materials: ReturnType<typeof createMaterials>
         material.bumpMap = bronzeBump
         material.bumpScale = material === materials.bronze ? 0.058 : 0.05
       }
+      if (bronzeNormal) {
+        material.normalMap = bronzeNormal
+        material.normalScale.set(1.15, 1.15)
+        material.bumpScale = material === materials.bronze ? 0.03 : 0.026
+      }
       if (bronzeRough) material.roughnessMap = bronzeRough
       material.roughness = material === materials.bronze ? 0.6 : 0.66
       material.metalness = 0.94
@@ -726,9 +764,18 @@ async function upgradeHeroTextures(materials: ReturnType<typeof createMaterials>
       material.needsUpdate = true
     }
   }
-  materials.gold.roughness = 0.28
+  materials.gold.roughness = goldRough ? 0.56 : 0.28
   materials.gold.metalness = 0.96
   materials.gold.envMapIntensity = 1.55
+  if (goldMap) {
+    materials.gold.map = goldMap
+    materials.gold.color.setHex(0xfff5e0)
+  }
+  if (goldRough) materials.gold.roughnessMap = goldRough
+  if (bronzeNormal) {
+    materials.gold.normalMap = bronzeNormal
+    materials.gold.normalScale.set(0.65, 0.65)
+  }
   materials.gold.needsUpdate = true
   if (stoneMap) {
     for (const material of [materials.stone, materials.stoneDark]) {
@@ -741,6 +788,61 @@ async function upgradeHeroTextures(materials: ReturnType<typeof createMaterials>
       material.metalness = 0.08
       material.envMapIntensity = material === materials.stone ? 0.48 : 0.42
       material.needsUpdate = true
+    }
+  }
+  if (pavingMap) {
+    materials.paving.map = pavingMap
+    materials.paving.color.setHex(0xf2f6f4)
+    if (pavingBump) {
+      materials.paving.bumpMap = pavingBump
+      materials.paving.bumpScale = 0.075
+    }
+    materials.paving.roughness = 0.84
+    materials.paving.metalness = 0.12
+    materials.paving.envMapIntensity = 0.8
+    materials.paving.needsUpdate = true
+  }
+  if (woodMap) {
+    materials.wood.map = woodMap
+    materials.wood.color.setHex(0xffffff)
+    if (woodBump) {
+      materials.wood.bumpMap = woodBump
+      materials.wood.bumpScale = 0.055
+    }
+    materials.wood.roughness = 0.68
+    materials.wood.metalness = 0.12
+    materials.wood.envMapIntensity = 0.55
+    materials.wood.needsUpdate = true
+  }
+  if (roofMap) {
+    materials.roof.map = roofMap
+    materials.roof.color.setHex(0xffffff)
+    if (roofBump) {
+      materials.roof.bumpMap = roofBump
+      materials.roof.bumpScale = 0.05
+    }
+    materials.roof.roughness = 0.5
+    materials.roof.metalness = 0.32
+    materials.roof.envMapIntensity = 0.62
+    materials.roof.needsUpdate = true
+  }
+  if (lanternMap) {
+    materials.lantern.map = lanternMap
+    materials.lantern.color.setHex(0xffe8c6)
+    materials.lantern.needsUpdate = true
+  }
+  if (cloudMap) {
+    cloudMap.wrapS = THREE.RepeatWrapping
+    cloudMap.wrapT = THREE.RepeatWrapping
+    for (const cloud of cloudSprites) {
+      const mat = cloud.material as THREE.SpriteMaterial
+      mat.map = cloudMap
+      mat.color.setHex(0x9cc7d9)
+      mat.needsUpdate = true
+    }
+    for (const layer of cloudSeaLayers) {
+      layer.mat.map = cloudMap
+      layer.mat.needsUpdate = true
     }
   }
   if (skyMap) {
@@ -819,9 +921,18 @@ function createMaterials() {
   const roof = new THREE.MeshStandardMaterial({ color: 0x0b1820, roughness: 0.62, metalness: lite ? 0.16 : 0.32, envMapIntensity: lite ? 0.15 : 0.35 })
   const wood = new THREE.MeshStandardMaterial({ color: 0x26170f, roughness: 0.78, metalness: 0.15, envMapIntensity: lite ? 0.12 : 0.3 })
   const lantern = new THREE.MeshBasicMaterial({ color: 0xff8a55 })
+  const paving = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: stoneTex,
+    bumpMap: metalBump,
+    bumpScale: lite ? 0 : 0.06,
+    roughness: lite ? 0.9 : 0.84,
+    metalness: lite ? 0.05 : 0.1,
+    envMapIntensity: lite ? 0.25 : 0.9,
+  })
   const rock = new THREE.MeshStandardMaterial({ color: 0x070d13, roughness: 1, metalness: 0, envMapIntensity: 0.12 })
-  for (const m of [stone, stoneDark, bronze, bronzeDark, gold, roof, wood, lantern, rock]) track(m)
-  return { stone, stoneDark, bronze, bronzeDark, gold, roof, wood, lantern, rock, bronzeTex }
+  for (const m of [stone, stoneDark, bronze, bronzeDark, gold, roof, wood, lantern, paving, rock]) track(m)
+  return { stone, stoneDark, bronze, bronzeDark, gold, roof, wood, lantern, paving, rock, bronzeTex }
 }
 function buildRing(
   radius: number,
@@ -895,8 +1006,8 @@ function buildPlatform(materials: ReturnType<typeof createMaterials>, lanternGlo
   const tiers = [
     { rTop: 2.38, rBottom: 2.46, h: 0.16, y: 0, mat: materials.stone },
     { rTop: 2.72, rBottom: 2.82, h: 0.22, y: -0.19, mat: materials.stoneDark },
-    { rTop: 3.12, rBottom: 3.24, h: 0.28, y: -0.44, mat: materials.stone },
-    { rTop: 3.62, rBottom: 3.8, h: 0.34, y: -0.75, mat: materials.stoneDark },
+    { rTop: 3.12, rBottom: 3.24, h: 0.28, y: -0.44, mat: materials.paving },
+    { rTop: 3.62, rBottom: 3.8, h: 0.34, y: -0.75, mat: materials.paving },
   ]
   for (const tier of tiers) {
     const geo = track(new THREE.CylinderGeometry(tier.rTop, tier.rBottom, tier.h, seg(72, 32), 1))
@@ -966,7 +1077,7 @@ function buildPlatform(materials: ReturnType<typeof createMaterials>, lanternGlo
   for (let i = 0; i < stepCount; i += 1) {
     const w = 1.55 + i * 0.12
     const geo = track(new THREE.BoxGeometry(w, 0.12, 0.44))
-    const step = new THREE.Mesh(geo, materials.stone)
+    const step = new THREE.Mesh(geo, materials.paving)
     step.position.set(0, -i * 0.105, 2.18 + i * 0.32)
     group.add(step)
     const edge = new THREE.Mesh(track(new THREE.BoxGeometry(w, 0.022, 0.045)), materials.bronzeDark)
@@ -1300,6 +1411,137 @@ function buildMountains() {
   return group
 }
 
+/** 仿真云海：山腰/台基周围多层水平流动云层（高清 cloud-sea 纹理首帧后替换） */
+function buildCloudSea() {
+  const group = new THREE.Group()
+  cloudSeaLayers = []
+  const baseTex = makeCloudTexture()
+  const defs = [
+    { y: -1.12, z: -11.5, w: 62, d: 22, o: qualityTier === 'lite' ? 0.18 : 0.34, color: 0x7fb5c7, speed: 0.18, phase: 0.2 },
+    { y: -1.42, z: -7.4, w: 52, d: 17, o: qualityTier === 'lite' ? 0.14 : 0.25, color: 0x5b93ad, speed: -0.14, phase: 1.6 },
+    { y: -0.92, z: -17, w: 76, d: 26, o: qualityTier === 'lite' ? 0.1 : 0.2, color: 0x8cc2d2, speed: 0.1, phase: 3.1 },
+  ]
+  for (const d of defs) {
+    const geo = track(new THREE.PlaneGeometry(d.w, d.d))
+    const mat = track(
+      new THREE.MeshBasicMaterial({
+        map: baseTex,
+        color: d.color,
+        transparent: true,
+        opacity: d.o,
+        depthWrite: false,
+        blending: THREE.NormalBlending,
+        side: THREE.DoubleSide,
+      }),
+    )
+    const mesh = new THREE.Mesh(geo, mat)
+    mesh.rotation.x = -Math.PI / 2
+    mesh.position.set(0, d.y, d.z)
+    mesh.renderOrder = -4
+    group.add(mesh)
+    cloudSeaLayers.push({ mesh, mat, baseOpacity: d.o, baseX: 0, speed: d.speed, phase: d.phase })
+  }
+  return group
+}
+
+/** 远景孔明灯：缓慢升空的暖色天灯，增强夜景环境的生活气与纵深感 */
+function buildSkyLanterns() {
+  const group = new THREE.Group()
+  skyLanterns = []
+  const glowTex = makeGlowTexture('rgba(255,196,118,0.98)', 'rgba(255,116,52,0.28)')
+  const count = qualityTier === 'lite' ? 4 : 8
+  const rand = mulberry32(417)
+  for (let i = 0; i < count; i += 1) {
+    const mat = track(
+      new THREE.SpriteMaterial({
+        map: glowTex,
+        color: 0xffa763,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    )
+    const sprite = new THREE.Sprite(mat)
+    const baseX = -8.5 + rand() * 18
+    const baseY = 1.6 + rand() * 4.8
+    const baseZ = -19 + rand() * 11
+    const s = 0.42 + rand() * 0.5
+    sprite.position.set(baseX, baseY, baseZ)
+    sprite.scale.set(s * 0.72, s, 1)
+    group.add(sprite)
+    skyLanterns.push({ sprite, baseX, baseY, baseZ, phase: rand() * 6.28, speed: 0.055 + rand() * 0.045, sway: 0.45 + rand() * 0.45, baseOpacity: 0.45 + rand() * 0.35 })
+  }
+  return group
+}
+
+/** 山腰萤火/浮尘粒子：环绕观星台与林间缓慢游走 */
+function buildEmbers() {
+  const count = qualityTier === 'lite' ? 34 : 110
+  const rand = mulberry32(733)
+  const positions = new Float32Array(count * 3)
+  const seeds = new Float32Array(count * 4)
+  for (let i = 0; i < count; i += 1) {
+    const x = -7.5 + rand() * 15
+    const y = -0.4 + rand() * 6.6
+    const z = -9 + rand() * 10.5
+    positions[i * 3] = x
+    positions[i * 3 + 1] = y
+    positions[i * 3 + 2] = z
+    seeds[i * 4] = x
+    seeds[i * 4 + 1] = y
+    seeds[i * 4 + 2] = z
+    seeds[i * 4 + 3] = rand() * Math.PI * 2
+  }
+  const geo = track(new THREE.BufferGeometry())
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  const tex = makeGlowTexture('rgba(255,220,158,0.95)', 'rgba(255,160,82,0.18)')
+  const mat = track(
+    new THREE.PointsMaterial({
+      map: tex,
+      color: 0xffc987,
+      size: 0.115,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      sizeAttenuation: true,
+    }),
+  )
+  const points = new THREE.Points(geo, mat)
+  points.frustumCulled = false
+  emberField = { points, positions, seeds, count }
+  return points
+}
+
+/** 檐角铜风铃：每串 3 节小铜铃，由 cannon-es 的 DistanceConstraint 链驱动（轻量档解析摆动） */
+function buildWindChimes(materials: ReturnType<typeof createMaterials>, anchors: Array<{ pos: THREE.Vector3; phase: number }>) {
+  const group = new THREE.Group()
+  windChimeAnchors = []
+  const links = qualityTier === 'lite' ? 2 : 3
+  const linkLength = 0.235
+  for (const def of anchors) {
+    const meshes: THREE.Mesh[] = []
+    for (let j = 0; j < links; j += 1) {
+      const r = 0.044 - j * 0.007
+      const bell = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(r * 0.62, r, 0.082 - j * 0.008, seg(10, 6), 1)),
+        materials.gold,
+      )
+      bell.position.set(def.pos.x, def.pos.y - linkLength * (j + 1), def.pos.z)
+      group.add(bell)
+      meshes.push(bell)
+    }
+    windChimeAnchors.push({
+      anchor: { x: def.pos.x, y: def.pos.y, z: def.pos.z },
+      meshes,
+      phase: def.phase,
+      linkLength,
+    })
+  }
+  return group
+}
+
 function buildStars(starTex: THREE.Texture) {
   const count = qualityTier === 'lite' ? 420 : lowPower ? 900 : isUltraActive() ? 3600 : 2400
   const rand = mulberry32(99)
@@ -1580,6 +1822,7 @@ function buildSky() {
         bottomColor: { value: new THREE.Color('#14354a') },
         glowColor: { value: new THREE.Color('#6a3020') },
         glowDir: { value: new THREE.Vector3(0.45, 0.25, 0.85).normalize() },
+        uTime: { value: 0 },
       },
       vertexShader: `
         varying vec3 vDir;
@@ -1594,6 +1837,7 @@ function buildSky() {
         uniform vec3 bottomColor;
         uniform vec3 glowColor;
         uniform vec3 glowDir;
+        uniform float uTime;
         varying vec3 vDir;
         void main() {
           float h = clamp(vDir.y * 0.5 + 0.5, 0.0, 1.0);
@@ -1604,7 +1848,13 @@ function buildSky() {
           float horizon = pow(1.0 - abs(vDir.y), 6.0);
           col += vec3(0.08, 0.25, 0.28) * horizon * 0.28;
           float milky = pow(max(0.0, dot(normalize(vDir), normalize(vec3(0.5, 0.34, -0.78)))), 7.0);
-          col += vec3(0.1, 0.15, 0.26) * milky * 0.26;
+          col += vec3(0.1, 0.15, 0.26) * milky * (0.24 + 0.05 * sin(uTime * 0.22));
+          // 仿真大气：缓慢流动的极光/高层云带
+          float auroraBand = sin(vDir.x * 5.5 + vDir.y * 8.5 + uTime * 0.11) * 0.5 + 0.5;
+          float auroraDir = pow(max(0.0, dot(normalize(vDir), normalize(vec3(0.16, 0.42, -0.7)))), 3.6);
+          col += vec3(0.045, 0.21, 0.19) * auroraDir * auroraBand * 0.36;
+          float wisp = sin(vDir.x * 12.0 - uTime * 0.07 + vDir.y * 6.0) * 0.5 + 0.5;
+          col += vec3(0.05, 0.09, 0.16) * wisp * smoothstep(0.1, 0.7, vDir.y) * 0.12;
           gl_FragColor = vec4(col, 1.0);
         }
       `,
@@ -1612,6 +1862,7 @@ function buildSky() {
   )
   const skyMesh = new THREE.Mesh(geo, mat)
   skyMesh.renderOrder = -10
+  skyMatRef = mat
   return skyMesh
 }
 
@@ -1867,12 +2118,39 @@ function setupPhysics() {
       angularDamping: 0.46,
     })
     world.addBody(flywheelBody)
+    // 檐角铜风铃：静态锚点 + 3 节小铃刚体用 DistanceConstraint 串成真实链条
+    chimePhysics = []
+    for (const item of windChimeAnchors) {
+      const anchorBody = new CANNON.Body({ mass: 0 })
+      anchorBody.position.set(item.anchor.x, item.anchor.y, item.anchor.z)
+      world.addBody(anchorBody)
+      let prev: CANNON.Body = anchorBody
+      const bodies: CANNON.Body[] = []
+      for (let j = 0; j < item.meshes.length; j += 1) {
+        const body = new CANNON.Body({
+          mass: 0.12 - j * 0.02,
+          shape: new CANNON.Sphere(0.036),
+          position: new CANNON.Vec3(item.anchor.x, item.anchor.y - item.linkLength * (j + 1), item.anchor.z),
+          linearDamping: 0.12,
+          angularDamping: 0.4,
+        })
+        body.fixedRotation = true
+        body.collisionFilterMask = 0
+        body.updateMassProperties()
+        world.addBody(body)
+        world.addConstraint(new CANNON.DistanceConstraint(prev, body, item.linkLength, 1e6))
+        bodies.push(body)
+        prev = body
+      }
+      chimePhysics.push({ item, bodies })
+    }
   } catch (error) {
     console.warn('[Augur] 物理引擎初始化失败，回退简化单摆', error)
     physicsEnabled = false
     physicsWorld = null
     lanternPhysics = []
     flywheelBody = null
+    chimePhysics = []
   }
 }
 
@@ -1881,6 +2159,7 @@ function disablePhysics() {
   physicsWorld = null
   lanternPhysics = []
   flywheelBody = null
+  chimePhysics = []
 }
 
 /** 施加浑天仪角冲量：超清/高画质走飞轮刚体角动量，轻量档退回阻尼增益 */
@@ -1901,6 +2180,17 @@ function stepPhysics(dt: number, t: number, pulseEnergy: number) {
     const windZ = Math.cos(t * 0.48 + item.lantern.phase * 1.4) * 0.22
     item.body.applyForce(new CANNON.Vec3(windX, 0, windZ), item.body.position)
   }
+  for (const chime of chimePhysics) {
+    for (let j = 0; j < chime.bodies.length; j += 1) {
+      const body = chime.bodies[j]!
+      const windX =
+        Math.sin(t * 1.35 + chime.item.phase + j * 0.55) * 0.085 +
+        Math.sin(t * 2.3 + chime.item.phase * 1.7 + j) * 0.032 +
+        pulseEnergy * 0.24
+      const windZ = Math.cos(t * 0.92 + chime.item.phase + j * 0.4) * 0.05
+      body.applyForce(new CANNON.Vec3(windX, 0, windZ), body.position)
+    }
+  }
   physicsWorld.step(1 / 60, dt, 3)
   for (const item of lanternPhysics) {
     const dx = item.body.position.x - item.anchor.x
@@ -1917,6 +2207,35 @@ function stepPhysics(dt: number, t: number, pulseEnergy: number) {
   if (flywheelBody) {
     flywheelBody.angularVelocity.y = Math.max(-24, Math.min(24, flywheelBody.angularVelocity.y))
     spinBoost = Math.max(-1.2, Math.min(1.5, flywheelBody.angularVelocity.y * 0.062))
+  }
+  // 把刚体链位置同步回铜铃网格，并按相对锚点的偏移给一点铃身倾斜
+  for (const chime of chimePhysics) {
+    for (let j = 0; j < chime.bodies.length; j += 1) {
+      const body = chime.bodies[j]!
+      const mesh = chime.item.meshes[j]
+      if (!mesh) continue
+      const p = body.position
+      mesh.position.set(p.x, p.y, p.z)
+      mesh.rotation.z = Math.max(-0.55, Math.min(0.55, (p.x - chime.item.anchor.x) * 1.9))
+      mesh.rotation.x = Math.max(-0.45, Math.min(0.45, -(p.z - chime.item.anchor.z) * 1.9))
+    }
+  }
+}
+
+/** 轻量档/物理关闭时：铜铃解析风摆，保持画面仍有物理感 */
+function swayWindChimes(t: number, pulseEnergy: number) {
+  if (physicsEnabled && physicsWorld) return
+  for (const item of windChimeAnchors) {
+    for (let j = 0; j < item.meshes.length; j += 1) {
+      const mesh = item.meshes[j]!
+      const depth = item.linkLength * (j + 1)
+      const a = 0.055 + 0.032 * j + pulseEnergy * 0.16
+      const sx = Math.sin(t * 1.25 + item.phase + j * 0.55) * a
+      const sz = Math.cos(t * 0.86 + item.phase * 1.3 + j * 0.4) * a * 0.55
+      mesh.position.set(item.anchor.x + sx * depth * 3.2, item.anchor.y - depth, item.anchor.z + sz * depth * 3.2)
+      mesh.rotation.z = sx * 2.6
+      mesh.rotation.x = -sz * 1.8
+    }
   }
 }
 
@@ -2008,6 +2327,9 @@ function setupScene(host: HTMLElement) {
   }
 
   scene.add(buildMountains())
+  scene.add(buildCloudSea())
+  scene.add(buildSkyLanterns())
+  scene.add(buildEmbers())
 
   // 山腰流动云海
   const cloudTex = makeCloudTexture()
@@ -2063,6 +2385,15 @@ function setupScene(host: HTMLElement) {
   const pavLeft = buildPavilion(materials, lanternTex, 0.45)
   pavLeft.position.set(-3.1, -0.58, -2.4)
   scene.add(pavLeft)
+
+  // 檐角铜风铃：锚点直接取双阁檐角世界坐标（跟随楼阁缩放与位移）
+  scene.updateMatrixWorld(true)
+  const chimeAnchors = [
+    { pos: pavRight.localToWorld(new THREE.Vector3(-0.86, 1.27, 0.86)), phase: 0.4 },
+    { pos: pavRight.localToWorld(new THREE.Vector3(0.86, 1.27, 0.86)), phase: 2.3 },
+    { pos: pavLeft.localToWorld(new THREE.Vector3(-0.86, 1.27, 0.86)), phase: 3.7 },
+  ]
+  scene.add(buildWindChimes(materials, chimeAnchors))
 
   // 浑天仪
   armillary = new THREE.Group()
@@ -2160,10 +2491,10 @@ function layoutCamera(width: number, height: number) {
   if (!camera) return
   isNarrow = width < 900
   if (width < 700) {
-    // 手机：主视觉成为顶部约 470px 的舞台，浑天仪居中偏右在标题后方
-    camera.fov = 42
-    camBase.x = -0.8; camBase.y = 3.05; camBase.z = 9.6
-    camBase.lx = -0.8; camBase.ly = 2.95; camBase.lz = 0
+    // 手机：观星台放大并偏右上方，让浑天仪从文字右侧凸显、避免被宣纸遮罩洗淡（v1.4.0）
+    camera.fov = 40
+    camBase.x = -1.45; camBase.y = 2.95; camBase.z = 8.6
+    camBase.lx = -1.45; camBase.ly = 2.4; camBase.lz = 0
   } else if (isNarrow) {
     camera.fov = 44
     camBase.x = -0.35; camBase.y = 2.8; camBase.z = 11.6
@@ -2230,6 +2561,15 @@ function triggerPulse() {
         new CANNON.Vec3((Math.random() - 0.5) * 0.95 + 0.14, 0.04, (Math.random() - 0.5) * 0.36),
         item.body.position,
       )
+    }
+    for (const chime of chimePhysics) {
+      for (const body of chime.bodies) {
+        body.wakeUp()
+        body.applyImpulse(
+          new CANNON.Vec3((Math.random() - 0.5) * 0.085 + 0.02, 0.012, (Math.random() - 0.5) * 0.04),
+          body.position,
+        )
+      }
     }
   } else {
     for (const lantern of hangingLanterns) lantern.vel += (Math.random() - 0.5) * 1.25
@@ -2424,6 +2764,51 @@ function renderFrame(now: number) {
   for (let i = 0; i < cloudSprites.length; i += 1) {
     const cloud = cloudSprites[i]!
     cloud.position.x += Math.sin(t * 0.09 + i * 1.3) * dt * 0.12
+    const cm = cloud.material as THREE.SpriteMaterial
+    cm.opacity = (i >= 5 ? 0.18 : 0.24) * (0.85 + 0.15 * Math.sin(t * 0.3 + i * 1.1))
+  }
+  // 仿真大气：天穹极光/高层云流动
+  if (skyMatRef && (!liteActive || frameIndex % 2 === 0)) {
+    const uTime = skyMatRef.uniforms.uTime
+    if (uTime) uTime.value = t
+  }
+  // 仿真云海：多层平面云缓慢漂移，出界后回卷
+  if (cloudSeaLayers.length && (!liteActive || frameIndex % 2 === 0)) {
+    for (let i = 0; i < cloudSeaLayers.length; i += 1) {
+      const layer = cloudSeaLayers[i]!
+      const drift = layer.baseX + ((t * layer.speed + layer.phase * 3.2) % 9) - 4.5
+      layer.mesh.position.x = drift
+      layer.mat.opacity = layer.baseOpacity * (0.86 + 0.14 * Math.sin(t * 0.26 + layer.phase))
+    }
+  }
+  // 远景孔明灯：缓慢升空，循环回到底部
+  if (skyLanterns.length && (!liteActive || frameIndex % 2 === 0)) {
+    for (let i = 0; i < skyLanterns.length; i += 1) {
+      const l = skyLanterns[i]!
+      const life = (t * l.speed * 0.055 + l.phase / 6.283) % 1
+      l.sprite.position.set(
+        l.baseX + Math.sin(t * 0.33 + l.phase) * l.sway + life * 0.9,
+        l.baseY + life * 5.6,
+        l.baseZ,
+      )
+      const m = l.sprite.material as THREE.SpriteMaterial
+      m.opacity = l.baseOpacity * Math.pow(Math.sin(Math.min(1, life * 1.12) * Math.PI), 0.55) * (0.86 + 0.14 * Math.sin(t * 2.4 + l.phase))
+    }
+  }
+  // 山腰萤火/浮尘：缓慢游走
+  if (emberField && (!liteActive || frameIndex % 2 === 0)) {
+    const { positions, seeds, count, points } = emberField
+    for (let i = 0; i < count; i += 1) {
+      const i4 = i * 4
+      const ph = seeds[i4 + 3]!
+      const sx = seeds[i4]!
+      const sy = seeds[i4 + 1]!
+      const sz = seeds[i4 + 2]!
+      positions[i * 3] = sx + Math.sin(t * 0.32 + ph) * 0.34
+      positions[i * 3 + 1] = sy + Math.sin(t * 0.45 + ph * 1.9) * 0.26
+      positions[i * 3 + 2] = sz + Math.cos(t * 0.27 + ph * 0.7) * 0.24
+    }
+    points.geometry.getAttribute('position').needsUpdate = true
   }
   if (energyRibbons) {
     energyRibbons.rotation.y += dt * 0.11
@@ -2467,6 +2852,7 @@ function renderFrame(now: number) {
       if (lantern.glow) lantern.glow.opacity = 0.48 + Math.sin(t * 2.1 + lantern.phase) * 0.12
     }
   }
+  swayWindChimes(t, pulseEnergy)
   updateMeteors(dt, t)
   if (galaxySprite) {
     const gm = galaxySprite.material as THREE.SpriteMaterial
@@ -2631,6 +3017,12 @@ function applyRuntimeLite(reason: 'fps' | 'device' = 'fps') {
     meteor.line.visible = false
     meteor.active = false
   }
+  for (let i = 0; i < cloudSeaLayers.length; i += 1) {
+    if (i % 2 === 1) cloudSeaLayers[i]!.mesh.visible = false
+  }
+  for (let i = 0; i < skyLanterns.length; i += 1) {
+    if (i % 2 === 1) skyLanterns[i]!.sprite.visible = false
+  }
 }
 
 function onVisibilityChange() {
@@ -2744,6 +3136,12 @@ onBeforeUnmount(() => {
   eclipseCorona = []
   spinCoronaSpeeds = []
   cloudSprites = []
+  cloudSeaLayers = []
+  skyLanterns = []
+  emberField = null
+  windChimeAnchors = []
+  chimePhysics = []
+  skyMatRef = null
   energyRibbons = null
   energyRibbonMats = []
   galaxySprite = null

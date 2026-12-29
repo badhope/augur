@@ -53,8 +53,19 @@ describe('观星台高清材质、背景与物理交互（v0.5.0）', () => {
       'bronze-albedo.webp',
       'bronze-bump.webp',
       'bronze-rough.webp',
+      'bronze-normal.webp',
+      'gold-albedo.webp',
+      'gold-rough.webp',
       'stone-albedo.webp',
       'stone-bump.webp',
+      'wood-albedo.webp',
+      'wood-bump.webp',
+      'roof-tile-albedo.webp',
+      'roof-tile-bump.webp',
+      'paving-albedo.webp',
+      'paving-bump.webp',
+      'lantern-paper.webp',
+      'cloud-sea.webp',
       'sky-nebula.webp',
     ]
     const source = sceneSource()
@@ -84,6 +95,11 @@ describe('观星台高清材质、背景与物理交互（v0.5.0）', () => {
     for (const token of ['CANNON.World', 'PointToPointConstraint', 'EffectComposer', 'UnrealBloomPass', 'PCFSoftShadowMap', 'applyRuntimeReduced']) {
       expect(source, token).toContain(token)
     }
+    // v1.4.0：铜风铃链条物理、仿真云海/孔明灯/萤火/天穹大气与移动端偏右相机
+    for (const token of ['DistanceConstraint', 'windChimeAnchors', 'chimePhysics', 'buildCloudSea', 'buildSkyLanterns', 'buildEmbers', 'skyMatRef', 'swayWindChimes']) {
+      expect(source, token).toContain(token)
+    }
+    expect(source).toContain('camBase.x = -1.45')
     const css = readFileSync(resolve(root, 'app/assets/css/xuanqiong.css'), 'utf8')
     expect(css).toContain('.hero-sky-rail')
     expect(css).toContain('prefers-reduced-motion')
