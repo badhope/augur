@@ -2,9 +2,16 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v1.4.0**（2026-12-29）
+当前正式版本：**v1.4.1**（2026-12-29）
 
 ---
+
+## v1.4.1 · 全站效果巡检与打磨（2026-12-29）
+
+- **全站巡检**：线上亮色桌面 16 路由、亮色移动 16 路由、暗色桌面 7 路由共 39 页截图与指标采集，全部 HTTP 200、无横向溢出、0 pageerror / 0 console error；交互验证首页 3D 触摸共振、移动端快速查找、主题切换并刷新持久化、移动抽屉、排盘四页签与问事→报告全链路。
+- **移动端频道栏激活项自动居中**：`ChannelBar.vue` 新增 `revealActiveLink()`，挂载/路由切换/resize/字体就绪后把当前 `.channel-link.active` 横向滚入可视区中央（修复 `/graph` 下「知识图谱」激活项被右边缘裁掉、`scrollLeft=0` 看不到当前入口的问题）；`nav.css` 移动端频道链接加右侧渐隐 mask 与尾部留白，提示可横滑。
+- **个人中心指标注释不落单**：`me.vue` 待应验断言注释拆为不可拆片段 `.stat-note-seg`，`main.css` `.stat-note` 加 `text-wrap: balance`，修复 390px 下单个「0」换到第二行。
+- **验收**：`navigation.test.ts` 新增 2 条防回归断言；`npm run check` 通过 **358 tests（core 221 / web 111 / agent 26）** + typecheck/boundaries/content/build；本地与线上 `smoke` 11/11（1.4.1）；线上复验 `/graph` 移动端 active 项在容器内居中可见、`/me` 移动端统计两行均衡、0 error。
 
 ## v1.4.0 · 移动端 3D 凸显、17 张高清 PBR 贴图、风铃链物理与仿真环境（2026-12-29）
 
