@@ -2,14 +2,11 @@ import { ProfileSaveSchema } from '@augur/shared'
 import { getDb, profiles } from '@augur/db'
 import { requireUser } from '../../utils/auth'
 import { encryptJson, newId } from '../../utils/crypto'
-import { apiFail, apiOk, readJsonBody } from '../../utils/response'
+import { apiOk, readValidatedJson } from '../../utils/response'
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
-  const body = await readJsonBody<unknown>(event)
-  const parsed = ProfileSaveSchema.safeParse(body)
-  if (!parsed.success) apiFail(400, 'INVALID_INPUT', parsed.error.issues[0]?.message ?? '档案内容不完整')
-  const { name, date, time, gender, longitude } = parsed.data
+  const { name, date, time, gender, longitude } = await readValidatedJson(event, ProfileSaveSchema, '档案内容不完整')
   const db = getDb()
   const now = new Date()
   const id = newId('pf')

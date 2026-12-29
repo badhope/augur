@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useDebounceFn, useEventListener, useTimeoutFn } from '@vueuse/core'
 import {
   ANNOTATION_COLORS,
   ANNOTATION_COLOR_META,
@@ -148,23 +149,23 @@ function resetFilters() {
   sortMode.value = 'recent'
 }
 
-let urlTimer: ReturnType<typeof setTimeout> | null = null
+const syncUrlToRoute = useDebounceFn(() => {
+  const next: Record<string, string> = {}
+  if (query.value.trim()) next.q = query.value.trim()
+  if (bookFilter.value) next.book = bookFilter.value
+  if (kindFilter.value !== 'all') next.kind = kindFilter.value
+  if (sortMode.value === 'book') next.sort = 'book'
+  const current: Record<string, string> = {}
+  for (const [key, value] of Object.entries(route.query)) {
+    if (typeof value === 'string' && value) current[key] = value
+  }
+  if (JSON.stringify(next) !== JSON.stringify(current)) {
+    router.replace({ path: '/library/notes', query: next })
+  }
+}, 260)
+
 watch([query, bookFilter, kindFilter, sortMode], () => {
-  if (urlTimer) clearTimeout(urlTimer)
-  urlTimer = setTimeout(() => {
-    const next: Record<string, string> = {}
-    if (query.value.trim()) next.q = query.value.trim()
-    if (bookFilter.value) next.book = bookFilter.value
-    if (kindFilter.value !== 'all') next.kind = kindFilter.value
-    if (sortMode.value === 'book') next.sort = 'book'
-    const current: Record<string, string> = {}
-    for (const [key, value] of Object.entries(route.query)) {
-      if (typeof value === 'string' && value) current[key] = value
-    }
-    if (JSON.stringify(next) !== JSON.stringify(current)) {
-      router.replace({ path: '/library/notes', query: next })
-    }
-  }, 260)
+  void syncUrlToRoute()
 })
 
 watch(
@@ -278,13 +279,13 @@ async function confirmDelete() {
 
 /* ── 轻提示与快捷键 ───────────────────────────────────────── */
 const toast = ref<{ type: 'success' | 'error' | 'info'; text: string } | null>(null)
-let toastTimer: ReturnType<typeof setTimeout> | null = null
+const { start: startToastTimer, stop: stopToastTimer } = useTimeoutFn(() => {
+  toast.value = null
+}, 3000, { immediate: false })
 function showToast(text: string, type: 'success' | 'error' | 'info' = 'success') {
   toast.value = { text, type }
-  if (toastTimer) clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => {
-    toast.value = null
-  }, 3000)
+  stopToastTimer()
+  startToastTimer()
 }
 
 function onGlobalKeydown(event: KeyboardEvent) {
@@ -293,11 +294,10 @@ function onGlobalKeydown(event: KeyboardEvent) {
   else if (editing.value) closeEdit()
 }
 
-onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
+useEventListener(window, 'keydown', onGlobalKeydown)
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onGlobalKeydown)
-  if (urlTimer) clearTimeout(urlTimer)
-  if (toastTimer) clearTimeout(toastTimer)
+  syncUrlToRoute.cancel()
+  stopToastTimer()
   loadSeq += 1
 })
 </script>

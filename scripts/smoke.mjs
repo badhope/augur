@@ -126,8 +126,27 @@ await check('sitemap.xml 覆盖典籍章节与文章', async () => {
   const { res, text } = await request('/sitemap.xml')
   expectEqual(res.status, 200, '状态')
   expect(text.includes('<urlset'), '缺少 urlset')
+  expect(text.includes('</urlset>'), '缺少 urlset 闭合')
   expect(text.includes('/library/suwen/ch1'), '缺少典籍章节')
   expect(text.includes('/articles/three-systems-boundaries'), '缺少文章')
+  expect((text.match(/<loc>/g) || []).length >= 20, 'sitemap 条目过少')
+})
+
+await check('API 请求校验返回清晰错误码', async () => {
+  const badJson = await request('/api/oracle/draw', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{bad',
+  })
+  expectEqual(badJson.res.status, 400, '坏 JSON 状态')
+  expectEqual(JSON.parse(badJson.text).data?.code, 'INVALID_BODY', '坏 JSON 错误码')
+  const badTheme = await request('/api/oracle/draw', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ theme: 'bogus' }),
+  })
+  expectEqual(badTheme.res.status, 400, '非法主题状态')
+  expectEqual(JSON.parse(badTheme.text).data?.code, 'INVALID_INPUT', '非法主题错误码')
 })
 
 await check('典籍检索参数边界与缓存正常', async () => {

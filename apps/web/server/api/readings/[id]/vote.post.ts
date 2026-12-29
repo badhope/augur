@@ -1,15 +1,13 @@
 import { VoteSchema } from '@augur/shared'
 import { getDb, votes, eq } from '@augur/db'
 import { buildReadingDetail, getOwnedReading } from '../../../utils/readings'
-import { apiFail, apiOk, readJsonBody, voterKeyOf } from '../../../utils/response'
+import { apiFail, apiOk, readValidatedJson, voterKeyOf } from '../../../utils/response'
 import { newId } from '../../../utils/crypto'
 
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
   if (!id) apiFail(400, 'MISSING_ID', '缺少报告编号')
-  const body = await readJsonBody<unknown>(event)
-  const parsed = VoteSchema.safeParse(body)
-  if (!parsed.success) apiFail(400, 'INVALID_INPUT', '投票选项不合法')
+  const parsed = await readValidatedJson(event, VoteSchema, '投票选项不合法')
   const { row, user } = await getOwnedReading(event, id)
   const detail = await buildReadingDetail(event, id)
   const [masterA, masterB] = detail.match.answers
@@ -20,7 +18,7 @@ export default defineEventHandler(async (event) => {
   const now = new Date()
   const existing = db.select().from(votes).where(eq(votes.readingId, row.id)).all().find((v) => v.voterKey === key)
   if (existing) {
-    db.update(votes).set({ choice: parsed.data.choice, createdAt: now }).where(eq(votes.id, existing.id)).run()
+    db.update(votes).set({ choice: parsed.choice, createdAt: now }).where(eq(votes.id, existing.id)).run()
   } else {
     db.insert(votes)
       .values({
@@ -28,12 +26,12 @@ export default defineEventHandler(async (event) => {
         readingId: row.id,
         voterKey: key,
         userId: user?.id ?? null,
-        choice: parsed.data.choice,
+        choice: parsed.choice,
         masterAId: masterA.masterId,
         masterBId: masterB.masterId,
         createdAt: now,
       })
       .run()
   }
-  return apiOk({ choice: parsed.data.choice })
+  return apiOk({ choice: parsed.choice })
 })

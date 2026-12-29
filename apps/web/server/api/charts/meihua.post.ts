@@ -1,15 +1,11 @@
 import { calculateMeihua } from '@augur/core'
 import { ChartMeihuaSchema } from '@augur/shared'
-import { apiFail, apiOk, readJsonBody } from '../../utils/response'
+import { apiFail, apiOk, readValidatedJson } from '../../utils/response'
 
 export default defineEventHandler(async (event) => {
-  const body = await readJsonBody<unknown>(event)
-  const parsed = ChartMeihuaSchema.safeParse(body)
-  if (!parsed.success) {
-    apiFail(400, 'INVALID_INPUT', parsed.error.issues[0]?.message ?? '起卦输入不合法')
-  }
-  const at = new Date(parsed.data.at ?? Date.now())
-  const result = await calculateMeihua(at, parsed.data.question ? { question: parsed.data.question } : {})
+  const data = await readValidatedJson(event, ChartMeihuaSchema, '起卦输入不合法')
+  const at = new Date(data.at ?? Date.now())
+  const result = await calculateMeihua(at, data.question ? { question: data.question } : {})
   if ('error' in result) apiFail(422, 'CHART_FAILED', result.error)
   return apiOk(result)
 })

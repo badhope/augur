@@ -2,7 +2,7 @@ import { ChapterAnnotationUpdateSchema, type AnnotationColor } from '@augur/shar
 import { getDb, chapterAnnotations, and, eq } from '@augur/db'
 import { requireUser } from '../../../utils/auth'
 import { decryptJson, encryptJson } from '../../../utils/crypto'
-import { apiFail, apiOk, readJsonBody } from '../../../utils/response'
+import { apiFail, apiOk, readValidatedJson } from '../../../utils/response'
 
 interface StoredAnnotation {
   quote: string
@@ -17,9 +17,7 @@ export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
   if (!id) apiFail(400, 'MISSING_ID', '缺少划线编号')
   const user = await requireUser(event)
-  const body = await readJsonBody<unknown>(event)
-  const parsed = ChapterAnnotationUpdateSchema.safeParse(body)
-  if (!parsed.success) apiFail(400, 'INVALID_INPUT', parsed.error.issues[0]?.message ?? '笔记内容不合法')
+  const parsed = await readValidatedJson(event, ChapterAnnotationUpdateSchema, '笔记内容不合法')
 
   const db = getDb()
   const row = db
@@ -37,8 +35,8 @@ export default defineEventHandler(async (event) => {
   }
   const next: StoredAnnotation = {
     ...existing,
-    note: parsed.data.note ?? existing.note,
-    color: parsed.data.color ?? existing.color,
+    note: parsed.note ?? existing.note,
+    color: parsed.color ?? existing.color,
   }
   const now = new Date()
   db.update(chapterAnnotations)

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { getDb, savedCharts, eq, and, desc } from '@augur/db'
 import { requireUser } from '../utils/auth'
 import { encryptJson, newId } from '../utils/crypto'
-import { apiFail, apiOk, readJsonBody } from '../utils/response'
+import { apiFail, apiOk, readValidatedJson } from '../utils/response'
 
 const SaveChartSchema = z.object({
   title: z.string().trim().min(1).max(40),
@@ -13,10 +13,7 @@ const SaveChartSchema = z.object({
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
-  const body = await readJsonBody<unknown>(event)
-  const parsed = SaveChartSchema.safeParse(body)
-  if (!parsed.success) apiFail(400, 'INVALID_INPUT', parsed.error.issues[0]?.message ?? '盘面数据不完整')
-  const { title, kind, input, result } = parsed.data
+  const { title, kind, input, result } = await readValidatedJson(event, SaveChartSchema, '盘面数据不完整')
 
   const db = getDb()
   const existing = db
