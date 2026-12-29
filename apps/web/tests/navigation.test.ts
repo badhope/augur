@@ -59,7 +59,7 @@ describe('全站多级导航目录', () => {
   })
 })
 
-describe('窄屏频道栏与指标卡细节（v1.6.0）', () => {
+describe('窄屏频道栏与指标卡细节（v1.7.0）', () => {
   const root = fileURLToPath(new URL('..', import.meta.url))
 
   it('二级频道栏进入页面时把激活项滚入视野并提示横向滑动', () => {

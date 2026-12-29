@@ -2,9 +2,17 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v1.6.0**（2026-12-30）
+当前正式版本：**v1.7.0**（2026-12-30）
 
 ---
+
+## v1.7.0 · AI 会诊多轮追问、服务端持久化与证据/预算面板（2026-12-30）
+
+- **多轮 AI 追问**：`/api/consult/ui` 接收 `useChat` 的 `messages`（`ConsultUiRequestSchema`），`extractConsultFollowUp` 识别「初始问题 / 初始重新生成 / 追问轮」并提取历史（最多 8 条、每条 1600 字，跳过重复的报告原问题）；`stream.ts` 支持 `followUp` 选项：安全网关同样检查追问、按追问补检古籍（合并去重最多 8 则）、提示词承接历史并直接回答新追问（200–700 字，不套固定四段）、本地无模型时也保留追问证据提示；报告页新增追问输入框（1000 字上限、Ctrl/⌘+Enter 或按钮发送）、追问气泡、历史轮渲染、**编辑最后一条追问并重发**（截断该轮之后消息重发）、三条追问建议 chips。
+- **证据清单与上下文预算**：`stream.ts` 的 `meta` 事件附带 `evidence`（盘面事实、两师摘要、古籍片段、补充上下文、历史条数、当前问题/追问）与 `budget`（问题/上下文/两师/古籍/历史字符数与估算 tokens）；`ui-stream.ts` 输出非 transient `data-consult-evidence` part 随消息保存；新增 `AiEvidencePanel.vue` 折叠面板：预算色条 + 图例、原问题/追问、补充上下文、盘面事实、两师摘要、古籍片段。
+- **服务端持久化**：新增 DB 表 `ai_consults`（reading_id 主键、visitor/user、`payload_enc` 加密 UIMessage[]、时间戳；幂等 DDL）与 `server/utils/ai-consult.ts`；新增 `GET/PUT /api/readings/:id/ai-consult`（仅本人账号/当前访客/管理员可读、仅本人/访客可写，最多 80 条消息、300KB 上限，空数组可清空）；账号导出新增 `aiConsults`、注销时清理并计数；报告页挂载时优先从服务端恢复多轮对话，其次本机 sessionStorage；每轮完成后防抖 450ms 加密保存，跨标签页/重新打开可恢复且不重复请求模型。
+- **复制全文**：AI 会诊头部新增「复制全文」（导出「原问题 + 全部追问 + 全部 AI 回复」Markdown）。
+- **测试/门禁**：新增 `ui-stream.test.ts` 3 例（初始不误判追问、历史提取、followUp prompt/证据预算）、`app.test.ts` 1 例（多轮追问 SSE + followup 证据）、`web/tests/ai-consult.test.ts` 2 例（`ConsultUiRequestSchema`/`ReadingAiConsultSaveSchema`）；`npm run check` 通过 **381 tests（core 221 / web 117 / agent 43）** + typecheck/边界/内容/build；版本统一 `1.7.0`；README/PLATFORM/PRODUCT-AUDIT/QUALITY-AUDIT 第 17 节/AI-CONSULT-AUDIT 同步。
 
 ## v1.6.0 · AI 会诊融合官方 AI SDK 流协议与部件化 UI（2026-12-30）
 

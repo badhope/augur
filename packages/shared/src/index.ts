@@ -43,6 +43,30 @@ export const ConsultStreamSchema = ReadingCreateSchema.extend({
 
 export type ConsultStreamInput = z.infer<typeof ConsultStreamSchema>
 
+/** AI SDK 聊天消息（useChat 发送的 UIMessage 最小校验，允许携带 tool/data parts 与 metadata） */
+export const ConsultUiMessageSchema = z
+  .object({
+    id: z.string().min(1).max(160),
+    role: z.enum(['user', 'assistant', 'system']),
+    parts: z.array(z.unknown()).max(400),
+  })
+  .passthrough()
+
+/** AI 会诊 UIMessage Stream 请求：在问事参数上附带 useChat 的 messages（多轮 AI 追问） */
+export const ConsultUiRequestSchema = ConsultStreamSchema.extend({
+  messages: z.array(ConsultUiMessageSchema).max(80).optional(),
+  trigger: z.string().max(64).optional(),
+  messageId: z.string().max(160).optional(),
+  id: z.string().max(160).optional(),
+})
+export type ConsultUiRequestInput = z.infer<typeof ConsultUiRequestSchema>
+
+/** 服务端保存 AI 会诊多轮对话（仅本人报告可读写，加密存储） */
+export const ReadingAiConsultSaveSchema = z.object({
+  messages: z.array(ConsultUiMessageSchema).max(80),
+})
+export type ReadingAiConsultSaveInput = z.infer<typeof ReadingAiConsultSaveSchema>
+
 export const ChartBaziSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   time: z.string().regex(/^\d{2}:\d{2}$/),

@@ -42,6 +42,28 @@ export type ConsultUiDataTypes = {
   'consult-reset': { message: string }
   'consult-done': ConsultDoneData
   'consult-error': { message: string }
+  'consult-evidence': {
+    mode: string
+    evidence: {
+      mode?: string
+      facts?: Array<{ kind?: string; title?: string; summary?: string }>
+      masters?: Array<{ masterId?: string; name?: string; excerpt?: string }>
+      passages?: Array<{ book?: string; loc?: string; text?: string }>
+      context?: string
+      historyCount?: number
+      question?: string
+      followUpQuestion?: string
+    }
+    budget?: {
+      questionChars?: number
+      contextChars?: number
+      masterChars?: number
+      passageChars?: number
+      historyChars?: number
+      totalChars?: number
+      estimatedTokens?: number
+    }
+  }
 }
 
 export type ConsultUiMessage = UIMessage<unknown, ConsultUiDataTypes>
@@ -65,6 +87,61 @@ function safeParseEvent(line: string): Record<string, unknown> | null {
   } catch {
     return null
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** 从 UIMessage.parts 中只提取 text 文本（忽略 tool/data/reasoning 等 parts） */
+export function extractConsultMessageText(message: unknown): string {
+  if (!isRecord(message)) return ''
+  const parts = Array.isArray(message.parts) ? message.parts : []
+  return parts
+    .filter((part): part is { type: 'text'; text: string } => isRecord(part) && part.type === 'text' && typeof part.text === 'string')
+    .map((part) => part.text)
+    .join('\n')
+    .trim()
+}
+
+/**
+ * 从 useChat 传来的 messages 中解析当前轮意图：
+ * - 最后一条 user 文本 === 报告问题且此前没有 user 追问 → 仍视为初始会诊（含初始重新生成）
+ * - 否则视为多轮 AI 追问：返回最后一条 user 问题与之前的对话历史（跳过重复的报告原问题）
+ */
+export function extractConsultFollowUp(
+  messages: unknown,
+  initialQuestion: string,
+): { question: string; history: Array<{ role: 'user' | 'assistant'; text: string }> } | null {
+  if (!Array.isArray(messages) || messages.length === 0) return null
+  const normalized: Array<{ role: 'user' | 'assistant'; text: string }> = []
+  for (const raw of messages) {
+    if (!isRecord(raw)) continue
+    const role = raw.role
+    if (role !== 'user' && role !== 'assistant') continue
+    const text = extractConsultMessageText(raw)
+    if (text) normalized.push({ role, text })
+  }
+  let lastUserIndex = -1
+  for (let index = normalized.length - 1; index >= 0; index -= 1) {
+    if (normalized[index]?.role === 'user') {
+      lastUserIndex = index
+      break
+    }
+  }
+  if (lastUserIndex < 0) return null
+  const lastUser = normalized[lastUserIndex]!
+  const before = normalized.slice(0, lastUserIndex)
+  const hasEarlierUser = before.some((item) => item.role === 'user')
+  if (lastUser.text.trim() === initialQuestion.trim() && !hasEarlierUser) return null
+  const question = lastUser.text.trim()
+  if (!question) return null
+  const initial = initialQuestion.trim()
+  const history = before
+    .filter((item, index) => !(index === 0 && item.role === 'user' && item.text.trim() === initial))
+    .slice(-8)
+    .map((item) => ({ role: item.role, text: item.text.slice(0, 1600) }))
+  return { question, history }
 }
 
 export function createConsultUiStream(
@@ -123,6 +200,19 @@ export function createConsultUiStream(
             },
             transient: true,
           } as never)
+          if (ev.evidence && typeof ev.evidence === 'object') {
+            // 非 transient：证据清单与上下文预算跟随 assistant message 持久化/缓存
+            write({
+              type: 'data-consult-evidence',
+              id: 'consult-evidence',
+              data: {
+                mode: String(ev.turn ?? (ev.evidence as { mode?: unknown }).mode ?? 'initial'),
+                evidence: ev.evidence,
+                ...(ev.budget && typeof ev.budget === 'object' ? { budget: ev.budget } : {}),
+              },
+              transient: false,
+            } as never)
+          }
         } else if (type === 'thinking') {
           const chars = Number(ev.chars ?? 0)
           write({

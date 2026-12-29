@@ -1,4 +1,4 @@
-import { ConsultStreamSchema } from '@augur/shared'
+import { ConsultUiRequestSchema } from '@augur/shared'
 import { sendStream, setResponseHeaders } from 'h3'
 import { apiFail, readValidatedJson } from '../../utils/response'
 
@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
   if (!agentUrl) {
     apiFail(503, 'AGENT_UNAVAILABLE', '尚未配置 AI 会诊服务（apps/agent），当前使用本地规则模式', { mode: 'local' })
   }
-  const data = await readValidatedJson(event, ConsultStreamSchema, '问题内容不完整')
+  const data = await readValidatedJson(event, ConsultUiRequestSchema, '问题内容不完整')
 
   const controller = new AbortController()
   const configured = Number(process.env.AUGUR_AGENT_TIMEOUT_MS)

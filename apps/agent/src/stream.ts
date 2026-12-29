@@ -120,20 +120,35 @@ async function safeRetrieve(question: string, domain: ReadingDomain, books: stri
   }
 }
 
+export interface ConsultFollowUpInput {
+  question: string
+  history: Array<{ role: 'user' | 'assistant'; text: string }>
+}
+
 interface PreparedStreamContext {
   request: AskRequest
   masterA: MasterId
   masterB: MasterId
   passages: Array<{ book: string; loc: string; text: string }>
   match: {
-    answers?: Array<{ masterId: string; text: string }>
+    answers?: Array<{
+      masterId: string
+      text: string
+      facts?: Array<{ kind?: string; title?: string; summary?: string }>
+    }>
   }
 }
 
-async function prepareStreamContext(input: ConsultInput): Promise<PreparedStreamContext> {
+async function prepareStreamContext(input: ConsultInput, extraQuestion?: string): Promise<PreparedStreamContext> {
   const verdict = checkSafety(input.question)
   if (isBlocking(verdict)) {
     throw new Error(verdict.message ?? '该问题不适合用术数工具回答，请先照顾好自己的现实状况。')
+  }
+  if (extraQuestion) {
+    const followVerdict = checkSafety(extraQuestion)
+    if (isBlocking(followVerdict)) {
+      throw new Error(followVerdict.message ?? '该追问不适合用术数工具回答，请先照顾好自己的现实状况。')
+    }
   }
   const request: AskRequest = {
     question: input.question,
@@ -144,12 +159,25 @@ async function prepareStreamContext(input: ConsultInput): Promise<PreparedStream
   const masterA: MasterId = 'ziping'
   const masterB: MasterId = request.birth ? 'ziwei' : 'meihua'
   const books = request.birth ? ['滴天髓', '三命通会', '紫微斗数全书'] : ['梅花易数', '京氏易传', '滴天髓']
-  const passages = await safeRetrieve(request.question, input.domain as ReadingDomain, books)
+  const basePassages = await safeRetrieve(request.question, input.domain as ReadingDomain, books)
+  let passages = [...basePassages]
+  if (extraQuestion) {
+    const extraPassages = await safeRetrieve(extraQuestion, input.domain as ReadingDomain, books)
+    const seen = new Set(passages.map((item) => `${item.book}|${item.loc}|${item.text}`))
+    for (const passage of extraPassages) {
+      const key = `${passage.book}|${passage.loc}|${passage.text}`
+      if (!seen.has(key)) {
+        seen.add(key)
+        passages.push(passage)
+      }
+    }
+    passages = passages.slice(0, 8)
+  }
   const match = (await composeBlindMatch(request, [masterA, masterB])) as unknown as PreparedStreamContext['match']
   return { request, masterA, masterB, passages, match }
 }
 
-function buildStreamPrompt(input: ConsultInput, prepared: PreparedStreamContext): string {
+function buildStreamPrompt(input: ConsultInput, prepared: PreparedStreamContext, followUp?: ConsultFollowUpInput): string {
   const answers = prepared.match.answers ?? []
   const brief =
     answers
@@ -167,12 +195,98 @@ function buildStreamPrompt(input: ConsultInput, prepared: PreparedStreamContext)
     birth,
     `可核对的古籍片段（用不到的不要硬引）：\n${passagesForPrompt(prepared.passages)}`,
     brief,
-    '请按要求输出一份完整的 Markdown 会诊意见；把用户给出的背景与约束逐条纳入，不要只给三句短要点。',
   ]
+  if (followUp) {
+    const history = followUp.history.slice(-8)
+    const historyText = history.length
+      ? history
+          .map((item) => `${item.role === 'user' ? '用户' : 'AI 会诊'}：\n${item.text.slice(0, 1400)}`)
+          .join('\n\n')
+      : '（这是同一份报告后的第一轮追问）'
+    parts.push(
+      `此前的 AI 会诊对话（按时间顺序，必须承接，不要重复整份报告）：\n${historyText}`,
+      `用户的新追问：\n${followUp.question}`,
+      '这是同一份报告后的 AI 多轮追问：直接回答用户的新追问，承接此前 AI 会诊的结论与用户约束；如果涉及盘面或古籍细节需要核对，可以调用工具；输出 200–700 字 Markdown，结构随问题调整，不要套用固定四段模板，不要输出思考过程、代码块或“让我想想”。',
+    )
+  } else {
+    parts.push('请按要求输出一份完整的 Markdown 会诊意见；把用户给出的背景与约束逐条纳入，不要只给三句短要点。')
+  }
   return parts.join('\n\n')
 }
 
-function buildLocalFallbackMarkdown(input: ConsultInput, prepared: PreparedStreamContext): string {
+function buildMetaExtras(input: ConsultInput, prepared: PreparedStreamContext, followUp?: ConsultFollowUpInput) {
+  const answers = prepared.match.answers ?? []
+  const factMap = new Map<string, { kind: string; title: string; summary: string }>()
+  for (const answer of answers) {
+    for (const fact of answer.facts ?? []) {
+      const kind = String(fact.kind ?? '')
+      if (!kind || factMap.has(kind)) continue
+      factMap.set(kind, {
+        kind,
+        title: String(fact.title ?? kind),
+        summary: String(fact.summary ?? '').slice(0, 260),
+      })
+    }
+  }
+  const masters = answers.map((answer) => ({
+    masterId: answer.masterId,
+    name: MASTER_NAMES[answer.masterId] ?? answer.masterId,
+    excerpt: answer.text.slice(0, 260),
+  }))
+  const passages = prepared.passages.map((passage) => ({
+    book: passage.book,
+    loc: passage.loc,
+    text: passage.text.slice(0, 220),
+  }))
+  const history = followUp?.history.slice(-8) ?? []
+  const historyChars = history.reduce((sum, item) => sum + Math.min(item.text.length, 1400), 0)
+  const masterChars = answers.reduce((sum, answer) => sum + Math.min(answer.text.length, 1800), 0)
+  const passageChars = passagesForPrompt(prepared.passages).length
+  const questionChars = input.question.length + (followUp ? followUp.question.length : 0)
+  const contextChars = input.context?.length ?? 0
+  const totalChars = questionChars + contextChars + masterChars + passageChars + historyChars
+  return {
+    evidence: {
+      mode: followUp ? 'followup' : 'initial',
+      facts: [...factMap.values()],
+      masters,
+      passages,
+      context: input.context?.slice(0, 400) ?? '',
+      historyCount: history.length,
+      question: input.question,
+      followUpQuestion: followUp?.question ?? '',
+    },
+    budget: {
+      questionChars,
+      contextChars,
+      masterChars,
+      passageChars,
+      historyChars,
+      totalChars,
+      estimatedTokens: Math.ceil(totalChars * 0.75),
+    },
+  }
+}
+
+function buildLocalFallbackMarkdown(input: ConsultInput, prepared: PreparedStreamContext, followUp?: ConsultFollowUpInput): string {
+  if (followUp) {
+    const lines = [
+      '## 本地规则整理',
+      '',
+      '> 当前未配置可用的 AI 模型，无法展开多轮 AI 追问；以下保留本次追问可核对的原报告证据。',
+      '',
+      `**你的追问：** ${followUp.question}`,
+      '',
+    ]
+    if (prepared.passages.length) {
+      lines.push('### 可核对古籍', '')
+      for (const passage of prepared.passages.slice(0, 4)) {
+        lines.push(`- 《${passage.book}》${passage.loc}：${passage.text.slice(0, 120)}`)
+      }
+    }
+    lines.push('', '配置模型后可继续追问；两位先生的确定性会诊与盘面事实不受影响。')
+    return lines.join('\n')
+  }
   const answers = prepared.match.answers ?? []
   const lines = [
     '## 本地规则整理',
@@ -270,6 +384,7 @@ export interface StreamConsultOptions {
   agents?: StreamAgentCandidate[]
   signal?: AbortSignal
   now?: () => number
+  followUp?: ConsultFollowUpInput
 }
 
 /**
@@ -312,8 +427,10 @@ export function createConsultStream(input: ConsultInput, options: StreamConsultO
         const streamStartedAt = now()
         try {
           send({ type: 'status', stage: 'prepare', message: '正在排盘、核对盘面与检索古籍…' })
-          const prepared = await prepareStreamContext(input)
+          const followUp = options.followUp
+          const prepared = await prepareStreamContext(input, followUp?.question)
           if (localAbort.signal.aborted) return close()
+          const extras = buildMetaExtras(input, prepared, followUp)
           send({
             type: 'meta',
             traceId,
@@ -321,11 +438,14 @@ export function createConsultStream(input: ConsultInput, options: StreamConsultO
             masterB: prepared.masterB,
             passageCount: prepared.passages.length,
             configuredModels: agents.map((item) => item.model),
+            turn: followUp ? 'followup' : 'initial',
+            evidence: extras.evidence,
+            budget: extras.budget,
           })
 
           if (!agents.length) {
             send({ type: 'status', stage: 'local', message: '当前未配置 AI 模型，使用本地规则整理…' })
-            const markdown = buildLocalFallbackMarkdown(input, prepared)
+            const markdown = buildLocalFallbackMarkdown(input, prepared, followUp)
             send({ type: 'phase', phase: 'answer' })
             send({ type: 'delta', text: markdown })
             send({
@@ -343,7 +463,7 @@ export function createConsultStream(input: ConsultInput, options: StreamConsultO
             return close()
           }
 
-          const prompt = buildStreamPrompt(input, prepared)
+          const prompt = buildStreamPrompt(input, prepared, followUp)
           const maxSteps = Math.min(6, Math.max(4, resolveAgentMaxSteps() + 1))
           const totalBudget = resolveAdvisorTimeoutMs()
           const overallDeadline = streamStartedAt + totalBudget

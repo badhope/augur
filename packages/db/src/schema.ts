@@ -138,6 +138,22 @@ export const readingFollowups = sqliteTable(
   (table) => [index('reading_followups_reading_idx').on(table.readingId, table.createdAt)],
 )
 
+/** AI 会诊多轮对话：一份报告一行，完整 UIMessage[] 加密保存（含工具 parts、证据清单与预算） */
+export const aiConsults = sqliteTable(
+  'ai_consults',
+  {
+    readingId: text('reading_id')
+      .primaryKey()
+      .references(() => readings.id, { onDelete: 'cascade' }),
+    visitorId: text('visitor_id').notNull(),
+    userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+    payloadEnc: text('payload_enc').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [index('ai_consults_user_idx').on(table.userId, table.updatedAt)],
+)
+
 /** 应验簿：从报告中抽出的带截止日期断言，到期由用户自行回填 */
 export const claims = sqliteTable(
   'claims',
