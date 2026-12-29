@@ -5,7 +5,7 @@ import { getDb, articles, eq } from '@augur/db'
 import { seedArticlesIfNeeded } from '../utils/articles'
 import { installCorpusReader } from '../utils/corpus'
 
-const STATIC_PATHS = ['/', '/divine', '/oracle', '/chart', '/library', '/knowledge', '/masters', '/articles', '/about']
+const STATIC_PATHS = ['/', '/divine', '/oracle', '/chart', '/library', '/knowledge', '/graph', '/masters', '/articles', '/about']
 
 interface SitemapEntry {
   url: string

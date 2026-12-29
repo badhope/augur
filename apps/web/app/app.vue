@@ -2,7 +2,9 @@
 import { MotionConfig } from 'motion-v'
 
 const { refresh } = useCurrentUser()
+const { initTheme, isLight } = useTheme()
 onMounted(() => {
+  initTheme()
   refresh().catch(() => {})
 })
 </script>
@@ -15,7 +17,7 @@ onMounted(() => {
   </MotionConfig>
   <Toaster
     position="top-center"
-    theme="dark"
+    :theme="isLight ? 'light' : 'dark'"
     :rich-colors="true"
     :close-button="true"
     :duration="2800"

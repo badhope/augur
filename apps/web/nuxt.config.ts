@@ -24,7 +24,7 @@ export default defineNuxtConfig({
         {
           key: 'augur-theme-init',
           innerHTML:
-            "(function(){document.documentElement.dataset.theme='dark';})();",
+            "(function(){try{var t=localStorage.getItem('augur-theme');if(t!=='light'&&t!=='dark')t='light';document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.dataset.theme='light';}})();",
         },
       ],
     },
@@ -48,7 +48,9 @@ export default defineNuxtConfig({
     '~/assets/css/nav.css',
     '~/assets/css/theme-dark.css',
     '~/assets/css/xuanqiong.css',
+    '~/assets/css/light.css',
     '~/assets/css/modern.css',
+    '~/assets/css/graph.css',
     '~/assets/css/poster-doc.css',
   ],
   routeRules: {

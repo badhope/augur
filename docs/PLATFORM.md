@@ -1,6 +1,6 @@
 # Augur 平台设计
 
-> 状态：v1.2.0 正式版（2026-12-29）· 在线入口 <https://augur.badhope.top>
+> 状态：v1.3.0 正式版（2026-12-29）· 在线入口 <https://augur.badhope.top>
 
 Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的先生各自给出本门读象，标注分歧、古籍引证与可验证断言；需要时由独立可选的 Mastra AI 会诊模块补充一段克制的整理意见。
 
@@ -18,7 +18,7 @@ Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性
 | 确定性内核 | `@augur/core` | 八字、紫微、梅花、历法、安全网关、古籍检索与盲测流程 |
 | AI 会诊 | Mastra + Hono（`apps/agent`） | 独立服务，可选配置；不承担平台职责，不依赖平台数据库 |
 | 古籍语料 | 12 部公版古籍全文（1,870,466 字） | 随静态资源发布到 `apps/web/public/corpus`，繁简归一检索与章节阅读 |
-| 前端公共工具 | `@vueuse/core`、`lucide-vue-next`、`lru-cache`、`sitemap`、`modern-screenshot`、`motion-v`、`vue-sonner`、`@number-flow/vue`、`@fontsource/lxgw-wenkai`、`marked`、`escape-html`、`escape-string-regexp`、`browser` | 组件事件/防抖走 VueUse，图标走 Lucide，站点地图走 sitemap，服务端缓存走 lru-cache，长图用 HTML/CSS 模板 + modern-screenshot；弹窗/抽屉/下拉走 Motion 弹簧动效，轻提示走 Sonner，数字滚动走 NumberFlow，全站楷体走 Fontsource 霞鹜文楷，页面过渡走原生 View Transitions |
+| 前端公共工具 | `@vueuse/core`、`lucide-vue-next`、`lru-cache`、`sitemap`、`modern-screenshot`、`motion-v`、`vue-sonner`、`@number-flow/vue`、`@antv/g6`、`@fontsource/lxgw-wenkai`、`marked`、`escape-html`、`escape-string-regexp`、`browser` | 组件事件/防抖走 VueUse，图标走 Lucide，站点地图走 sitemap，服务端缓存走 lru-cache，长图用 HTML/CSS 模板 + modern-screenshot；弹窗/抽屉/下拉走 Motion 弹簧动效，轻提示走 Sonner，数字滚动走 NumberFlow，知识图谱走 AntV G6 5，全站楷体走 Fontsource 霞鹜文楷，页面过渡走原生 View Transitions |
 | API 请求校验 | h3 `readValidatedBody` + Zod `safeParse` | `server/utils/response.ts` 的 `readValidatedJson` 统一处理坏 JSON（`INVALID_BODY`）与字段校验（`INVALID_INPUT`） |
 | 3D 场景 | Three.js 0.188（按需异步分包） | 真实 PBR 观星台、物理交互、设备分档与实拍回退图 |
 
@@ -32,10 +32,10 @@ Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性
 augur/
 ├─ apps/
 │  ├─ web/                     # Nuxt 4 全栈：SSR 页面、/api、Better Auth、语料阅读
-│  │  ├─ app/                  # 页面、组件、composables、utils、插件与 7 份样式
+│  │  ├─ app/                  # 页面、组件、composables、utils、插件与 9 份样式
 │  │  ├─ public/               # 古籍语料 corpus、3D 贴图/回退图、字体、OG 图
 │  │  ├─ server/               # Nitro 接口、认证、加密、缓存与安全中间件
-│  │  └─ tests/                # 106 条 Web 单测（Vitest）
+│  │  └─ tests/                # 108 条 Web 单测（Vitest）
 │  └─ agent/                   # Mastra + Hono 独立 AI 会诊服务
 ├─ packages/
 │  ├─ core/                    # 排盘 / 历法 / 安全网关 / 古籍检索 / 两师读象（221 条单测）
@@ -61,12 +61,15 @@ augur/
 | `/oracle` | 摇签小玩 | 16 支原创签文 + 梅花报数起卦；按主题/问法匹配签池与可行一步；不登录、不存记录；可选问题过安全网关 |
 | `/library`、`/library/:book/:chapter` | 典籍阅览室与章节阅读 | 12 部古籍全文检索、书目筛选、热门词、引文回链；本机/云端书架；章节三色划线、写笔记、本章笔记抽屉、搜索高亮叠加、`?note=` 深链定位 |
 | `/library/notes` | 我的笔记 | 跨书划线笔记总览（noindex，`private, no-store`）；搜索、书目/类型筛选、排序同步 URL；编辑/删除/回原文；Markdown 与 1080px 长图导出 |
-| `/knowledge`、`/knowledge/:slug` | 知识库 | 13 条术语词条、6 大分类、白话解释、三点要点、常见误读与古籍原文 |
+| `/knowledge`、`/knowledge/:slug` | 知识库 | 13 条术语词条、6 大分类、白话解释、三点要点、常见误读与古籍原文；详情支持复制链接与 `/graph?node=concept:<slug>` 直达关系图 |
+| `/graph` | 知识图谱 | AntV G6 渲染 35 节点 / 81 条关系（词条、古籍、三师、文章）；力导向/环形/同心/网格四布局，搜索高亮、按类型筛选并保留直接关联、缩放/适应/重置/全屏、节点详情侧栏、`?node=` 深链分享；服务端 `GET /api/graph` 由真实词条/典籍/文章/三师数据组装（10 分钟缓存） |
 | `/masters` | 三师榜 | 三位先生方法与边界；ELO + 威尔逊下界榜单与样本不足提示 |
 | `/articles`、`/articles/:slug` | 方法论文章 | 7 篇原创文章，经内容门禁；`marked` + 安全 Renderer 渲染 |
 | `/ledger` | 应验簿 | 断言列表与命中/未中/说不清回填；近 7 天到期/逾期导航提醒 |
 | `/me` | 个人中心 | 问事记录、加密出生档案、统计；JSON 数据导出与确认口令注销 |
 | `/login`、`/admin`、`/about` | 登录注册、运营后台、关于 | 邮箱登录；用量/报告/安全/Agent 观测与角色管理；平台边界、隐私与架构说明 |
+
+全站交互小工具：固定阅读进度条（章节与文章页）、全局回到顶部按钮（滚动进度环，减少动态偏好直接跳转）、`CopyLinkButton` 一键复制链接。个人中心问事记录的分享/停止分享收进可展开菜单，避免每行按钮堆叠。
 
 全站速查：`SiteHeader` 的「快速查找」或 `/` / `⌘K` 打开 `CommandPalette`，未输入时显示四组导航目录，输入后匹配本地页面/词条/书目/文章/我的；输入 ≥2 字以 220ms 防抖检索 `GET /api/library/search?limit=6`，展示最多 6 条带 `<mark>` 高亮的古籍摘录与「查看全部」入口。请求使用序号 + AbortController 防竞态，提供加载、失败退路与空结果状态；方向键连续导航；关闭时重置。高亮统一由 `utils/searchHighlight.ts` 先转义再注入 `<mark>`。
 
@@ -86,8 +89,8 @@ augur/
 
 ## 5. 视觉、3D 与性能
 
-- **唯一主题「玄穹观星台」暗夜**：`main.css` 提供基础变量与字体变量（全站楷体由 Fontsource 霞鹜文楷 `LXGW WenKai` 提供，34,715 字形），`day.css` 保留页面与组件排版，`nav.css` 负责多级导航/抽屉/速查，`theme-dark.css` 提供暗夜底座，`xuanqiong.css` 叠加鎏金/朱砂/青玉 token 与首页响应式，`modern.css` 负责 Sonner 主题、NumberFlow 布局与 View Transitions，`poster-doc.css` 仅服务离屏长图模板。7 份 CSS 由 Vite 合并压缩为单一入口，构建期预压缩 br/gzip。
-- **首页主视觉**：`HeroCosmos.vue` 挂载后立即异步加载 `HeroCosmos3D.vue`（Three.js 分包），就绪前只显示玄夜星穹 CSS 底，无旧海报、无新旧交叉淡入。
+- **明暗双主题**：默认亮色「宣纸青岚」（`day.css` 宣纸变量 + `light.css` 亮色细节修正），可一键切换暗色「玄穹观星台」（`theme-dark.css` 全部选择器收敛到 `html[data-theme='dark']`，`xuanqiong.css` 暗色底座与鎏金/朱砂/青玉 token）；偏好写入 `localStorage`，`nuxt.config.ts` 内联脚本在首帧前写入 `html[data-theme]`。`main.css` 提供基础变量与字体变量（全站楷体由 Fontsource 霞鹜文楷 `LXGW WenKai` 提供，34,715 字形），`nav.css` 负责多级导航/抽屉/速查，`modern.css` 负责 Sonner 主题、NumberFlow、View Transitions、回到顶部、阅读进度条与分享折叠菜单，`graph.css` 服务知识图谱页，`poster-doc.css` 仅服务离屏长图模板。9 份 CSS 由 Vite 合并压缩为单一入口，构建期预压缩 br/gzip。
+- **首页主视觉**：亮色默认展示宣纸观星台插画 `hero-light.webp / hero-light-960.webp`，不加载 Three 分包；暗色或用户切到暗色后，`HeroCosmos.vue` 异步加载 `HeroCosmos3D.vue`（Three.js 分包），就绪前只显示玄夜星穹 CSS 底，无旧海报、无新旧交叉淡入。
 - **3D 内容**：7 层古铜铭文环带、八卦纹、青玉灵气带、日冕射线与太极日食核心、观星台/双阁/暖光窗、旋涡星系/云海/星河/亮星与星座连线；首帧后异步升级 6 张 2048px 古铜/青石 PBR 贴图与 2048×1024 星云全景（PMREM 环境反射，失败保留程序化底纹）；悬灯单摆、中心引力微粒、灵气带行波、偶发流星、弹簧阻尼相机/环组、拖拽观星与点击「星盘共鸣」。
 - **设备分档与降级**：`utils/heroQuality.ts` 按 `saveData`、`deviceMemory`、`hardwareConcurrency` 与触屏小屏选择 `high`/`lite`；轻量档使用低面数几何、半分辨率程序化贴图/星云、1x DPR、约 30fps、不加载高清贴图/PMREM；高画质档由帧率探针在 30 帧窗口平均 > 38ms 时自动运行期降档；`prefers-reduced-motion` 最优先回退实拍图（AVIF/WebP 两档）；上下文丢失/无 WebGL 同样回退。
 - **全站交互**：`CelestialBackdrop.vue` 提供星图与流星；`cosmic-effects.client.ts` 负责卡片 3D 倾斜与滚动显现（触屏与减少动态偏好关闭）；`motion-v` 负责导航下拉、速查面板、移动抽屉与长图弹窗的弹簧进出；`vue-sonner` 负责全站轻提示队列；原生 View Transitions API 负责路由切换过渡。

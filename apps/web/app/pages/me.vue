@@ -441,10 +441,24 @@ async function revokeReadingShare(row: ReadingRow) {
               <div class="history-item-meta">{{ domainText(row.domain) }} · {{ formatDateTime(row.createdAt) }}</div>
               <div class="history-item-actions">
                 <NuxtLink :to="`/reading/${row.id}`" class="btn btn-primary btn-sm">查看报告 →</NuxtLink>
-                <button type="button" class="btn btn-outline btn-sm" :disabled="shareBusyId === row.id" @click="copyReadingShare(row)">
-                  {{ shareBusyId === row.id ? '处理中…' : row.shared ? '复制只读链接' : '生成只读链接' }}
-                </button>
-                <button v-if="row.shared" type="button" class="btn btn-ghost btn-sm" :disabled="shareBusyId === row.id" @click="revokeReadingShare(row)">停止分享</button>
+                <details class="history-share-menu">
+                  <summary class="btn btn-outline btn-sm">
+                    {{ row.shared ? '已分享' : '分享' }}
+                    <AugurIcon name="chevron" />
+                  </summary>
+                  <div class="history-share-pop">
+                    <button type="button" :disabled="shareBusyId === row.id" @click="copyReadingShare(row)">
+                      {{ shareBusyId === row.id ? '处理中…' : row.shared ? '复制只读链接' : '生成只读链接' }}
+                    </button>
+                    <button
+                      v-if="row.shared"
+                      type="button"
+                      class="is-danger"
+                      :disabled="shareBusyId === row.id"
+                      @click="revokeReadingShare(row)"
+                    >停止分享</button>
+                  </div>
+                </details>
               </div>
             </article>
           </div>

@@ -125,6 +125,10 @@ function rateText(rate: number | null) {
                 <span>应验率</span>
               </div>
             </div>
+            <NuxtLink
+              :to="{ path: '/graph', query: { node: `master:${master.id}` } }"
+              class="master-graph-link"
+            >在知识图谱看师承与典籍连线 →</NuxtLink>
           </article>
         </div>
         <p class="form-hint" style="margin-top: 16px">

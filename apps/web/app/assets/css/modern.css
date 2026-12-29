@@ -84,3 +84,288 @@
     animation: none !important;
   }
 }
+
+/* ── 明暗主题切换按钮 ─────────────────────────────────────── */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink-soft);
+  font-size: 13px;
+  white-space: nowrap;
+  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.theme-toggle:hover {
+  border-color: var(--gold);
+  color: var(--ink);
+  background: var(--card-strong);
+}
+
+.theme-toggle:active {
+  transform: scale(0.96);
+}
+
+.theme-toggle .tj-icon {
+  font-size: 15px;
+  color: var(--gold);
+}
+
+.drawer-foot {
+  flex-wrap: wrap;
+}
+
+.drawer-theme-toggle {
+  flex: 0 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line-soft);
+  background: var(--wash-soft);
+  color: var(--ink-soft);
+  font-size: 13px;
+  text-align: left;
+  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+
+.drawer-theme-toggle:hover {
+  border-color: var(--gold);
+  color: var(--ink);
+  background: var(--card-strong);
+}
+
+.drawer-theme-toggle .tj-icon {
+  font-size: 16px;
+  color: var(--gold);
+}
+
+@media (max-width: 980px) {
+  .theme-toggle-label {
+    display: none;
+  }
+}
+
+[data-sonner-toaster][data-theme='light'] {
+  --normal-bg: rgba(255, 252, 245, 0.97);
+  --normal-border: rgba(178, 138, 72, 0.42);
+  --normal-border-hover: rgba(178, 138, 72, 0.62);
+  --normal-text: #1d2823;
+  --success-bg: rgba(238, 248, 242, 0.98);
+  --success-border: rgba(46, 108, 89, 0.38);
+  --success-text: #204f40;
+  --error-bg: rgba(253, 241, 236, 0.98);
+  --error-border: rgba(177, 70, 50, 0.4);
+  --error-text: #8c3022;
+  --info-bg: rgba(255, 251, 243, 0.98);
+  --info-border: rgba(178, 138, 72, 0.42);
+  --info-text: #43514a;
+  --border-radius: 16px;
+}
+
+/* ── 阅读进度条 / 回到顶部 / 复制链接 ─────────────────────── */
+.reading-progress {
+  position: fixed;
+  top: var(--header-h);
+  left: 0;
+  right: 0;
+  z-index: 88;
+  height: 3px;
+  pointer-events: none;
+  background: transparent;
+}
+
+.reading-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 0 999px 999px 0;
+  background: linear-gradient(90deg, var(--gold), var(--red));
+  box-shadow: 0 0 12px var(--accent-line);
+  transition: width 0.12s linear;
+}
+
+.back-to-top {
+  position: fixed;
+  right: 22px;
+  bottom: 26px;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--glass-strong);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(14px);
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.back-to-top:hover {
+  border-color: var(--gold);
+  color: var(--red);
+  transform: translateY(-3px);
+}
+
+.back-to-top:active {
+  transform: scale(0.94);
+}
+
+.back-to-top-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.back-to-top-track {
+  fill: none;
+  stroke: var(--line-soft);
+  stroke-width: 1.6;
+}
+
+.back-to-top-progress {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.15s linear;
+}
+
+.btt-fade-enter-active,
+.btt-fade-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.btt-fade-enter-from,
+.btt-fade-leave-to {
+  opacity: 0;
+  transform: translateY(8px) scale(0.92);
+}
+
+.copy-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+@media (max-width: 760px) {
+  .back-to-top {
+    right: 14px;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading-progress-fill,
+  .back-to-top,
+  .btt-fade-enter-active,
+  .btt-fade-leave-active {
+    transition: none;
+  }
+}
+
+/* ── 我的档案：报告分享收进可展开菜单，减少每行按钮堆叠 ─────── */
+.history-share-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.history-share-menu summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.history-share-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.history-share-menu summary .tj-icon {
+  font-size: 13px;
+  transition: transform 0.18s ease;
+}
+
+.history-share-menu[open] summary .tj-icon {
+  transform: rotate(180deg);
+}
+
+.history-share-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  min-width: 148px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.history-share-pop button {
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.history-share-pop button:hover {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.history-share-pop button.is-danger {
+  color: var(--red-deep, var(--red));
+}
+
+.history-share-pop button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.master-graph-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+  color: var(--gold-deep, var(--gold));
+  font-size: 12.5px;
+  text-decoration: none;
+}
+
+.master-graph-link:hover {
+  color: var(--red);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.kb-detail-meta .copy-link-btn,
+.kb-detail-meta .kb-graph-link {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 11.5px;
+}

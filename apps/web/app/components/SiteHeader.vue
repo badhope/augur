@@ -7,6 +7,7 @@ const route = useRoute()
 const { user, refresh } = useCurrentUser()
 const { openDrawer } = useNavDrawer()
 const { openPalette } = useCommandPalette()
+const { isLight, toggleTheme } = useTheme()
 const { reminder: ledgerReminder, reminderCount: ledgerReminderCount, refreshLedgerReminder } = useLedgerReminder()
 
 const headerRef = ref<HTMLElement | null>(null)
@@ -161,6 +162,17 @@ onMounted(() => {
       </nav>
 
       <div class="header-actions">
+        <button
+          type="button"
+          class="theme-toggle"
+          :aria-label="isLight ? '切换到暗色主题' : '切换到亮色主题'"
+          :title="isLight ? '切换到暗色主题 · 玄穹观星台' : '切换到亮色主题 · 宣纸青岚'"
+          :aria-pressed="isLight"
+          @click="toggleTheme()"
+        >
+          <AugurIcon :name="isLight ? 'moon' : 'sun'" />
+          <span class="theme-toggle-label">{{ isLight ? '暗色' : '亮色' }}</span>
+        </button>
         <button
           type="button"
           class="nav-search-btn"
