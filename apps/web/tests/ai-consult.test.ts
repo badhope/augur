@@ -85,6 +85,9 @@ describe('AI 会诊容器滚动稳定性', () => {
     const css = readFileSync(mainCssPath, 'utf8')
     const block = css.match(/\.agent-box\s*\{[^}]*\}/)?.[0] ?? ''
     expect(block).toContain('overflow: clip')
+    const exportBody = css.match(/\.poster-modal-body\.ai-export-body\s*\{[^}]*\}/)?.[0] ?? ''
+    expect(exportBody).toContain('display: grid')
+    expect(exportBody).toContain('grid-template-columns: minmax(0, 1fr)')
   })
 })
 
