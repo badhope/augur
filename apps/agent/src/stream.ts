@@ -210,6 +210,62 @@ function uniqueList(values: string[]): string[] {
   return [...new Set(values.filter(Boolean))]
 }
 
+/** 只把模型实际传入的工具参数传给 UI，过滤 Mastra 内部元数据 */
+function toolInputView(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value ?? null
+  const source = value as Record<string, unknown>
+  const picked: Record<string, unknown> = {}
+  for (const key of ['date', 'time', 'gender', 'longitude', 'at', 'question', 'query', 'books', 'limit']) {
+    if (source[key] !== undefined) picked[key] = source[key]
+  }
+  if (typeof picked.question === 'string' && picked.question.length > 120) {
+    picked.question = `${picked.question.slice(0, 120)}…`
+  }
+  return Object.keys(picked).length ? picked : { args: '（模型未传参数）' }
+}
+
+/** 工具结果只展示可核对的摘要，避免把整份盘面 payload 塞进前端工具卡 */
+function toolOutputView(value: unknown): unknown {
+  if (typeof value === 'string') return { preview: value.slice(0, 400) }
+  if (!value || typeof value !== 'object') return value ?? null
+  const obj = value as Record<string, unknown>
+  if (typeof obj.summary === 'string') {
+    return {
+      ok: obj.ok !== false,
+      summary: obj.summary.slice(0, 320),
+    }
+  }
+  if (Array.isArray(obj.passages)) {
+    return {
+      ok: obj.ok !== false,
+      count: obj.passages.length,
+      passages: obj.passages.slice(0, 3).map((item) => {
+        const p = item as Record<string, unknown>
+        return {
+          book: String(p.book ?? ''),
+          loc: String(p.loc ?? ''),
+          text: String(p.text ?? '').slice(0, 160),
+        }
+      }),
+    }
+  }
+  try {
+    return { ok: obj.ok !== false, preview: JSON.stringify(obj).slice(0, 320) }
+  } catch {
+    return { ok: obj.ok !== false }
+  }
+}
+
+function toolErrorView(payload: Record<string, unknown>): string {
+  const error = payload.error
+  if (error && typeof error === 'object' && typeof (error as { message?: unknown }).message === 'string') {
+    return ((error as { message: string }).message || '工具执行失败').slice(0, 200)
+  }
+  if (typeof error === 'string' && error.trim()) return error.slice(0, 200)
+  if (typeof payload.message === 'string' && payload.message.trim()) return payload.message.slice(0, 200)
+  return '工具执行失败'
+}
+
 export interface StreamConsultOptions {
   agents?: StreamAgentCandidate[]
   signal?: AbortSignal
@@ -365,17 +421,40 @@ export function createConsultStream(input: ConsultInput, options: StreamConsultO
                   const name = String(payload.toolName ?? chunk.toolName ?? '')
                   if (name) {
                     toolCalls.push(name)
-                    send({ type: 'tool', name, status: 'start' })
+                    const id = String(payload.toolCallId ?? chunk.toolCallId ?? `${name}-${toolCalls.length}`)
+                    send({
+                      type: 'tool',
+                      id,
+                      name,
+                      status: 'start',
+                      input: toolInputView(payload.args ?? payload.input),
+                    })
                   }
                 } else if (type === 'tool-result') {
                   const name = String(payload.toolName ?? chunk.toolName ?? '')
                   const ok = !payload.isError
                   if (!ok) toolErrors += 1
-                  send({ type: 'tool', name, status: 'done', ok })
+                  const id = String(payload.toolCallId ?? chunk.toolCallId ?? `${name}-${toolCalls.length}`)
+                  send({
+                    type: 'tool',
+                    id,
+                    name,
+                    status: 'done',
+                    ok,
+                    output: toolOutputView(payload.result ?? payload.output),
+                  })
                 } else if (type === 'tool-error') {
                   toolErrors += 1
                   const name = String(payload.toolName ?? chunk.toolName ?? '')
-                  send({ type: 'tool', name, status: 'done', ok: false })
+                  const id = String(payload.toolCallId ?? chunk.toolCallId ?? `${name}-${toolCalls.length}`)
+                  send({
+                    type: 'tool',
+                    id,
+                    name,
+                    status: 'done',
+                    ok: false,
+                    error: toolErrorView(payload),
+                  })
                 } else if (type === 'step-finish') {
                   steps += 1
                   const usage = (payload.usage ?? payload.totalUsage) as Record<string, unknown> | undefined

@@ -68,8 +68,8 @@ describe('流式 AI 会诊（NDJSON）', () => {
     const fake = fakeAgent('fake/primary', [
       { type: 'reasoning-delta', payload: { text: secret } },
       { type: 'reasoning-delta', payload: { text: secret + '继续推理' } },
-      { type: 'tool-call', payload: { toolName: 'search-classics' } },
-      { type: 'tool-result', payload: { toolName: 'search-classics', result: 'ok' } },
+      { type: 'tool-call', payload: { toolCallId: 'call-search', toolName: 'search-classics', args: { query: '用神', books: ['滴天髓'], limit: 4 } } },
+      { type: 'tool-result', payload: { toolCallId: 'call-search', toolName: 'search-classics', result: { ok: true, summary: '命中 1 条古籍原文' } } },
       { type: 'text-delta', payload: { text: '## 处境判断\n' } },
       { type: 'text-delta', payload: { text: '你真正需要权衡的是时间窗口与家庭约束。' } },
       { type: 'step-finish', payload: { usage: { totalTokens: 321 } } },
@@ -82,6 +82,9 @@ describe('流式 AI 会诊（NDJSON）', () => {
     expect(Number(thinking.at(-1)?.chars)).toBe(secret.length * 2 + 4)
     const tools = events.filter((event) => event.type === 'tool')
     expect(tools.map((event) => `${event.name}:${event.status}`)).toEqual(['search-classics:start', 'search-classics:done'])
+    expect(tools[0]?.id).toBe('call-search')
+    expect(tools[0]?.input).toEqual({ query: '用神', books: ['滴天髓'], limit: 4 })
+    expect(tools[1]?.output).toEqual({ ok: true, summary: '命中 1 条古籍原文' })
     expect(events.some((event) => event.type === 'phase' && event.phase === 'answer')).toBe(true)
     const done = events.find((event) => event.type === 'done')!
     expect(done.mode).toBe('mastra')

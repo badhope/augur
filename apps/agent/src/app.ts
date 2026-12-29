@@ -11,6 +11,7 @@ import {
 import { listConsultToolIds } from './tools.ts'
 import { getHarnessMetrics } from './metrics.ts'
 import { createConsultStream } from './stream.ts'
+import { createConsultUiResponse } from './ui-stream.ts'
 
 export const app = new Hono()
 
@@ -20,7 +21,7 @@ app.get('/health', (c) => {
   return c.json({
     ok: true,
     service: 'augur-agent',
-    version: '1.5.1',
+    version: '1.6.0',
     mode: ready ? 'mastra' : 'local',
     model: ready ? agentModelId : null,
     models,
@@ -37,7 +38,7 @@ app.get('/api/harness/metrics', (c) => {
     ok: true,
     data: {
       service: 'augur-agent',
-      version: '1.5.1',
+      version: '1.6.0',
       modelPlan: getAdvisorModelIds(),
       tools: listConsultToolIds(),
       maxSteps: resolveAgentMaxSteps(),
@@ -136,6 +137,35 @@ app.post('/api/consult/stream', async (c) => {
       'x-accel-buffering': 'no',
     },
   })
+})
+
+app.post('/api/consult/ui', async (c) => {
+  let raw: unknown
+  try {
+    raw = await c.req.json()
+  } catch {
+    return c.json({ ok: false, code: 'INVALID_JSON', message: '请求体不是合法的 JSON' }, 400)
+  }
+  const parsed = ConsultInputSchema.safeParse(raw)
+  if (!parsed.success) {
+    return c.json(
+      { ok: false, code: 'INVALID_INPUT', message: parsed.error.issues[0]?.message ?? '问题内容不完整' },
+      400,
+    )
+  }
+  const verdict = checkSafety(parsed.data.question)
+  if (isBlocking(verdict)) {
+    return c.json(
+      {
+        ok: false,
+        code: 'SAFETY_BLOCK',
+        message: verdict.message ?? '该问题不适合用术数工具回答，请先照顾好自己的现实状况。',
+        detail: { level: verdict.level },
+      },
+      422,
+    )
+  }
+  return createConsultUiResponse(parsed.data, { signal: c.req.raw.signal })
 })
 
 app.notFound((c) => c.json({ ok: false, code: 'NOT_FOUND', message: '接口不存在' }, 404))
