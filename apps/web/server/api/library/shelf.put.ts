@@ -2,15 +2,12 @@ import { LibraryShelfSchema } from '@augur/shared'
 import { getDb, libraryShelves, eq } from '@augur/db'
 import { requireUser } from '../../utils/auth'
 import { encryptJson } from '../../utils/crypto'
-import { apiFail, apiOk, readJsonBody } from '../../utils/response'
+import { apiOk, readValidatedJson } from '../../utils/response'
 
 /** 保存当前账号的云端书架（收藏 + 最近阅读进度） */
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
-  const body = await readJsonBody<unknown>(event)
-  const parsed = LibraryShelfSchema.safeParse(body)
-  if (!parsed.success) apiFail(400, 'INVALID_SHELF', parsed.error.issues[0]?.message ?? '书架数据不合法')
-  const shelf = parsed.data
+  const shelf = await readValidatedJson(event, LibraryShelfSchema, '书架数据不合法', 'INVALID_SHELF')
   const db = getDb()
   const now = new Date()
   const payloadEnc = encryptJson(shelf)

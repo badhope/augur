@@ -3,7 +3,7 @@ import { getDb, chapterAnnotations, and, eq } from '@augur/db'
 import { requireUser } from '../../../utils/auth'
 import { decryptJson, encryptJson, newId } from '../../../utils/crypto'
 import { loadChapterCanonicalText } from '../../../utils/library-reader'
-import { apiFail, apiOk, readJsonBody } from '../../../utils/response'
+import { apiFail, apiOk, readValidatedJson } from '../../../utils/response'
 
 const MAX_CHAPTER_ANNOTATIONS = 100
 
@@ -18,12 +18,11 @@ interface StoredAnnotation {
 /** 新建章节划线或笔记：服务端校验偏移与原文一致、且不与已有划线重叠 */
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
-  const body = await readJsonBody<unknown>(event)
-  const parsed = ChapterAnnotationCreateSchema.safeParse(body)
-  if (!parsed.success) {
-    apiFail(400, 'INVALID_INPUT', parsed.error.issues[0]?.message ?? '划线内容不完整')
-  }
-  const { bookId, chapterId, quote, startOffset, endOffset, note, color } = parsed.data
+  const { bookId, chapterId, quote, startOffset, endOffset, note, color } = await readValidatedJson(
+    event,
+    ChapterAnnotationCreateSchema,
+    '划线内容不完整',
+  )
   const canonical = await loadChapterCanonicalText(bookId, chapterId)
   if (canonical === null) apiFail(404, 'CHAPTER_NOT_FOUND', '书目或章节不存在')
   if (endOffset > canonical.length || canonical.slice(startOffset, endOffset) !== quote) {

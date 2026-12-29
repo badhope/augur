@@ -1,5 +1,5 @@
 import { ReadingCreateSchema } from '@augur/shared'
-import { apiFail, apiOk, readJsonBody } from '../utils/response'
+import { apiFail, apiOk, readValidatedJson } from '../utils/response'
 
 /**
  * 可选的 AI 会诊代理。
@@ -13,9 +13,7 @@ export default defineEventHandler(async (event) => {
   if (!agentUrl) {
     apiFail(503, 'AGENT_UNAVAILABLE', '尚未配置 AI 会诊服务（apps/agent），当前使用本地规则模式', { mode: 'local' })
   }
-  const body = await readJsonBody<unknown>(event)
-  const parsed = ReadingCreateSchema.safeParse(body)
-  if (!parsed.success) apiFail(400, 'INVALID_INPUT', parsed.error.issues[0]?.message ?? '问题内容不完整')
+  const data = await readValidatedJson(event, ReadingCreateSchema, '问题内容不完整')
 
   const controller = new AbortController()
   const configured = Number(process.env.AUGUR_AGENT_TIMEOUT_MS)
@@ -26,7 +24,7 @@ export default defineEventHandler(async (event) => {
     const response = await fetch(`${agentUrl}/api/consult`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(parsed.data),
+      body: JSON.stringify(data),
       signal: controller.signal,
     })
     const payload = (await response.json().catch(() => null)) as { ok?: boolean; data?: unknown; message?: string } | null

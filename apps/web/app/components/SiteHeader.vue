@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onClickOutside, onKeyStroke, useEventListener } from '@vueuse/core'
 import { NAV_GROUPS, isGroupActive, isNavItemActive } from '~/utils/navigation'
 
 const route = useRoute()
@@ -43,20 +44,17 @@ function hoverClose() {
   }
 }
 
-function onDocumentPointerDown(event: PointerEvent) {
-  if (!openGroup.value) return
-  const target = event.target as Node | null
-  if (target && headerRef.value?.contains(target)) return
-  closeGroup()
-}
-
-function onDocumentKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') closeGroup()
-}
-
 function onWindowScroll() {
   if (openGroup.value) closeGroup()
 }
+
+onClickOutside(headerRef, () => {
+  if (openGroup.value) closeGroup()
+})
+onKeyStroke('Escape', () => {
+  if (openGroup.value) closeGroup()
+})
+useEventListener(window, 'scroll', onWindowScroll, { passive: true })
 
 watch(
   () => route.fullPath,
@@ -69,15 +67,6 @@ watch(
 onMounted(() => {
   if (!user.value) refresh().catch(() => {})
   refreshLedgerReminder()
-  document.addEventListener('pointerdown', onDocumentPointerDown)
-  document.addEventListener('keydown', onDocumentKeydown)
-  window.addEventListener('scroll', onWindowScroll, { passive: true })
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onDocumentPointerDown)
-  document.removeEventListener('keydown', onDocumentKeydown)
-  window.removeEventListener('scroll', onWindowScroll)
 })
 </script>
 

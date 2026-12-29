@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useDebounceFn, useEventListener, useTimeoutFn } from '@vueuse/core'
 import escapeHtmlLib from 'escape-html'
 import escapeStringRegexp from 'escape-string-regexp'
 import {
@@ -148,16 +149,15 @@ const composerOpen = ref(false)
 const composerNote = ref('')
 const saving = ref(false)
 const toast = ref<{ type: 'success' | 'error' | 'info'; text: string } | null>(null)
-let toastTimer: ReturnType<typeof setTimeout> | null = null
-let selectionTimer: ReturnType<typeof setTimeout> | null = null
 let lastSelectionKey = ''
+const { start: startToastTimer, stop: stopToastTimer } = useTimeoutFn(() => {
+  toast.value = null
+}, 3200, { immediate: false })
 
 function showToast(text: string, type: 'success' | 'error' | 'info' = 'success') {
   toast.value = { text, type }
-  if (toastTimer) clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => {
-    toast.value = null
-  }, 3200)
+  stopToastTimer()
+  startToastTimer()
 }
 
 function pointToGlobalOffset(node: Node, offset: number): number | null {
@@ -252,12 +252,10 @@ function clearSelectionUi() {
   clearNativeSelection()
 }
 
+const captureSelectionDebounced = useDebounceFn(captureSelection, 220)
+
 function onSelectionChange() {
-  if (selectionTimer) clearTimeout(selectionTimer)
-  selectionTimer = setTimeout(() => {
-    selectionTimer = null
-    captureSelection()
-  }, 220)
+  void captureSelectionDebounced()
 }
 
 function onReaderClick(event: MouseEvent) {
@@ -584,6 +582,9 @@ watch(
   },
 )
 
+useEventListener(document, 'selectionchange', onSelectionChange)
+useEventListener(window, 'keydown', onGlobalKeydown)
+
 onMounted(() => {
   try {
     const saved = window.localStorage.getItem('augur-reader-size')
@@ -591,17 +592,13 @@ onMounted(() => {
   } catch {}
   rememberReading()
   if (queryKeyword.value) window.setTimeout(() => void scrollToMatch(0), 160)
-  document.addEventListener('selectionchange', onSelectionChange)
-  window.addEventListener('keydown', onGlobalKeydown)
   void loadAnnotations()
 })
 
 onBeforeUnmount(() => {
-  selectionTimer && clearTimeout(selectionTimer)
-  toastTimer && clearTimeout(toastTimer)
+  captureSelectionDebounced.cancel()
+  stopToastTimer()
   annotationSeq += 1
-  document.removeEventListener('selectionchange', onSelectionChange)
-  window.removeEventListener('keydown', onGlobalKeydown)
 })
 
 watch(fontSize, (value) => {

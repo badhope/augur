@@ -1,6 +1,6 @@
 # Augur 平台设计
 
-> 状态：v1.0.0 正式版（2026-12-28）· 在线入口 <https://augur.badhope.top>
+> 状态：v1.1.0 正式版（2026-12-29）· 在线入口 <https://augur.badhope.top>
 
 Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的先生各自给出本门读象，标注分歧、古籍引证与可验证断言；需要时由独立可选的 Mastra AI 会诊模块补充一段克制的整理意见。
 
@@ -18,7 +18,8 @@ Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性
 | 确定性内核 | `@augur/core` | 八字、紫微、梅花、历法、安全网关、古籍检索与盲测流程 |
 | AI 会诊 | Mastra + Hono（`apps/agent`） | 独立服务，可选配置；不承担平台职责，不依赖平台数据库 |
 | 古籍语料 | 12 部公版古籍全文（1,870,466 字） | 随静态资源发布到 `apps/web/public/corpus`，繁简归一检索与章节阅读 |
-| 前端公共工具 | `marked`、`escape-html`、`escape-string-regexp`、`posterCanvas`、`browser` | 文章 Markdown 与转义走生态包；长图 Canvas 与剪贴板/下载按站点场景统一封装 |
+| 前端公共工具 | `@vueuse/core`、`lucide-vue-next`、`lru-cache`、`sitemap`、`modern-screenshot`、`marked`、`escape-html`、`escape-string-regexp`、`browser` | 组件事件/防抖走 VueUse，图标走 Lucide，站点地图走 sitemap，服务端缓存走 lru-cache，长图用 HTML/CSS 模板 + modern-screenshot；剪贴板/下载按站点场景统一封装 |
+| API 请求校验 | h3 `readValidatedBody` + Zod `safeParse` | `server/utils/response.ts` 的 `readValidatedJson` 统一处理坏 JSON（`INVALID_BODY`）与字段校验（`INVALID_INPUT`） |
 | 3D 场景 | Three.js 0.188（按需异步分包） | 真实 PBR 观星台、物理交互、设备分档与实拍回退图 |
 
 核心原则：**确定性内核与模型层分离**。排盘、卦象、历法、安全判断和古籍检索都由代码计算；模型只做归纳与表达补充，不能改盘、不能编造引文。
@@ -31,17 +32,17 @@ Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性
 augur/
 ├─ apps/
 │  ├─ web/                     # Nuxt 4 全栈：SSR 页面、/api、Better Auth、语料阅读
-│  │  ├─ app/                  # 页面、组件、composables、utils、插件与 5 份样式
+│  │  ├─ app/                  # 页面、组件、composables、utils、插件与 6 份样式
 │  │  ├─ public/               # 古籍语料 corpus、3D 贴图/回退图、字体、OG 图
 │  │  ├─ server/               # Nitro 接口、认证、加密、缓存与安全中间件
-│  │  └─ tests/                # 111 条 Web 单测（Vitest）
+│  │  └─ tests/                # 106 条 Web 单测（Vitest）
 │  └─ agent/                   # Mastra + Hono 独立 AI 会诊服务
 ├─ packages/
 │  ├─ core/                    # 排盘 / 历法 / 安全网关 / 古籍检索 / 两师读象（221 条单测）
 │  ├─ db/                      # Drizzle schema、幂等 DDL 与管理员脚本
 │  └─ shared/                  # Zod 共享契约、领域常量、13 条知识库词条
 ├─ scripts/                    # 边界门禁、内容门禁、部署后冒烟 smoke.mjs
-├─ docs/                       # PLATFORM / PRODUCT-AUDIT / QUALITY-AUDIT / 品牌与截图素材
+├─ docs/                       # PLATFORM / PRODUCT-AUDIT / QUALITY-AUDIT / ECOSYSTEM-AUDIT / 品牌与截图素材
 ├─ CHANGELOG.md                # 版本沿革
 └─ .github/workflows/ci.yml    # CI：npm ci + npm run check
 ```
@@ -85,12 +86,12 @@ augur/
 
 ## 5. 视觉、3D 与性能
 
-- **唯一主题「玄穹观星台」暗夜**：`main.css` 提供基础变量与 `@font-face`（本地楷体 `augur-kai.woff2`，`font-display: swap`），`day.css` 保留页面与组件排版，`nav.css` 负责多级导航/抽屉/速查，`theme-dark.css` 提供暗夜底座，`xuanqiong.css` 叠加鎏金/朱砂/青玉 token 与首页响应式。5 份 CSS 由 Vite 合并压缩为单一入口，构建期预压缩 br/gzip。
+- **唯一主题「玄穹观星台」暗夜**：`main.css` 提供基础变量与 `@font-face`（本地楷体 `augur-kai.woff2`，`font-display: swap`），`day.css` 保留页面与组件排版，`nav.css` 负责多级导航/抽屉/速查，`theme-dark.css` 提供暗夜底座，`xuanqiong.css` 叠加鎏金/朱砂/青玉 token 与首页响应式，`poster-doc.css` 仅服务离屏长图模板。6 份 CSS 由 Vite 合并压缩为单一入口，构建期预压缩 br/gzip。
 - **首页主视觉**：`HeroCosmos.vue` 挂载后立即异步加载 `HeroCosmos3D.vue`（Three.js 分包），就绪前只显示玄夜星穹 CSS 底，无旧海报、无新旧交叉淡入。
 - **3D 内容**：7 层古铜铭文环带、八卦纹、青玉灵气带、日冕射线与太极日食核心、观星台/双阁/暖光窗、旋涡星系/云海/星河/亮星与星座连线；首帧后异步升级 6 张 2048px 古铜/青石 PBR 贴图与 2048×1024 星云全景（PMREM 环境反射，失败保留程序化底纹）；悬灯单摆、中心引力微粒、灵气带行波、偶发流星、弹簧阻尼相机/环组、拖拽观星与点击「星盘共鸣」。
 - **设备分档与降级**：`utils/heroQuality.ts` 按 `saveData`、`deviceMemory`、`hardwareConcurrency` 与触屏小屏选择 `high`/`lite`；轻量档使用低面数几何、半分辨率程序化贴图/星云、1x DPR、约 30fps、不加载高清贴图/PMREM；高画质档由帧率探针在 30 帧窗口平均 > 38ms 时自动运行期降档；`prefers-reduced-motion` 最优先回退实拍图（AVIF/WebP 两档）；上下文丢失/无 WebGL 同样回退。
 - **全站交互**：`CelestialBackdrop.vue` 提供星图与流星；`cosmic-effects.client.ts` 负责卡片 3D 倾斜与滚动显现（触屏与减少动态偏好关闭）。
-- **缓存**：公共内容页使用 Nitro SWR；公共只读接口带显式 HTTP `cache-control`；`/api/stats`、`/api/today`、`/api/masters` 用 `ttlCache`；`/api/library/search` 用有界 LRU TTL + 单飞缓存（60s、200 词），同一查询并发只扫描一次 187 万字语料；`/_nuxt/**` 1 年 immutable，`/images/**` 7 天，`/fonts/**` 30 天。
+- **缓存**：公共内容页使用 Nitro SWR；公共只读接口带显式 HTTP `cache-control`；`/api/stats`、`/api/today`、`/api/masters` 用 `ttlCache`；`/api/library/search` 用 `lru-cache` 有界 LRU TTL + `inflight` 单飞缓存（60s、200 词），同一查询并发只扫描一次 187 万字语料；`/_nuxt/**` 1 年 immutable，`/images/**` 7 天，`/fonts/**` 30 天。
 - **启动性能**：Nitro 启动后后台预热 Better Auth 模块图，首访不再被 6–8 秒模块加载阻塞；SQLite 开启 WAL 与 `busy_timeout=5000`。
 
 ---
@@ -128,7 +129,7 @@ HTTP：`GET /health`（版本、模式、模型候选、工具、步数）、`GE
 ## 8. 站点发现与 SEO
 
 - 全站默认 canonical、`og:site_name`、`og:locale`、`og:type`、`og:url`、`og:image`（`/images/og-cover.jpg`，1200×630）、`og:image:width/height/alt`、`og:description` 与 `twitter:card=summary_large_image`；规范域名取自 `NUXT_PUBLIC_SITE_URL`。
-- `/robots.txt` 禁止抓取 `/api/`、`/admin`、`/me`、`/ledger`、`/login`、`/library/notes`、`/reading/`、`/s/` 并声明 sitemap；`/sitemap.xml` 动态覆盖静态入口、已发布文章、12 部典籍与全部章节、13 条知识词条。
+- `/robots.txt` 禁止抓取 `/api/`、`/admin`、`/me`、`/ledger`、`/login`、`/library/notes`、`/reading/`、`/s/` 并声明 sitemap；`/sitemap.xml` 由 `sitemap` 流式生成，覆盖静态入口、已发布文章、12 部典籍与全部章节、13 条知识词条。
 - 不存在的文章、报告、书目、章节、知识词条均返回真实 404 状态；错误页带 `noindex`；私密页面额外设置 `noindex`。
 
 ---
@@ -138,7 +139,7 @@ HTTP：`GET /health`（版本、模式、模型候选、工具、步数）、`GE
 ```bash
 npm run typecheck        # core / shared / db / agent / web 全部类型检查
 npm run check:boundaries # 客户端越权、机器人渠道、密钥、安全网关、版本号与文档版本一致性
-npm run test             # core 221 + web 111 + agent 26 = 358 条单测
+npm run test             # core 221 + web 106 + agent 26 = 353 条单测
 npm run check:content    # 文章字数、结构、引用与禁用词门禁
 npm run build            # 构建 Web 与 Agent
 npm run check            # 以上全部串行执行，CI 必需检查

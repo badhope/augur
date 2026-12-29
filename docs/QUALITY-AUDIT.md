@@ -1,6 +1,6 @@
-# Augur 全仓质量审计（v0.16.0 → v1.0.0）
+# Augur 全仓质量审计（v0.16.0 → v1.1.0）
 
-> 审计日期：2026-12-28 · 对应版本：v1.0.0 正式版 · 正式入口 https://augur.badhope.top
+> 审计日期：2026-12-28（v1.0.0 收尾）/ 2026-12-29（v1.1.0 生态替换，见第 7 节）· 正式入口 https://augur.badhope.top
 
 v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、有没有该合并/调整/补充、手写轮子能否换成成熟生态、真实点击下有没有问题」四个问题，从仓库到线上做一次全链路体检。结论先行：**主闭环健康，没有发现权限绕过或数据泄露；修复 2 个真实边界 bug、3 处服务端效率/口径问题、1 处首页假数据兜底、1 处非交互空按钮可访问性问题，并把 Markdown、HTML/正则转义、Canvas 公共能力与浏览器下载/剪贴板替换为生态包或统一工具。** v1.0.0 在此基础上完成文档收口、仓库清理、页面文案/锚点修复、检索缓存、SEO/安全头、书架竞态修复与部署后冒烟脚本。
 
@@ -129,3 +129,29 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 - 真实点击交互（17 项）：全部通过，包括首页→问事→报告→追问→长图、排盘四页签、摇签、典籍检索、⌘K 速查、文章 Markdown、章节划线定位、笔记编辑/长图/Markdown 下载、个人数据导出（含 `chapterTitle`）、普通用户 `/admin` 权限空态、移动端抽屉。
 - 新增复验：`/about#boundary`、`/about#privacy`、`/about#tech` 锚点存在并滚动到位；首页 HTML 含唯一 `og:image` / `twitter:image` 且指向 `/images/og-cover.jpg`；错误页 `noindex`；响应头含 COOP/CORP 与 HTTPS HSTS；`/api/library/search` 重复查询命中源站缓存；`npm run smoke` 本地与线上全部通过。
 - 线上：`https://augur.badhope.top/api/health` 与源站 Agent `/health` 均为 `1.0.0`；首页 3D 正常、文章 Markdown 渲染正常、404 真实返回、0 控制台错误、0 横向溢出。
+## 7. v1.1.0 全模块生态替换复验（2026-12-29）
+
+> 本节记录 v1.1.0 生态替换后的复验结果；逐模块替换/保留矩阵见 [`docs/ECOSYSTEM-AUDIT.md`](./ECOSYSTEM-AUDIT.md)。
+
+### 7.1 本轮替换
+
+| 模块 | 原手写实现 | 替换为 | 关键验证 |
+| --- | --- | --- | --- |
+| 图标 | `AugurIcon.vue` 131 行手写 path | `lucide-vue-next@^0.577.0` | 首页 28 个 `svg.tj-icon.lucide` 全部渲染，未知图标回退 `CircleHelp` |
+| 站点地图 | `sitemap.xml.ts` 手写 XML | `sitemap@^8.0.3` | smoke 检查 `urlset` 闭合、条目 ≥ 20、文章/章节 URL |
+| 服务端缓存 | `cache.ts` 手写 Map TTL/LRU | `lru-cache@^11.6.8` + 极小 `inflight` 单飞 | `cache.test.ts` 全过；检索缓存命中与失败不缓存行为不变 |
+| API 校验 | 手写 `readJsonBody` + 逐路由 `safeParse` | h3 `readValidatedBody` + Zod `readValidatedJson` | 17 个路由切换；坏 JSON 400 `INVALID_BODY`，非法主题 400 `INVALID_INPUT`，空体 200 |
+| 组件交互 | 6 处手写监听/防抖/超时 | `@vueuse/core@^15.1.0` | Header 下拉点击外部/Esc、速查 `⌘K` 输入「用神」得到 6 条摘录并 Esc 关闭、移动抽屉 Esc、笔记 URL 450ms 同步 `?q=`，0 console error |
+| 长图导出 | `reportPoster.ts` Canvas、`notesPoster.ts`、`posterCanvas.ts` 共 1,457 行 | `ReportPosterDocument.vue` + `NotesPosterDocument.vue` + `poster-doc.css` + `posterCapture.ts` + `modern-screenshot@^4.7.0` | 报告长图 1080×3996 px、笔记长图 1080×1463 px；预览、下载、Esc 关闭正常；脱敏白名单与「最多 12 条 / 4 行」规则保持 |
+
+### 7.2 质量门禁与冒烟
+
+- `npm run check`：typecheck（core / shared / db / agent / web）、边界门禁、内容门禁（7 篇文章）全部通过；单测 **353 条**（core 221 / web 106 / agent 26）。Web 单测净减 5 条：删除纯 Canvas 几何/换行测试（`poster-canvas.test.ts` 3 条 + `reportPoster` 换行 2 条），保留模型脱敏/引文去重/清理断言。
+- `npm run smoke`：**10 项通过**（v1.1.0），新增「API 请求校验返回清晰错误码」与 sitemap 闭合/条目数检查。
+- 本地构建：Web client 约 1.73MB / 514KB gzip，Server 约 675KB；`modern-screenshot` 动态 import 不进入首屏公共块。
+
+### 7.3 浏览器实测与取舍
+
+- 交互脚本（Playwright Chromium）：Header 下拉打开/点外部关闭/Esc 关闭；`Ctrl+K` 打开速查输入「用神」700ms 后 6 条典籍全文摘录；移动端 390×844 抽屉打开/Esc 关闭；笔记页搜索 450ms 后 URL 变为 `?q=%E7%B4%A0%E9%97%AE`；报告长图生成后 Esc 关闭；全程 0 pageerror / 0 console error。
+- 长图性能：本地无头浏览器实测报告长图生成约 10s、笔记长图约 5–12s，`modern-screenshot` debug 显示主要耗时在 `canvas to blob`（1080×3996 PNG 编码约 7.2s），DOM 克隆约 0.2s；按钮已有禁用与「正在生成长图…」提示。相较旧 Canvas 方案，牺牲部分生成速度换掉 1,400 余行手写绘图/字体测量代码；如后续需要更快导出，可考虑改为 JPEG 或引入 worker 导出，本轮保持 PNG 交付不变。
+- 已知边界：`poster-doc.css` 作为第 6 份全局 CSS 引入，但所有选择器都限定在 `.poster-doc` / `.poster-capture-host` 下，不影响站内页面；离屏长图模板仅在点击生成时挂载，Vue 在截图完成后立即卸载。

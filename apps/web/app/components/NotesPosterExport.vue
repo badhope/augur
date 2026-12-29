@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import { onKeyStroke } from '@vueuse/core'
 import type { NotesBookGroup } from '~/utils/libraryNotes'
 import {
   NOTES_POSTER_MAX_LINES,
   buildNotesPosterModel,
   notesPosterFilename,
+  type NotesPosterModel,
 } from '~/utils/notesExport'
-import { renderNotesPoster } from '~/utils/notesPoster'
+import { capturePosterElement, type RenderedPoster } from '~/utils/posterCapture'
 
 const props = defineProps<{
   groups: NotesBookGroup[]
@@ -13,14 +15,9 @@ const props = defineProps<{
 
 const busy = ref(false)
 const error = ref('')
-const poster = ref<{
-  blob: Blob
-  width: number
-  height: number
-  url: string
-  filename: string
-  summary: string
-} | null>(null)
+const captureModel = ref<NotesPosterModel | null>(null)
+const captureEl = ref<HTMLElement | null>(null)
+const poster = ref<(RenderedPoster & { url: string; filename: string; summary: string }) | null>(null)
 const downloaded = ref(false)
 
 const hasNotes = computed(() => props.groups.some((group) => group.items.length > 0))
@@ -39,7 +36,10 @@ async function generatePoster() {
       origin: window.location.origin,
       exportedAt: now,
     })
-    const rendered = await renderNotesPoster(model)
+    captureModel.value = model
+    await nextTick()
+    if (!captureEl.value) throw new Error('长图模板未就绪，请稍后再试')
+    const rendered = await capturePosterElement(captureEl.value)
     releaseUrl()
     poster.value = {
       ...rendered,
@@ -51,6 +51,7 @@ async function generatePoster() {
   } catch (err) {
     error.value = err instanceof Error ? err.message : '生成长图失败，请稍后再试'
   } finally {
+    captureModel.value = null
     busy.value = false
   }
 }
@@ -61,15 +62,10 @@ function closePoster() {
   downloaded.value = false
 }
 
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && poster.value) closePoster()
-}
-
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKeydown)
-  releaseUrl()
+onKeyStroke('Escape', () => {
+  if (poster.value) closePoster()
 })
+onBeforeUnmount(releaseUrl)
 </script>
 
 <template>
@@ -83,6 +79,12 @@ onBeforeUnmount(() => {
     {{ busy ? '正在生成长图…' : '生成笔记长图' }}
   </button>
   <span v-if="error" class="status-message error no-print poster-export-error" role="alert">{{ error }}</span>
+
+  <div v-if="captureModel" class="poster-capture-host" aria-hidden="true">
+    <div ref="captureEl">
+      <NotesPosterDocument :model="captureModel" />
+    </div>
+  </div>
 
   <Teleport to="body">
     <div

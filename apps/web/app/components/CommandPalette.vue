@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useDebounceFn, useEventListener } from '@vueuse/core'
 import { KNOWLEDGE_ENTRIES, getKnowledgeCategory } from '@augur/shared'
 import type { ComponentPublicInstance } from 'vue'
 import { isAdminUser } from '~/composables/useCurrentUser'
@@ -72,10 +73,10 @@ const itemRefs = new Map<number, HTMLElement>()
 let indexLoaded = false
 let previousOverflow = ''
 let lastFocused: HTMLElement | null = null
-let corpusTimer: ReturnType<typeof setTimeout> | null = null
 let corpusController: AbortController | null = null
 let corpusSeq = 0
 const CORPUS_LIMIT = 6
+const debouncedCorpusSearch = useDebounceFn((clean: string, seq: number) => runCorpusSearch(clean, seq), 220)
 
 const QUICK_QUERIES = ['用神', '体用', '四化', '三命通会', '问事技巧']
 
@@ -250,10 +251,7 @@ const sections = computed<PaletteSection[]>(() => {
 
 function resetCorpus() {
   corpusSeq += 1
-  if (corpusTimer) {
-    clearTimeout(corpusTimer)
-    corpusTimer = null
-  }
+  debouncedCorpusSearch.cancel()
   corpusController?.abort()
   corpusController = null
   corpusHits.value = []
@@ -288,10 +286,7 @@ async function runCorpusSearch(clean: string, seq: number) {
 
 function scheduleCorpusSearch(raw: string) {
   const clean = raw.trim()
-  if (corpusTimer) {
-    clearTimeout(corpusTimer)
-    corpusTimer = null
-  }
+  debouncedCorpusSearch.cancel()
   if (clean.length < 2) {
     resetCorpus()
     return
@@ -302,10 +297,7 @@ function scheduleCorpusSearch(raw: string) {
   const seq = corpusSeq
   corpusError.value = ''
   corpusLoading.value = true
-  corpusTimer = setTimeout(() => {
-    corpusTimer = null
-    void runCorpusSearch(clean, seq)
-  }, 220)
+  void debouncedCorpusSearch(clean, seq)
 }
 
 const indexedSections = computed(() => {
@@ -481,9 +473,8 @@ watch(
   },
 )
 
-onMounted(() => document.addEventListener('keydown', onGlobalKeydown))
+useEventListener(document, 'keydown', onGlobalKeydown)
 onBeforeUnmount(() => {
-  document.removeEventListener('keydown', onGlobalKeydown)
   resetCorpus()
   if (typeof document !== 'undefined') document.body.style.overflow = previousOverflow
 })

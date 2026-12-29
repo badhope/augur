@@ -1,0 +1,821 @@
+/* ==========================================================================
+   Augur · 离屏长图模板（报告分享长图 / 笔记摘录长图）
+   布局由 HTML/CSS 完成，导出由 modern-screenshot 完成；仅用于生成 PNG 预览与下载。
+   ========================================================================== */
+
+.poster-capture-host {
+  position: fixed;
+  top: 0;
+  left: -20000px;
+  width: 1080px;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.poster-doc {
+  position: relative;
+  width: 1080px;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 64px 72px 56px;
+  color: #e9dfce;
+  font-family: 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  line-height: 1.5;
+  background:
+    radial-gradient(circle at 88% 4%, rgba(226, 91, 63, 0.18), transparent 30%),
+    radial-gradient(circle at 8% 96%, rgba(95, 227, 196, 0.12), transparent 34%),
+    linear-gradient(160deg, #070b18 0%, #0a1024 48%, #070a16 100%);
+}
+
+.poster-doc *,
+.poster-doc *::before,
+.poster-doc *::after {
+  box-sizing: border-box;
+}
+
+.poster-doc p,
+.poster-doc h1,
+.poster-doc h2,
+.poster-doc h3 {
+  margin: 0;
+}
+
+.p-poster-stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 18%, rgba(248, 239, 226, 0.55), transparent),
+    radial-gradient(1px 1px at 32% 8%, rgba(248, 239, 226, 0.4), transparent),
+    radial-gradient(1.2px 1.2px at 56% 22%, rgba(248, 239, 226, 0.32), transparent),
+    radial-gradient(1.6px 1.6px at 82% 14%, rgba(255, 227, 173, 0.5), transparent),
+    radial-gradient(1px 1px at 93% 42%, rgba(248, 239, 226, 0.38), transparent),
+    radial-gradient(1.2px 1.2px at 24% 54%, rgba(248, 239, 226, 0.25), transparent),
+    radial-gradient(1px 1px at 70% 64%, rgba(248, 239, 226, 0.28), transparent),
+    radial-gradient(1.5px 1.5px at 42% 86%, rgba(255, 227, 173, 0.32), transparent),
+    radial-gradient(1px 1px at 88% 78%, rgba(248, 239, 226, 0.3), transparent);
+  opacity: 0.85;
+}
+
+.p-report-sun {
+  position: absolute;
+  top: -210px;
+  right: -170px;
+  width: 570px;
+  height: 570px;
+  border-radius: 50%;
+  border: 1px solid rgba(216, 179, 107, 0.24);
+  box-shadow: 0 0 0 42px rgba(216, 179, 107, 0.05), 0 0 0 96px rgba(216, 179, 107, 0.03);
+  pointer-events: none;
+}
+
+.p-report-sun::before,
+.p-report-sun::after {
+  content: '';
+  position: absolute;
+  inset: 72px;
+  border-radius: 50%;
+  border: 1px dashed rgba(216, 179, 107, 0.28);
+}
+
+.p-report-sun::after {
+  inset: 156px;
+  border-style: solid;
+  border-color: rgba(226, 91, 63, 0.24);
+}
+
+.p-content {
+  position: relative;
+  z-index: 1;
+}
+
+.p-doc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.p-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.p-seal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 149, 120, 0.6);
+  background: #b93d2d;
+  color: #fff3e2;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.p-brand-name {
+  display: block;
+  color: #f8efe2;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 6px;
+  line-height: 1.1;
+}
+
+.p-brand-sub {
+  display: block;
+  margin-top: 5px;
+  color: #a9a698;
+  font-size: 14px;
+  letter-spacing: 5px;
+}
+
+.p-head-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 20px;
+  border: 1px solid rgba(216, 179, 107, 0.42);
+  border-radius: 999px;
+  background: rgba(8, 13, 27, 0.55);
+  color: #ecd3a1;
+  font-size: 18px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.p-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 58px;
+}
+
+.p-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 16px;
+  border: 1px solid rgba(216, 179, 107, 0.32);
+  border-radius: 999px;
+  background: rgba(216, 179, 107, 0.08);
+  color: #ecd3a1;
+  font-size: 19px;
+}
+
+.p-tag.is-red {
+  border-color: rgba(226, 91, 63, 0.5);
+  background: rgba(226, 91, 63, 0.14);
+  color: #ffb49d;
+}
+
+.p-tag.is-jade {
+  border-color: rgba(127, 214, 194, 0.45);
+  background: rgba(127, 214, 194, 0.1);
+  color: #9be5d5;
+}
+
+.p-report-title {
+  margin-top: 24px !important;
+  color: #fbf1df;
+  font-family: 'Augur Kai', 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Noto Serif SC', serif;
+  font-size: 56px;
+  font-weight: 400;
+  letter-spacing: 2px;
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+}
+
+.p-meta-line {
+  margin-top: 20px;
+  color: #a9a698;
+  font-size: 21px;
+  line-height: 1.6;
+}
+
+.p-notice-line {
+  margin-top: 10px;
+  color: #f0c47e;
+  font-size: 20px;
+  line-height: 1.6;
+}
+
+/* 标题区与段落 */
+.p-section {
+  margin-top: 54px;
+}
+
+.p-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+
+.p-section-no {
+  color: #d8b36b;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 25px;
+  letter-spacing: 1px;
+}
+
+.p-section-title {
+  color: #ecd3a1;
+  font-family: 'Augur Kai', 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Noto Serif SC', serif;
+  font-size: 35px;
+  font-weight: 400;
+  letter-spacing: 3px;
+}
+
+.p-section-sub {
+  margin-bottom: 22px;
+  color: #8f93a6;
+  font-size: 20px;
+  line-height: 1.6;
+}
+
+/* 盘面速览 */
+.p-fact-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 20px 24px;
+  border: 1px solid rgba(216, 179, 107, 0.22);
+  border-radius: 18px;
+  background: rgba(12, 20, 40, 0.78);
+}
+
+.p-fact-card + .p-fact-card {
+  margin-top: 14px;
+}
+
+.p-fact-label {
+  flex: none;
+  padding: 6px 14px;
+  border: 1px solid rgba(216, 179, 107, 0.38);
+  border-radius: 10px;
+  background: rgba(216, 179, 107, 0.1);
+  color: #ecd3a1;
+  font-size: 19px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.p-fact-text {
+  color: #f0e7d8;
+  font-size: 24px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+/* 两师会诊 */
+.p-master-card {
+  position: relative;
+  overflow: hidden;
+  padding: 32px 34px 30px 38px;
+  border: 1px solid rgba(216, 179, 107, 0.24);
+  border-radius: 24px;
+  background: rgba(12, 20, 40, 0.78);
+}
+
+.p-master-card + .p-master-card {
+  margin-top: 20px;
+}
+
+.p-master-bar {
+  position: absolute;
+  top: 26px;
+  bottom: 26px;
+  left: 0;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: #d8b36b;
+}
+
+.p-master-ziping .p-master-bar {
+  background: #e2a576;
+}
+
+.p-master-meihua .p-master-bar {
+  background: #7fd6c2;
+}
+
+.p-master-ziwei .p-master-bar {
+  background: #b9a6e0;
+}
+
+.p-master-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.p-master-id {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.p-master-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  border: 1.5px solid rgba(216, 179, 107, 0.5);
+  border-radius: 14px;
+  background: rgba(216, 179, 107, 0.08);
+  color: #ecd3a1;
+  font-family: 'Augur Kai', 'Songti SC', 'STSong', serif;
+  font-size: 27px;
+  line-height: 1;
+}
+
+.p-master-name {
+  color: #f8efe2;
+  font-family: 'Augur Kai', 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  font-size: 31px;
+  line-height: 1.2;
+}
+
+.p-master-school {
+  margin-top: 4px;
+  color: #a9a698;
+  font-size: 19px;
+}
+
+.p-master-badge {
+  flex: none;
+  padding: 6px 14px;
+  border: 1px solid rgba(216, 179, 107, 0.3);
+  border-radius: 999px;
+  color: #d8b36b;
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+.p-fallback {
+  margin-top: 18px;
+  padding: 12px 18px;
+  border: 1px solid rgba(240, 196, 126, 0.28);
+  border-radius: 12px;
+  background: rgba(240, 196, 126, 0.07);
+  color: #f0c47e;
+  font-size: 21px;
+  line-height: 1.55;
+}
+
+.p-sub-label {
+  margin-top: 24px;
+  margin-bottom: 8px !important;
+  color: #d8b36b;
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: 3px;
+}
+
+.p-body-p {
+  color: #f0e7d8;
+  font-size: 25px;
+  line-height: 1.72;
+  overflow-wrap: anywhere;
+}
+
+.p-body-p + .p-body-p {
+  margin-top: 10px !important;
+}
+
+.p-advice-box {
+  margin-top: 22px;
+  padding: 18px 22px 20px;
+  border: 1px solid rgba(127, 214, 194, 0.26);
+  border-radius: 16px;
+  background: rgba(127, 214, 194, 0.07);
+}
+
+.p-advice-label {
+  margin-bottom: 7px !important;
+  color: #7fd6c2;
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: 2px;
+}
+
+.p-advice-box .p-body-p {
+  font-size: 23px;
+  line-height: 1.68;
+}
+
+/* 可验证断言 */
+.p-claim-card {
+  padding: 20px 24px 22px;
+  border: 1px solid rgba(216, 179, 107, 0.22);
+  border-radius: 18px;
+  background: rgba(12, 20, 40, 0.78);
+}
+
+.p-claim-card + .p-claim-card {
+  margin-top: 14px;
+}
+
+.p-claim-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.p-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 14px;
+  border: 1px solid rgba(216, 179, 107, 0.4);
+  border-radius: 999px;
+  background: rgba(216, 179, 107, 0.08);
+  color: #ecd3a1;
+  font-size: 18px;
+}
+
+.p-status-pill.is-hit {
+  border-color: rgba(127, 214, 194, 0.5);
+  background: rgba(127, 214, 194, 0.1);
+  color: #9be5d5;
+}
+
+.p-status-pill.is-miss {
+  border-color: rgba(226, 91, 63, 0.5);
+  background: rgba(226, 91, 63, 0.12);
+  color: #ffb49d;
+}
+
+.p-claim-meta {
+  color: #8f93a6;
+  font-size: 18px;
+  text-align: right;
+}
+
+.p-claim-text {
+  margin-top: 11px !important;
+  color: #f0e7d8;
+  font-size: 24px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* 古籍引文 */
+.p-cite-card {
+  padding: 18px 24px 20px;
+  border: 1px solid rgba(216, 179, 107, 0.22);
+  border-radius: 16px;
+  background: rgba(12, 20, 40, 0.78);
+}
+
+.p-cite-card + .p-cite-card {
+  margin-top: 13px;
+}
+
+.p-cite-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.p-cite-book {
+  color: #ecd3a1;
+  font-size: 21px;
+}
+
+.p-cite-meta {
+  flex: none;
+  color: #8f93a6;
+  font-size: 17px;
+}
+
+.p-cite-text {
+  margin-top: 8px !important;
+  color: #f0e7d8;
+  font-size: 24px;
+  line-height: 1.62;
+  overflow-wrap: anywhere;
+}
+
+/* 页脚 */
+.p-footer {
+  margin-top: 46px;
+  padding-top: 28px;
+  border-top: 1px solid rgba(216, 179, 107, 0.22);
+  text-align: center;
+}
+
+.p-footer-tagline {
+  color: #f2d8a6;
+  font-family: 'Augur Kai', 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  font-size: 31px;
+  letter-spacing: 2px;
+}
+
+.p-footer-brand {
+  margin-top: 10px !important;
+  color: #ecd3a1;
+  font-size: 19px;
+  letter-spacing: 3px;
+}
+
+.p-footer-line {
+  margin-top: 8px !important;
+  color: #a9a698;
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.p-footer-link {
+  color: #7fd6c2;
+}
+
+.p-footer-note {
+  margin-top: 10px !important;
+  color: rgba(226, 214, 191, 0.55);
+  font-size: 17px;
+}
+
+/* ==========================================================================
+   笔记摘录长图
+   ========================================================================== */
+
+.p-notes-doc {
+  padding: 70px 72px 56px;
+  background:
+    radial-gradient(circle at 86% 6%, rgba(226, 91, 63, 0.2), transparent 30%),
+    radial-gradient(circle at 10% 38%, rgba(95, 227, 196, 0.1), transparent 26%),
+    radial-gradient(circle at 8% 94%, rgba(95, 227, 196, 0.1), transparent 30%),
+    linear-gradient(165deg, #070b18 0%, #0a1024 50%, #070a16 100%);
+}
+
+.p-notes-orbit {
+  position: absolute;
+  top: -190px;
+  right: -130px;
+  width: 520px;
+  height: 520px;
+  border-radius: 50%;
+  border: 1px solid rgba(216, 179, 107, 0.16);
+  pointer-events: none;
+}
+
+.p-notes-orbit::before,
+.p-notes-orbit::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(216, 179, 107, 0.12);
+}
+
+.p-notes-orbit::before {
+  inset: 62px;
+}
+
+.p-notes-orbit::after {
+  inset: 144px;
+  border-color: rgba(226, 91, 63, 0.16);
+}
+
+.p-notes-date {
+  color: #a9a698;
+  font-size: 20px;
+  letter-spacing: 1px;
+}
+
+.p-notes-title {
+  margin-top: 38px !important;
+  color: #f6e7c8;
+  font-family: 'Augur Kai', 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Noto Serif SC', serif;
+  font-size: 82px;
+  font-weight: 400;
+  letter-spacing: 8px;
+  line-height: 1.15;
+}
+
+.p-notes-sub {
+  margin-top: 12px !important;
+  color: #a9a698;
+  font-size: 26px;
+  letter-spacing: 1px;
+}
+
+.p-notes-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 30px;
+  padding-bottom: 26px;
+  border-bottom: 1px solid rgba(216, 179, 107, 0.22);
+}
+
+.p-notes-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.p-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 17px;
+  border: 1px solid rgba(216, 179, 107, 0.38);
+  border-radius: 999px;
+  background: rgba(216, 179, 107, 0.07);
+  color: #ecd3a1;
+  font-size: 19px;
+}
+
+.p-notes-counts {
+  flex: none;
+  color: #a9a698;
+  font-size: 20px;
+}
+
+.p-book-group {
+  margin-top: 40px;
+}
+
+.p-book-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+
+.p-book-title {
+  color: #ecd3a1;
+  font-family: 'Augur Kai', 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Noto Serif SC', serif;
+  font-size: 42px;
+  font-weight: 400;
+  letter-spacing: 3px;
+}
+
+.p-book-meta {
+  flex: none;
+  color: #a9a698;
+  font-size: 22px;
+}
+
+.p-note-card {
+  position: relative;
+  overflow: hidden;
+  padding: 26px 30px 22px 34px;
+  border: 1px solid rgba(216, 179, 107, 0.22);
+  border-radius: 20px;
+  background: rgba(12, 20, 40, 0.78);
+}
+
+.p-note-card + .p-note-card {
+  margin-top: 18px;
+}
+
+.p-note-bar {
+  position: absolute;
+  top: 22px;
+  bottom: 22px;
+  left: 0;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: #d8b36b;
+}
+
+.p-note-jade .p-note-bar {
+  background: #7fd6c2;
+}
+
+.p-note-cinnabar .p-note-bar {
+  background: #e25b3f;
+}
+
+.p-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.p-note-chapter {
+  color: #f2e7d3;
+  font-family: 'Augur Kai', 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  font-size: 27px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.p-note-pill {
+  flex: none;
+  padding: 4px 14px;
+  border: 1px solid rgba(216, 179, 107, 0.42);
+  border-radius: 999px;
+  color: #ecd3a1;
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+.p-note-jade .p-note-pill {
+  border-color: rgba(127, 214, 194, 0.48);
+  background: rgba(127, 214, 194, 0.07);
+  color: #9be5d5;
+}
+
+.p-note-cinnabar .p-note-pill {
+  border-color: rgba(226, 91, 63, 0.52);
+  background: rgba(226, 91, 63, 0.08);
+  color: #ffb49d;
+}
+
+.p-note-quote {
+  margin-top: 16px !important;
+  padding: 14px 20px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+  border-left: 3px solid #d8b36b;
+  color: #f4ecde;
+  font-family: 'Augur Kai', 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  font-size: 30px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.p-note-jade .p-note-quote {
+  border-left-color: #7fd6c2;
+}
+
+.p-note-cinnabar .p-note-quote {
+  border-left-color: #e25b3f;
+}
+
+.p-note-label {
+  margin-top: 16px !important;
+  color: #a9a698;
+  font-size: 19px;
+  letter-spacing: 2px;
+}
+
+.p-note-text {
+  margin-top: 4px !important;
+  color: #e9dfce;
+  font-size: 23px;
+  line-height: 1.58;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.p-note-text.is-empty {
+  color: #8f93a6;
+  font-style: normal;
+}
+
+.p-note-date {
+  margin-top: 14px !important;
+  color: #8f93a6;
+  font-size: 17px;
+  text-align: right;
+}
+
+.p-notes-footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 42px;
+  padding-top: 24px;
+  border-top: 1px solid rgba(216, 179, 107, 0.22);
+}
+
+.p-notes-footer p {
+  color: #a9a698;
+  font-size: 19px;
+  line-height: 1.65;
+}
+
+.p-notes-footer .p-notes-origin {
+  color: #ecd3a1;
+  font-size: 20px;
+  letter-spacing: 1px;
+}
+
+.p-notes-footer-right {
+  flex: none;
+  text-align: right;
+}

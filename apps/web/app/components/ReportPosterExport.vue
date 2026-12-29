@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { onKeyStroke } from '@vueuse/core'
 import {
   buildReportPosterModel,
-  renderReportPoster,
   type PosterReadingInput,
-  type RenderedPoster,
+  type ReportPosterModel,
 } from '~/utils/reportPoster'
+import { capturePosterElement, type RenderedPoster } from '~/utils/posterCapture'
 
 const props = defineProps<{
   reading: PosterReadingInput | null
@@ -13,6 +14,8 @@ const props = defineProps<{
 
 const busy = ref(false)
 const error = ref('')
+const captureModel = ref<ReportPosterModel | null>(null)
+const captureEl = ref<HTMLElement | null>(null)
 const poster = ref<(RenderedPoster & { url: string; filename: string }) | null>(null)
 const downloaded = ref(false)
 
@@ -26,7 +29,10 @@ async function generatePoster() {
   error.value = ''
   try {
     const model = buildReportPosterModel(props.reading)
-    const rendered = await renderReportPoster(model)
+    captureModel.value = model
+    await nextTick()
+    if (!captureEl.value) throw new Error('长图模板未就绪，请稍后再试')
+    const rendered = await capturePosterElement(captureEl.value)
     releaseUrl()
     const safeId = (props.filename ?? 'report').replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 48)
     poster.value = {
@@ -38,6 +44,7 @@ async function generatePoster() {
   } catch (err) {
     error.value = err instanceof Error ? err.message : '生成长图失败，请稍后再试'
   } finally {
+    captureModel.value = null
     busy.value = false
   }
 }
@@ -48,15 +55,10 @@ function closePoster() {
   downloaded.value = false
 }
 
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && poster.value) closePoster()
-}
-
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKeydown)
-  releaseUrl()
+onKeyStroke('Escape', () => {
+  if (poster.value) closePoster()
 })
+onBeforeUnmount(releaseUrl)
 </script>
 
 <template>
@@ -64,6 +66,12 @@ onBeforeUnmount(() => {
     {{ busy ? '正在生成长图…' : '生成分享长图' }}
   </button>
   <span v-if="error" class="status-message error no-print poster-export-error" role="alert">{{ error }}</span>
+
+  <div v-if="captureModel" class="poster-capture-host" aria-hidden="true">
+    <div ref="captureEl">
+      <ReportPosterDocument :model="captureModel" />
+    </div>
+  </div>
 
   <Teleport to="body">
     <div v-if="poster" class="poster-modal" role="dialog" aria-modal="true" aria-label="报告长图预览" @click.self="closePoster">
