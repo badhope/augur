@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useEventListener } from '@vueuse/core'
 import { isAdminUser } from '~/composables/useCurrentUser'
 import { NAV_GROUPS, UTILITY_NAV, isNavItemActive } from '~/utils/navigation'
 
@@ -64,9 +65,8 @@ watch(
   },
 )
 
-onMounted(() => document.addEventListener('keydown', onKeydown))
+useEventListener(document, 'keydown', onKeydown)
 onBeforeUnmount(() => {
-  document.removeEventListener('keydown', onKeydown)
   if (typeof document !== 'undefined') document.body.style.overflow = previousOverflow
 })
 

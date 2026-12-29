@@ -2,9 +2,26 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v1.0.0**（2026-12-28）
+当前正式版本：**v1.1.0**（2026-12-29）
 
 ---
+
+## v1.1.0 · 全模块生态替换审计（2026-12-29）
+
+**减少手写实现，换成熟生态**
+- 图标：`AugurIcon.vue` 由 131 行手写 SVG path 改为 `lucide-vue-next` 映射（26 个图标，未知名称回退 `CircleHelp`），首页 28 个 `svg.tj-icon.lucide` 实测正常。
+- 站点地图：`server/routes/sitemap.xml.ts` 改用 `sitemap@^8.0.3` 的 `SitemapStream` + `streamToPromise`，删除手写 XML 拼接与转义；输出全部静态页、文章、12 部古籍章节与 13 条词条。
+- 缓存：`server/utils/cache.ts` 用 `lru-cache@^11.6.8` 接管 TTL/LRU 淘汰，保留极小 `inflight` Map 做同 key 单飞以维持失败抛错语义；`ttlCache` 复用 `ttlMapCache`。
+- API 校验：新增 `readValidatedJson`（h3 `readValidatedBody` + Zod `safeParse`），17 个 API 路由统一替换手写 `readJsonBody`；坏 JSON 返回 `INVALID_BODY`，字段校验失败返回 `INVALID_INPUT` 或路由自定义错误码。
+- 组件交互：`@vueuse/core@^15.1.0` 接管 6 处手写事件/防抖/超时/点击外部/Esc 逻辑（Header、移动抽屉、速查面板、报告/笔记长图弹窗、笔记页、章节页）；组件层不再保留手写 `addEventListener`。
+- 长图导出：删除 `notesPoster.ts`（502 行）、`posterCanvas.ts`（74 行）与 `reportPoster.ts` 的 Canvas 绘图段（约 680 行）；改为 `ReportPosterDocument.vue` / `NotesPosterDocument.vue` HTML/CSS 模板 + `modern-screenshot@^4.7.0` 离屏导出，新增 `poster-doc.css`（第 6 份全局样式）与 `posterCapture.ts`；模型脱敏白名单、最多 12 条/4 行规则不变。
+- 审计文档：新增 `docs/ECOSYSTEM-AUDIT.md`，记录 6 组替换、8 组既有生态复核与 12 组评估后保留的手写模块及理由。
+
+**验证与文档**
+- 质量门禁：`npm run check` 通过（353 条单测：core 221 / web 106 / agent 26；typecheck、边界门禁、内容门禁与 Web/Agent 构建全部通过）；Web 单测移除 5 条纯 Canvas 工具/换行测试，新增文本清理与模型既有断言保留。
+- 冒烟：`npm run smoke` 10 项通过，新增 sitemap 闭合/条目数与 API 校验错误码（坏 JSON `INVALID_BODY`、非法主题 `INVALID_INPUT`）检查。
+- 浏览器复验：Header 下拉点击外部/Esc、速查 `⌘K` 检索与 Esc、移动抽屉 Esc、笔记 URL 防抖同步、报告长图 1080×3996 与笔记长图 1080×1463 的生成/预览/Esc 关闭均通过，0 pageerror / 0 console error。
+- 文档：README、PLATFORM、PRODUCT-AUDIT、QUALITY-AUDIT 更新到 v1.1.0；横幅与页脚/关于页版本号同步。
 
 ## v1.0.0 · 正式版收口（2026-12-28）
 

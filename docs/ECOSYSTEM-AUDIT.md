@@ -1,0 +1,121 @@
+# Augur 全模块生态替换审计（v1.1.0）
+
+> 审计日期：2026-12-29 · 对应版本：v1.1.0 · 范围：`apps/web`、`apps/agent`、`packages/core`、`packages/db`、`packages/shared`
+
+这轮审计只做一件事：逐模块检查手写实现能否换成成熟开源生态或标准能力，减少长期维护面；换不掉的写清理由，不做为了「用库」而用库的替换。
+
+## 1. 结论摘要
+
+| 类别 | 数量 | 说明 |
+| --- | --- | --- |
+| 本轮替换为生态/标准能力 | 6 组 | 图标、站点地图、缓存、API 请求校验、DOM 交互、长图导出 |
+| 既有生态依赖复核保留 | 8 组 | Nuxt、Vue、Drizzle、Better Auth、Mastra、Three.js、lunar-typescript/iztro、marked/escape-html |
+| 评估后明确保留的手写模块 | 12 组 | 领域确定性规则、中文全库检索、Canvas/WebGL 场景、卷次解析、幂等 DDL 等 |
+
+本轮删除 3 个纯 Canvas 长图文件（`notesPoster.ts` 502 行、`posterCanvas.ts` 74 行、`reportPoster.ts` 绘图段约 680 行），把报告/笔记长图改为 HTML/CSS 模板 + `modern-screenshot` 导出；`AugurIcon.vue` 从 131 行手写 SVG path 改为 `lucide-vue-next` 映射。换来的不是更少功能，而是更少需要自己维护的底层代码。
+
+## 2. 本轮替换清单
+
+### 2.1 图标：手写 SVG path → `lucide-vue-next`
+
+| 项 | 内容 |
+| --- | --- |
+| 原实现 | `AugurIcon.vue` 手写 26 个图标的 `<path>` 数据，共 131 行 |
+| 替换方案 | `lucide-vue-next@^0.577.0`，按图标名映射到 Lucide 组件；未知名称回退 `CircleHelp` |
+| 所在文件 | `apps/web/app/components/AugurIcon.vue` |
+| 结果 | 组件缩至 83 行；26 个图标统一 24×24、`stroke=currentColor`，首页实测 28 个 `svg.tj-icon.lucide` 正常渲染 |
+| 保留边界 | 品牌印章「A」与首页 3D 场景内绘制仍为独立视觉资产，不套 Lucide |
+
+### 2.2 站点地图：手写 XML 拼接 → `sitemap`
+
+| 项 | 内容 |
+| --- | --- |
+| 原实现 | `server/routes/sitemap.xml.ts` 手写 XML 转义、`<url>` 拼接与响应头 |
+| 替换方案 | `sitemap@^8.0.3` 的 `SitemapStream` + `streamToPromise`（`sitemap@10` 要求 Node ≥ 22.22.1，与 CI Node 22.14 / `engines >=22.5` 冲突，因此锁在 8.x） |
+| 所在文件 | `apps/web/server/routes/sitemap.xml.ts` |
+| 结果 | 静态页、7 篇文章、12 部古籍全部章节、13 条词条由流式构建输出；删除 `escape-html` 引用，路由缩至 54 行 |
+| 验证 | `npm run smoke` 检查 `urlset` 闭合、条目数 ≥ 20、章节与文章 URL 存在 |
+
+### 2.3 缓存：手写 TTL/LRU → `lru-cache`
+
+| 项 | 内容 |
+| --- | --- |
+| 原实现 | `server/utils/cache.ts` 自己维护 `Map` 插入顺序、过期时间与 LRU 淘汰 |
+| 替换方案 | `lru-cache@^11.6.8` 的 `LRUCache` 负责 TTL、`max` 淘汰与命中刷新；保留极小的 `inflight` Map 做同 key 单飞 |
+| 所在文件 | `apps/web/server/utils/cache.ts` |
+| 结果 | `ttlCache` 复用 `ttlMapCache(ttl, 1)`；`/api/library/search` 仍为 60 秒、最多 200 条查询词的缓存 |
+| 为何保留单飞 | `lru-cache` 的 `fetchMethod` 会吞掉 reject，而现有单测要求失败向调用方抛错，不因替换改变错误语义 |
+| 验证 | `cache.test.ts` 覆盖单飞、过期重载、失败不缓存、超上限淘汰；检索接口 3ms 级重复响应 |
+
+### 2.4 API 请求校验：手写 `readJsonBody` + `safeParse` → h3 `readValidatedBody` + Zod
+
+| 项 | 内容 |
+| --- | --- |
+| 原实现 | `readJsonBody(event)` 手写 JSON 解析错误，再在各路由逐个 `schema.safeParse` |
+| 替换方案 | `server/utils/response.ts` 提供 `readValidatedJson(event, schema, fallback, code)`，底层用 h3 `readValidatedBody`，由 Zod `safeParse` 返回结果 |
+| 所在文件 | 17 个 API 路由（账号注销、管理用户、四类排盘、问事、应验簿、笔记与批注、书架、摇签、档案、报告追问/投票/创建、保存盘面） |
+| 结果 | 非法 JSON 统一 400 `INVALID_BODY`；字段校验失败统一 400 `INVALID_INPUT`（或路由自定义错误码），中文提示保留 |
+| 踩坑记录 | 在 h3 validator 内直接抛业务错误会被 `validateData` 包装成通用 `Validation Error`；因此 validator 返回 `safeParse` 结果，由外层统一转换错误包 |
+| 验证 | smoke 新增坏 JSON/非法主题错误码检查；本地 curl 覆盖空体 200、坏 JSON 400、非法主题 400、合法请求 200、未登录 401 |
+
+### 2.5 组件事件与防抖：手写监听 → `@vueuse/core`
+
+| 组件/页面 | VueUse 能力 | 替代的手写逻辑 |
+| --- | --- | --- |
+| `SiteHeader.vue` | `onClickOutside`、`onKeyStroke('Escape')`、`useEventListener(window,'scroll')` | 手写 document 点击监听、键盘监听与卸载清理 |
+| `MobileDrawer.vue` | `useEventListener(document,'keydown')` | 手写键盘监听与卸载清理；body 滚动锁仍显式恢复 |
+| `CommandPalette.vue` | `useDebounceFn`、`useEventListener(document,'keydown')` | 220ms `corpusTimer` 与手写 keydown 监听 |
+| `ReportPosterExport.vue` / `NotesPosterExport.vue` | `onKeyStroke('Escape')` | 手写 Esc 监听 |
+| `pages/library/notes.vue` | `useDebounceFn`、`useTimeoutFn`、`useEventListener(window,'keydown')` | 260ms URL 同步防抖、3s toast 计时、全局快捷键 |
+| `pages/library/[book]/[chapter].vue` | `useDebounceFn`、`useTimeoutFn`、`useEventListener` | 220ms 选区防抖、3.2s toast、选区/快捷键监听 |
+
+结果：组件层不再出现手写 `addEventListener` / `removeEventListener`；剩余监听只存在于命令式 Canvas/WebGL 场景（`CelestialBackdrop.vue`、`HeroCosmos3D.vue`）与客户端插件 `cosmic-effects.client.ts`。
+
+### 2.6 长图导出：三段手写 Canvas 绘制 → HTML/CSS 模板 + `modern-screenshot`
+
+| 项 | 内容 |
+| --- | --- |
+| 原实现 | `reportPoster.ts`（881 行，模型 + Canvas 绘制）、`notesPoster.ts`（502 行）、`posterCanvas.ts`（74 行共享换行/圆角/导出工具） |
+| 替换方案 | `ReportPosterDocument.vue` + `NotesPosterDocument.vue` 用 HTML/CSS 排版，`posterCapture.ts` 调用 `modern-screenshot@^4.7.0` 的 `domToBlob` 导出 PNG（动态 import，不进入首屏包） |
+| 模型与测试 | 模型组装保留在 `reportPoster.ts`（202 行）与 `notesExport.ts`，脱敏白名单与最多 12 条/4 行规则不变；删除 `poster-canvas.test.ts` 与 Canvas 换行测试，保留模型去重/脱敏/清理测试 |
+| 样式文件 | 新增 `assets/css/poster-doc.css`（820 行，全部以 `.poster-doc` 前缀作用域隔离），在 `nuxt.config.ts` 中作为第 6 份全局 CSS 引入 |
+| 踩坑记录 | 隐藏容器若直接带 `position:fixed;left:-20000px` 被当成截图根节点，导出会带偏移；因此外层离屏、内层普通流式 `div` 作为截图根节点；同时预内嵌 `augur-kai.woff2` 为 data URL，避免重复下载字体 |
+| 实测 | 报告长图 1080×3996 px、笔记长图 1080×1463 px；Esc 关闭、下载链接、脱敏字段与旧版一致；截图中文字、衬线楷体、卡片、引文与页脚完整 |
+| 权衡 | 首次生成约 5–10 秒（相比旧 Canvas 慢，主要耗在 DOM 克隆与 PNG 编码），按钮已有「正在生成长图…」禁用态；换来 1,400 余行命令式绘图代码与字体测量逻辑不再自维护 |
+
+## 3. 既有生态依赖复核
+
+| 模块 | 依赖 | 复核结论 |
+| --- | --- | --- |
+| Web 全栈 | Nuxt 4 + Vue 3 + Nitro | 保留；SSR、API、SWR、资源压缩一体，无替换必要 |
+| 数据层 | SQLite + Drizzle ORM + better-sqlite3 | 保留；单机部署够用，类型安全与查询构造完整 |
+| 账号 | Better Auth 1.7 | 保留；邮箱密码会话、Cookie 缓存策略已适配 |
+| AI 会诊 | Mastra + Hono | 保留；独立服务、模型回退与观测在 agent 内聚 |
+| 排盘内核 | `lunar-typescript`、`iztro`、`opencc-js` | 保留；节气历法、紫微宫位、繁简转换不重写 |
+| 文章 Markdown | `marked` + `escape-html` + `escape-string-regexp` | 保留；安全 Renderer 只做最小转义与链接白名单 |
+| 3D 场景 | Three.js 0.188 | 保留在手写 WebGL 管线内；TresJS 是声明式封装，重写现有物理/粒子/交互风险高、无直接减码收益 |
+| 质量与构建 | TypeScript、vue-tsc、Vitest、esbuild、Nitro | 保留 |
+
+## 4. 评估后保留的手写模块
+
+| 模块 | 位置 | 保留理由 |
+| --- | --- | --- |
+| 八字/紫微/梅花/卦象/合盘/关系/大运时间轴 | `packages/core/src/core/*` | 领域确定性规则，依赖的历法与宫位已用生态包，剩余是门派规则本身 |
+| 古籍语料与全文检索 | `packages/core/src/data/corpus.ts`、`server/utils/corpus.ts` | 187 万字中文全库归一化子串扫描；MiniSearch/FlexSearch 的中文分词与精确回指不如现有实现可控，配 `lru-cache` 后重复查询约 3ms |
+| 理解/口吻/建议/安全网关 | `packages/core/src/engine/*` | 输出约束、安全边界与问事流程属于产品核心规则，不替换 |
+| 古籍卷次解析 | `server/utils/chapter-nav.ts` | 中文卷次/篇名解析规则单一，引入解析库收益低 |
+| 文章内容与知识词条 | `packages/core/src/data/corpus.ts`、`server/utils/articles.ts` | 内容门禁与检索回指需要与站内语料绑定 |
+| 报告/应验簿/三师榜 ELO + 威尔逊 | `server/utils/readings.ts`、`packages/core/src/arena/*`、`server/utils/stats.ts` | 业务状态机与评分公式，库无法替代业务语义 |
+| 数据库幂等 DDL | `packages/db/src/client.ts` | 生产 SQLite 已有数据，手写幂等迁移已在线验证；贸然切 Drizzle migrations 需重建基线 |
+| 浏览器剪贴板/下载 | `apps/web/app/utils/browser.ts` | 需要权限失败回退 `execCommand` 与 SSR 保护；VueUse `useClipboard` 不能直接覆盖非组件调用与回退逻辑 |
+| 日期/时区格式化 | `format.ts`、`notesExport.ts` | 基于原生 `Intl.DateTimeFormat`，已是标准能力，不另引 dayjs |
+| 书架本机存储与云端同步 | `composables/useLibraryShelf.ts` | 含匿名/登录合并与同步代际竞态处理，替换成 `useLocalStorage` 会丢失账号切换保护 |
+| 玄穹观星台 3D 场景 | `HeroCosmos3D.vue`、`heroQuality.ts` | 自定义 Three.js 管线与物理动效，属于品牌视觉核心资产 |
+| 天文背景与水波/粒子 | `CelestialBackdrop.vue`、`cosmic-effects.client.ts` | 轻量 Canvas/CSS 动效，无第三方库可直接等价替换 |
+
+## 5. 验证记录
+
+- `npm run check`：typecheck、边界门禁、单测、内容门禁、Web/Agent 构建全部通过（具体条数见根目录构建日志与 `docs/QUALITY-AUDIT.md` 第 7 节）。
+- `npm run smoke`：10 项通过（新增 sitemap 闭环/条目数与 API 校验错误码）。
+- 浏览器交互复验：Lucide 图标 28/28 渲染；头部下拉点击外部/Esc 关闭；`⌘K` 速查输入「用神」返回 6 条典籍摘录且 Esc 关闭；移动抽屉 Esc 关闭；笔记页搜索 450ms 后 URL 同步 `?q=%E7%B4%A0%E9%97%AE`；报告长图模态 Esc 关闭；全程 0 pageerror / 0 console error。
+- 长图实测：报告 1080×3996、笔记 1080×1463，视觉截图与脱敏白名单均复核通过。

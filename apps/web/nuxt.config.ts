@@ -42,6 +42,7 @@ export default defineNuxtConfig({
     '~/assets/css/nav.css',
     '~/assets/css/theme-dark.css',
     '~/assets/css/xuanqiong.css',
+    '~/assets/css/poster-doc.css',
   ],
   routeRules: {
     // 公共内容页做 SWR 边缘缓存，降低源站 SSR 重复计算；个人页/报告/分享/后台不缓存

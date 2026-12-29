@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { buildReportPosterModel, cleanPosterLine, type PosterReadingInput } from '../app/utils/reportPoster'
-import { wrapPosterText } from '../app/utils/posterCanvas'
 
 const rawReading = {
   question: '三个月内要不要换工作？',
@@ -89,25 +88,10 @@ describe('报告分享长图模型', () => {
   })
 })
 
-describe('长图文本排版工具', () => {
-  const measure = (text: string) => [...text].reduce((sum, char) => sum + (char.charCodeAt(0) > 255 ? 10 : 6), 0)
-
-  it('按像素宽度换行，标点不落在行首', () => {
-    const lines = wrapPosterText('日主己土，月令庚金，这件事要先看结构。', 100, measure)
-    expect(lines.length).toBeGreaterThan(1)
-    for (const line of lines) expect(line.startsWith('，') || line.startsWith('。')).toBe(false)
-    expect(lines.join('')).toBe('日主己土，月令庚金，这件事要先看结构。')
-  })
-
-  it('超过最大行数时截断并带省略号', () => {
-    const lines = wrapPosterText('第一段很长的文字需要被截断成有限行数，最后一行必须出现省略号。', 60, measure, 2)
-    expect(lines).toHaveLength(2)
-    expect(lines[1]?.endsWith('…')).toBe(true)
-  })
-
-  it('清理引用符号与 Markdown 装饰，空文本返回空数组', () => {
+describe('长图文本清理', () => {
+  it('清理引用符号与 Markdown 装饰', () => {
     expect(cleanPosterLine('> **先看结构**，再谈选择。')).toBe('先看结构，再谈选择。')
     expect(cleanPosterLine('- 列表项')).toBe('列表项')
-    expect(wrapPosterText('   ', 100, measure)).toEqual([])
+    expect(cleanPosterLine('   ')).toBe('')
   })
 })

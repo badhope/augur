@@ -1,16 +1,12 @@
 import { randomInt } from 'node:crypto'
 import { OracleDrawSchema } from '@augur/shared'
 import { checkSafety, isBlocking } from '../../utils/core-bridge'
-import { apiFail, apiOk, readJsonBody } from '../../utils/response'
+import { apiFail, apiOk, readValidatedJson } from '../../utils/response'
 import { drawOracle } from '../../utils/oracle'
 
 export default defineEventHandler(async (event) => {
-  const body = await readJsonBody<unknown>(event)
-  const parsed = OracleDrawSchema.safeParse(body ?? {})
-  if (!parsed.success) {
-    apiFail(400, 'INVALID_INPUT', parsed.error.issues[0]?.message ?? '摇签参数不合法')
-  }
-  const question = parsed.data.question?.trim()
+  const parsed = await readValidatedJson(event, OracleDrawSchema, '摇签参数不合法')
+  const question = parsed.question?.trim()
   if (question) {
     const verdict = checkSafety(question)
     if (isBlocking(verdict)) {
@@ -19,17 +15,17 @@ export default defineEventHandler(async (event) => {
       })
     }
   }
-  const seed = parsed.data.seed ?? randomInt(1, 100_000_000)
+  const seed = parsed.seed ?? randomInt(1, 100_000_000)
   const result = await drawOracle({
     seed,
-    theme: parsed.data.theme,
+    theme: parsed.theme,
     ...(question ? { question } : {}),
     at: new Date(),
   })
   if ('error' in result) apiFail(422, 'ORACLE_FAILED', result.error ?? '摇签失败，请再试一次')
   return apiOk({
     ...result,
-    theme: parsed.data.theme,
+    theme: parsed.theme,
     question: question ?? null,
   })
 })

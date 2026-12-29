@@ -1,16 +1,19 @@
+import { z } from 'zod'
 import { getDb, user, auditLogs, eq } from '@augur/db'
 import { isEnvAdminEmail, requireAdmin } from '../../../utils/auth'
-import { apiFail, apiOk, readJsonBody } from '../../../utils/response'
+import { apiFail, apiOk, readValidatedJson } from '../../../utils/response'
 import { ADMIN_ROLE_LABEL, checkRoleChange, type AdminRole } from '../../../utils/admin'
 import { newId } from '../../../utils/crypto'
+
+const RolePatchSchema = z.object({ role: z.unknown().optional() })
 
 /** 调整用户角色；仅 admin/owner 可用，规则集中在 utils/admin 中并写入审计日志 */
 export default defineEventHandler(async (event) => {
   const actor = await requireAdmin(event)
   const id = getRouterParam(event, 'id')
   if (!id) apiFail(400, 'INVALID_USER_ID', '缺少用户 ID')
-  const body = await readJsonBody<{ role?: string }>(event)
-  const nextRole = String(body?.role ?? '')
+  const body = await readValidatedJson(event, RolePatchSchema)
+  const nextRole = String(body.role ?? '')
   const db = getDb()
   const target = db
     .select({ id: user.id, name: user.name, email: user.email, role: user.role })

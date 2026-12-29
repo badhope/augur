@@ -1,14 +1,9 @@
 import { calculateBazi, calculateZiwei, compareBazi, compareZiwei } from '@augur/core'
 import { ChartCompareSchema } from '@augur/shared'
-import { apiFail, apiOk, readJsonBody } from '../../utils/response'
+import { apiFail, apiOk, readValidatedJson } from '../../utils/response'
 
 export default defineEventHandler(async (event) => {
-  const body = await readJsonBody<unknown>(event)
-  const parsed = ChartCompareSchema.safeParse(body)
-  if (!parsed.success) {
-    apiFail(400, 'INVALID_INPUT', parsed.error.issues[0]?.message ?? '合盘输入不完整')
-  }
-  const { mode, a, b } = parsed.data
+  const { mode, a, b } = await readValidatedJson(event, ChartCompareSchema, '合盘输入不完整')
 
   if (mode === 'bazi') {
     const [chartA, chartB] = await Promise.all([calculateBazi(a), calculateBazi(b)])
