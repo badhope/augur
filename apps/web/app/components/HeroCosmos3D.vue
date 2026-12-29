@@ -425,7 +425,7 @@ function makeInscriptionTexture(text: string) {
     const size = Math.min(92, cell * 1.28)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.font = `600 ${size}px "Noto Serif CJK SC", "Augur Kai", "Songti SC", "STSong", "SimSun", serif`
+    ctx.font = `600 ${size}px "Noto Serif CJK SC", "LXGW WenKai", "Songti SC", "STSong", "SimSun", serif`
     const grad = ctx.createLinearGradient(0, 22, 0, 106)
     grad.addColorStop(0, '#f8e4bb')
     grad.addColorStop(0.5, '#e8c07b')

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onKeyStroke } from '@vueuse/core'
+import { AnimatePresence, Motion } from 'motion-v'
 import {
   buildReportPosterModel,
   type PosterReadingInput,
@@ -74,8 +75,26 @@ onBeforeUnmount(releaseUrl)
   </div>
 
   <Teleport to="body">
-    <div v-if="poster" class="poster-modal" role="dialog" aria-modal="true" aria-label="报告长图预览" @click.self="closePoster">
-      <div class="poster-modal-card">
+    <AnimatePresence>
+      <Motion
+        v-if="poster"
+        class="poster-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="报告长图预览"
+        :initial="{ opacity: 0 }"
+        :animate="{ opacity: 1 }"
+        :exit="{ opacity: 0 }"
+        :transition="{ duration: 0.18 }"
+        @click.self="closePoster"
+      >
+        <Motion
+          class="poster-modal-card"
+          :initial="{ opacity: 0, y: 20, scale: 0.955 }"
+          :animate="{ opacity: 1, y: 0, scale: 1 }"
+          :exit="{ opacity: 0, y: 12, scale: 0.97 }"
+          :transition="{ type: 'spring', stiffness: 380, damping: 32, mass: 0.8 }"
+        >
         <header class="poster-modal-head">
           <div>
             <strong>报告长图已生成</strong>
@@ -97,7 +116,8 @@ onBeforeUnmount(releaseUrl)
             <button type="button" class="btn btn-outline btn-sm" @click="closePoster">关闭</button>
           </div>
         </footer>
-      </div>
-    </div>
+        </Motion>
+      </Motion>
+    </AnimatePresence>
   </Teleport>
 </template>

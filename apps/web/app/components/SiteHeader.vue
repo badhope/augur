@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onClickOutside, onKeyStroke, useEventListener } from '@vueuse/core'
+import { AnimatePresence, Motion } from 'motion-v'
 import { NAV_GROUPS, isGroupActive, isNavItemActive } from '~/utils/navigation'
 
 const route = useRoute()
@@ -107,7 +108,17 @@ onMounted(() => {
             <AugurIcon name="chevron" class="nav-chevron" />
           </button>
 
-          <div v-if="openGroup === group.id" class="nav-panel" role="menu" :aria-label="`${group.label}导航`">
+          <AnimatePresence>
+            <Motion
+              v-if="openGroup === group.id"
+              class="nav-panel"
+              role="menu"
+              :aria-label="`${group.label}导航`"
+              :initial="{ opacity: 0, x: '-50%', y: -10, scale: 0.96 }"
+              :animate="{ opacity: 1, x: '-50%', y: 0, scale: 1 }"
+              :exit="{ opacity: 0, x: '-50%', y: -6, scale: 0.98 }"
+              :transition="{ type: 'spring', stiffness: 440, damping: 32, mass: 0.7 }"
+            >
               <div class="nav-panel-head">
                 <span class="nav-panel-glyph">{{ group.glyph }}</span>
                 <div>
@@ -135,7 +146,8 @@ onMounted(() => {
                   <AugurIcon name="arrow" class="nav-item-arrow" />
                 </NuxtLink>
               </div>
-            </div>
+            </Motion>
+          </AnimatePresence>
         </div>
 
         <NuxtLink

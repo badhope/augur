@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useEventListener } from '@vueuse/core'
+import { AnimatePresence, Motion } from 'motion-v'
+import type { ComponentPublicInstance } from 'vue'
 import { isAdminUser } from '~/composables/useCurrentUser'
 import { NAV_GROUPS, UTILITY_NAV, isNavItemActive } from '~/utils/navigation'
 
@@ -8,13 +10,19 @@ const { user } = useCurrentUser()
 const { open, closeDrawer } = useNavDrawer()
 const { reminder: ledgerReminder, reminderCount: ledgerReminderCount } = useLedgerReminder()
 const closeBtn = ref<HTMLButtonElement | null>(null)
-const drawerRef = ref<HTMLElement | null>(null)
+const drawerRef = ref<ComponentPublicInstance | HTMLElement | null>(null)
 
 let previousOverflow = ''
 let previousFocus: HTMLElement | null = null
 
+function drawerElement(): HTMLElement | null {
+  const raw = drawerRef.value
+  if (!raw) return null
+  return raw instanceof HTMLElement ? raw : ((raw.$el as HTMLElement | null) ?? null)
+}
+
 function trapFocus(event: KeyboardEvent) {
-  const root = drawerRef.value
+  const root = drawerElement()
   if (!root) return
   const focusables = Array.from(
     root.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'),
@@ -74,18 +82,31 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <Transition name="drawer-fade">
-      <div v-if="open" class="mobile-drawer-layer" @pointerdown.self="closeDrawer">
-        <Transition name="drawer-slide" appear>
-          <aside
-            ref="drawerRef"
-            id="site-mobile-drawer"
-            class="mobile-drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-label="全站目录"
-            @pointerdown.stop
-          >
+    <AnimatePresence>
+      <Motion
+        v-if="open"
+        key="drawer-layer"
+        class="mobile-drawer-layer"
+        :initial="{ opacity: 0 }"
+        :animate="{ opacity: 1 }"
+        :exit="{ opacity: 0 }"
+        :transition="{ duration: 0.2 }"
+        @pointerdown.self="closeDrawer"
+      >
+        <Motion
+          ref="drawerRef"
+          as="aside"
+          id="site-mobile-drawer"
+          class="mobile-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="全站目录"
+          :initial="{ x: '102%' }"
+          :animate="{ x: '0%' }"
+          :exit="{ x: '102%' }"
+          :transition="{ type: 'spring', stiffness: 360, damping: 36, mass: 0.85 }"
+          @pointerdown.stop
+        >
             <header class="drawer-head">
               <NuxtLink to="/" class="brand" @click="closeDrawer">
                 <span class="brand-seal">A</span>
@@ -192,9 +213,8 @@ onBeforeUnmount(() => {
                 </div>
               </template>
             </footer>
-          </aside>
-        </Transition>
-      </div>
-    </Transition>
+        </Motion>
+      </Motion>
+    </AnimatePresence>
   </Teleport>
 </template>
