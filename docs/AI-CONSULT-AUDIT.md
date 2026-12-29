@@ -61,3 +61,5 @@
 | assistant-ui / iztro / mingyu / copilotkit / ag-ui 等 | branch picker、工具审批、证据层、生成式 UI | 保留 v1.6/v1.7 的部件化 UI、证据清单、多轮追问与持久化；本轮补齐导出/引用/语音/反馈 | 只读工具仍不需要人工审批；隐藏推理不发送也不导出 |
 
 **仍为 P2 的边界（如实记录）**：`@mastra/ai-sdk` 官方 `handleChatStream` 直连评估；`@assistant-ui/vue`（0.0.10 早期）/`@copilotkit/vue`（重 peer）不引入生产依赖；回答分支版本切换（branch picker）；共享会话链接（涉及 AI 对话隐私，默认不开放）。
+
+- **v1.8.1 增补**：导出弹窗改为纵向单列网格（修复 `.poster-modal-body` 的 flex 覆盖导致三栏错位）；`AiQuoteSelection` 对完全位于视口外的选区不浮出，并夹取按钮坐标避免跑出视口。

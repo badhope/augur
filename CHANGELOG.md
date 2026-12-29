@@ -2,9 +2,15 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v1.8.0**（2026-12-30）
+当前正式版本：**v1.8.1**（2026-12-30）
 
 ---
+
+## v1.8.1 · 修复导出弹窗分栏错位与视口外引用浮钮（2026-12-30）
+
+- **导出弹窗布局**：`.poster-modal-body` 的 `display:flex` 覆盖导致导出弹窗选项/统计/预览横向挤成三列；改为 `.poster-modal-body.ai-export-body { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; }`，选项、统计、预览各占一行，弹窗高度恢复正常（桌面/390px 移动均完整可见）；`ai-consult.test.ts` 增加 CSS 门禁断言。
+- **引用浮钮视口保护**：`AiQuoteSelection.vue` 对完全位于视口外的选区不再浮出按钮，并对可见选区按钮坐标上下夹取（54px–视口高-54px），避免按钮落在屏幕外触发点击失败；线上 Playwright 复测可见选区引用正常。
+- 版本统一 `1.8.1`，`npm run check` 通过 **390 tests（core 221 / web 123 / agent 46）**+typecheck/边界/内容/build。
 
 ## v1.8.0 · AI 会诊超集补全：引用追问、模型偏好、反馈持久化、导出与回到最新（2026-12-30）
 
