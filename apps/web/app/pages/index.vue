@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import NumberFlow from '@number-flow/vue'
+
 useHead({
   title: '先算事实，再谈选择',
   meta: [
@@ -44,6 +46,21 @@ const { data: articlesRes } = await useFetch<{ ok: boolean; data: { items: Array
 const { data: booksRes } = await useFetch<{ ok: boolean; data: { books: Array<{ id: string; title: string; author: string; dynasty: string; chapters: number; chars: number; firstChapter: string | null }> } }>('/api/library/books')
 
 const stats = computed(() => statsRes.value?.data ?? null)
+const statRoll = reactive({ books: 0, chars: 0, readings: 0 })
+const statRollLive = ref(false)
+onMounted(() => {
+  if (!stats.value) return
+  const apply = () => {
+    const value = stats.value
+    if (!value) return
+    statRoll.books = value.books
+    statRoll.chars = value.chars
+    statRoll.readings = value.readings
+    statRollLive.value = true
+  }
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) apply()
+  else window.setTimeout(apply, 180)
+})
 const today = computed(() => todayRes.value?.data ?? null)
 const activeMasters = computed(() => (mastersRes.value?.data.masters ?? []).filter((m) => m.status === 'active'))
 const articles = computed(() => articlesRes.value?.data.items ?? [])
@@ -275,11 +292,35 @@ const bookSeals = ['三', '滴', '紫', '梅']
 
         <div class="stat-strip">
           <div class="stat-cell">
-            <div class="stat-value">{{ stats?.books ?? '—' }}<span v-if="stats">部</span></div>
+            <div class="stat-value" :class="{ 'is-rolling': statRollLive }">
+              <ClientOnly>
+                <NumberFlow
+                  v-if="stats"
+                  :value="statRoll.books"
+                  :format="{ useGrouping: false }"
+                  :spin-timing="{ duration: 950 }"
+                  :opacity-timing="{ duration: 450 }"
+                />
+                <template #fallback><span>{{ stats?.books ?? '—' }}</span></template>
+              </ClientOnly>
+              <span v-if="stats">部</span>
+            </div>
             <div class="stat-label">公版古籍原文入库</div>
           </div>
           <div class="stat-cell">
-            <div class="stat-value">{{ stats ? formatNumber(stats.chars) : '—' }}<span v-if="stats">字</span></div>
+            <div class="stat-value" :class="{ 'is-rolling': statRollLive }">
+              <ClientOnly>
+                <NumberFlow
+                  v-if="stats"
+                  :value="statRoll.chars"
+                  :format="{ useGrouping: true }"
+                  :spin-timing="{ duration: 1300 }"
+                  :opacity-timing="{ duration: 450 }"
+                />
+                <template #fallback><span>{{ stats ? formatNumber(stats.chars) : '—' }}</span></template>
+              </ClientOnly>
+              <span v-if="stats">字</span>
+            </div>
             <div class="stat-label">逐字可检索、可回查</div>
           </div>
           <div class="stat-cell">
@@ -287,7 +328,19 @@ const bookSeals = ['三', '滴', '紫', '梅']
             <div class="stat-label">确定性排盘内核</div>
           </div>
           <div class="stat-cell">
-            <div class="stat-value">{{ stats?.readings ?? '—' }}<span v-if="stats">份</span></div>
+            <div class="stat-value" :class="{ 'is-rolling': statRollLive }">
+              <ClientOnly>
+                <NumberFlow
+                  v-if="stats"
+                  :value="statRoll.readings"
+                  :format="{ useGrouping: true }"
+                  :spin-timing="{ duration: 1100 }"
+                  :opacity-timing="{ duration: 450 }"
+                />
+                <template #fallback><span>{{ stats?.readings ?? '—' }}</span></template>
+              </ClientOnly>
+              <span v-if="stats">份</span>
+            </div>
             <div class="stat-label">已生成的问事报告</div>
           </div>
         </div>
@@ -484,7 +537,7 @@ const bookSeals = ['三', '滴', '紫', '梅']
                 <g v-for="(col, i) in baziStems" :key="col.label">
                   <rect class="art-cell" :x="18 + i * 62" y="24" width="48" height="72" rx="12" />
                   <text :x="42 + i * 62" y="40" text-anchor="middle" font-size="10" class="art-label">{{ col.label }}</text>
-                  <text :x="42 + i * 62" y="70" text-anchor="middle" font-size="30" font-family="'Augur Kai', serif" class="art-glyph">{{ col.value }}</text>
+                  <text :x="42 + i * 62" y="70" text-anchor="middle" font-size="30" font-family="'LXGW WenKai', serif" class="art-glyph">{{ col.value }}</text>
                   <text :x="42 + i * 62" y="88" text-anchor="middle" font-size="10" class="art-accent">{{ col.element }}</text>
                 </g>
               </svg>
@@ -492,7 +545,7 @@ const bookSeals = ['三', '滴', '紫', '梅']
               <svg v-else-if="item.art === 'ziwei'" viewBox="0 0 280 120">
                 <g v-for="(palace, i) in ziweiPalaces" :key="palace">
                   <rect class="art-cell" :x="12 + (i % 4) * 64" :y="10 + Math.floor(i / 4) * 34" width="54" height="26" rx="8" />
-                  <text :x="39 + (i % 4) * 64" :y="27 + Math.floor(i / 4) * 34" text-anchor="middle" font-size="12" font-family="'Augur Kai', serif" class="art-glyph-soft">{{ palace }}</text>
+                  <text :x="39 + (i % 4) * 64" :y="27 + Math.floor(i / 4) * 34" text-anchor="middle" font-size="12" font-family="'LXGW WenKai', serif" class="art-glyph-soft">{{ palace }}</text>
                 </g>
               </svg>
               <!-- 梅花：卦象 -->

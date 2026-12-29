@@ -3372,41 +3372,6 @@ html[data-theme='dark'] .celestial-backdrop .astrolabe-backdrop {
   line-height: 1.65;
 }
 
-/* 轻提示 */
-.reader-toast {
-  position: fixed;
-  left: 50%;
-  bottom: 26px;
-  z-index: 1300;
-  max-width: min(92vw, 460px);
-  padding: 10px 16px;
-  border: 1px solid rgba(216, 179, 107, 0.36);
-  border-radius: 999px;
-  background: rgba(13, 22, 40, 0.96);
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.46);
-  color: #f7e5c8;
-  font-size: 13px;
-  line-height: 1.5;
-  text-align: center;
-  transform: translateX(-50%);
-  animation: readerToastIn 0.2s ease;
-}
-
-.reader-toast.is-error {
-  border-color: rgba(226, 91, 63, 0.5);
-  color: #ffc4ae;
-}
-
-.reader-toast.is-success {
-  border-color: rgba(127, 214, 194, 0.46);
-  color: #b9f1e5;
-}
-
-@keyframes readerToastIn {
-  from { transform: translate(-50%, 8px); opacity: 0; }
-  to { transform: translate(-50%, 0); opacity: 1; }
-}
-
 @media (max-width: 760px) {
   .reader-selection-hint {
     margin: -4px 0 16px;
@@ -3485,9 +3450,6 @@ html[data-theme='dark'] .celestial-backdrop .astrolabe-backdrop {
     padding: 12px 14px 16px;
   }
 
-  .reader-toast {
-    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
-  }
 }
 
 /* ── 典籍 · 我的笔记（跨书划线总览） ─────────────────────────── */

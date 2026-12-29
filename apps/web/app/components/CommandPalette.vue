@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useDebounceFn, useEventListener } from '@vueuse/core'
+import { AnimatePresence, Motion } from 'motion-v'
 import { KNOWLEDGE_ENTRIES, getKnowledgeCategory } from '@augur/shared'
 import type { ComponentPublicInstance } from 'vue'
 import { isAdminUser } from '~/composables/useCurrentUser'
@@ -62,7 +63,7 @@ const { open, openPalette, closePalette } = useCommandPalette()
 const query = ref('')
 const activeIndex = ref(0)
 const inputRef = ref<HTMLInputElement | null>(null)
-const panelRef = ref<HTMLElement | null>(null)
+const panelRef = ref<ComponentPublicInstance | HTMLElement | null>(null)
 const books = ref<BookLite[]>([])
 const articles = ref<ArticleLite[]>([])
 const corpusHits = ref<CorpusHit[]>([])
@@ -381,8 +382,14 @@ function useQuickQuery(term: string) {
   inputRef.value?.focus()
 }
 
+function panelElement(): HTMLElement | null {
+  const raw = panelRef.value
+  if (!raw) return null
+  return raw instanceof HTMLElement ? raw : ((raw.$el as HTMLElement | null) ?? null)
+}
+
 function trapFocus(event: KeyboardEvent) {
-  const root = panelRef.value
+  const root = panelElement()
   if (!root) return
   const focusables = Array.from(
     root.querySelectorAll<HTMLElement>('input:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'),
@@ -482,14 +489,28 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <Transition name="palette-fade">
-      <div v-if="open" class="palette-layer" @pointerdown.self="closePalette">
-        <section
+    <AnimatePresence>
+      <Motion
+        v-if="open"
+        key="palette-layer"
+        class="palette-layer"
+        :initial="{ opacity: 0 }"
+        :animate="{ opacity: 1 }"
+        :exit="{ opacity: 0 }"
+        :transition="{ duration: 0.18 }"
+        @pointerdown.self="closePalette"
+      >
+        <Motion
           ref="panelRef"
+          as="section"
           class="palette-panel"
           role="dialog"
           aria-modal="true"
           aria-label="全站快速查找"
+          :initial="{ opacity: 0, y: -18, scale: 0.96 }"
+          :animate="{ opacity: 1, y: 0, scale: 1 }"
+          :exit="{ opacity: 0, y: -10, scale: 0.975 }"
+          :transition="{ type: 'spring', stiffness: 430, damping: 34, mass: 0.75 }"
           @pointerdown.stop
         >
           <header class="palette-search-row">
@@ -586,8 +607,8 @@ onBeforeUnmount(() => {
             <span class="palette-foot-note">页面 · 词条 · 典籍全文 · 文章</span>
             <span class="palette-foot-touch">点按一项打开 · 右上角关闭</span>
           </footer>
-        </section>
-      </div>
-    </Transition>
+        </Motion>
+      </Motion>
+    </AnimatePresence>
   </Teleport>
 </template>

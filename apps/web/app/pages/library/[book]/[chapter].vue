@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useDebounceFn, useEventListener, useTimeoutFn } from '@vueuse/core'
+import { useDebounceFn, useEventListener } from '@vueuse/core'
 import escapeHtmlLib from 'escape-html'
 import escapeStringRegexp from 'escape-string-regexp'
 import {
@@ -148,16 +148,10 @@ const popoverStyle = computed(() =>
 const composerOpen = ref(false)
 const composerNote = ref('')
 const saving = ref(false)
-const toast = ref<{ type: 'success' | 'error' | 'info'; text: string } | null>(null)
 let lastSelectionKey = ''
-const { start: startToastTimer, stop: stopToastTimer } = useTimeoutFn(() => {
-  toast.value = null
-}, 3200, { immediate: false })
-
+const appToast = useAppToast()
 function showToast(text: string, type: 'success' | 'error' | 'info' = 'success') {
-  toast.value = { text, type }
-  stopToastTimer()
-  startToastTimer()
+  appToast[type](text)
 }
 
 function pointToGlobalOffset(node: Node, offset: number): number | null {
@@ -459,7 +453,6 @@ function resetReaderOverlays() {
   activeAnnotationId.value = null
   confirmDelete.value = false
   notesPanelOpen.value = false
-  toast.value = null
 }
 
 function onGlobalKeydown(event: KeyboardEvent) {
@@ -597,7 +590,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   captureSelectionDebounced.cancel()
-  stopToastTimer()
   annotationSeq += 1
 })
 
@@ -983,9 +975,5 @@ useHead({
       </div>
     </Teleport>
 
-    <!-- 轻提示 -->
-    <Teleport to="body">
-      <div v-if="toast" class="reader-toast" :class="`is-${toast.type}`" role="status">{{ toast.text }}</div>
-    </Teleport>
   </div>
 </template>

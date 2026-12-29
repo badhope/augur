@@ -2,9 +2,24 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v1.1.0**（2026-12-29）
+当前正式版本：**v1.2.0**（2026-12-29）
 
 ---
+
+## v1.2.0 · 体验层先进生态升级（2026-12-29）
+
+**字体、动效、提示与数字**
+- 全字库楷体：接入 `@fontsource/lxgw-wenkai@^6.0.0`（霞鹜文楷，34,715 字形，覆盖简繁与生僻字），替换仅 1,813 字形的自制 `augur-kai.woff2` 子集；标题、Poster 长图与界面楷体统一为完整字库，删除旧字体文件与旧 `@font-face`。
+- 弹簧动效：接入 `motion-v@^2.15.0`，用于顶部导航下拉、全站速查面板、移动端目录抽屉、报告/笔记长图弹窗的进入与退出动画；`MotionConfig` 全站尊重 `prefers-reduced-motion`，替换旧 CSS Transition 关键帧与死样式。
+- 轻提示升级：接入 `vue-sonner@^2.1.0`（Nuxt module），以队列化、可滑动关闭、带关闭按钮的 Sonner Toaster 替换章节页与笔记页自维护的 `reader-toast` 与计时器；`useAppToast` 统一 `success / error / info`，深色玄穹主题样式。
+- 数字滚动：接入 `@number-flow/vue@^0.5.2`，首页「古籍部数 / 原文字数 / 问事报告数」三组统计数字改为 0→目标值滚轮动画，保留 SSR 静态数字 fallback 与减少动态偏好直出。
+- 页面过渡：启用 Nuxt 原生 View Transitions API（`experimental.viewTransition`），配置玄穹淡入上浮/离场淡出，以及 `prefers-reduced-motion` 关闭；保留浏览器不支持时的无动画降级。
+- 样式：新增 `apps/web/app/assets/css/modern.css`（Sonner 主题、NumberFlow 布局、View Transitions），全局样式从 6 份增至 7 份；删除已死的 `.nav-panel-in`、`.drawer-fade/.drawer-slide`、`.palette-fade` 与 `.reader-toast` CSS。
+
+**验证与发布**
+- `npm run check`：typecheck、边界门禁、**353 条单测**、内容门禁与 Web/Agent 构建通过；`npm run smoke` 10 项通过。
+- 浏览器实测：霞鹜文楷 3 个子集加载成功；首页数字滚动最终显示 `12 / 1,870,466 / 0`；导航下拉居中弹簧展开并支持 Esc/外部点击；速查面板「用神」返回 6 条典籍摘录并 Esc 关闭；移动端抽屉弹簧展开、Esc 关闭、390px 无横向溢出；笔记删除触发 Sonner「划线已删除」；View Transitions 调用成功；报告长图 1080×3996 生成/预览/Esc 关闭正常；全程 0 pageerror / 0 console error。
+- 文档：README、PLATFORM、PRODUCT-AUDIT、QUALITY-AUDIT、ECOSYSTEM-AUDIT 更新到 v1.2.0；横幅、页脚与关于页版本号同步。
 
 ## v1.1.0 · 全模块生态替换审计（2026-12-29）
 

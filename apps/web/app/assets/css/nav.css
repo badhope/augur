@@ -104,16 +104,7 @@ input[type='search']::-webkit-search-decoration {
   background: var(--red-soft);
 }
 
-@keyframes nav-panel-in {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(-6px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0) scale(1);
-  }
-}
+
 
 .nav-panel {
   position: absolute;
@@ -126,7 +117,6 @@ input[type='search']::-webkit-search-decoration {
   background: var(--card-strong);
   box-shadow: 0 24px 64px rgba(24, 32, 28, 0.16), 0 2px 6px rgba(24, 32, 28, 0.06);
   transform: translateX(-50%);
-  animation: nav-panel-in 0.16s ease both;
   z-index: 90;
 }
 
@@ -726,23 +716,7 @@ input[type='search']::-webkit-search-decoration {
   font-size: 15px;
 }
 
-.drawer-fade-enter-active,
-.drawer-fade-leave-active {
-  transition: opacity 0.2s ease;
-}
 
-.drawer-fade-enter-from,
-.drawer-fade-leave-to {
-  opacity: 0;
-}
-
-.drawer-slide-enter-active {
-  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.drawer-slide-enter-from {
-  transform: translateX(100%);
-}
 
 /* ── 命令面板 ───────────────────────────────────────────── */
 
@@ -1134,26 +1108,7 @@ input[type='search']::-webkit-search-decoration {
   display: none;
 }
 
-.palette-fade-enter-active,
-.palette-fade-leave-active {
-  transition: opacity 0.18s ease;
-}
 
-.palette-fade-enter-active .palette-panel,
-.palette-fade-leave-active .palette-panel {
-  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s ease;
-}
-
-.palette-fade-enter-from,
-.palette-fade-leave-to {
-  opacity: 0;
-}
-
-.palette-fade-enter-from .palette-panel,
-.palette-fade-leave-to .palette-panel {
-  opacity: 0;
-  transform: translateY(-10px) scale(0.985);
-}
 
 /* 移动底部导航的自定义当前态（兼容知识库等归入典籍的路径） */
 .mobile-nav a.is-current {
@@ -1725,13 +1680,6 @@ input[type='search']::-webkit-search-decoration {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .drawer-fade-enter-active,
-  .drawer-fade-leave-active,
-  .drawer-slide-enter-active,
-  .palette-fade-enter-active,
-  .palette-fade-leave-active,
-  .palette-fade-enter-active .palette-panel,
-  .palette-fade-leave-active .palette-panel,
   .nav-panel,
   .library-view-panel,
   .masters-view-panel {
