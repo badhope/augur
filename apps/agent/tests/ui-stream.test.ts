@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createConsultUiStream, normalizeConsultToolName } from '../src/ui-stream.ts'
+import { createConsultUiStream, extractConsultFollowUp, extractConsultMessageText, normalizeConsultToolName } from '../src/ui-stream.ts'
 import type { StreamAgentCandidate } from '../src/stream.ts'
 
 const INPUT = { question: '我手里有一个工作机会，但要离开现在的城市，三个月内应该怎么选？', domain: 'career' as const }
@@ -63,6 +63,11 @@ describe('AI 会诊 UIMessage Stream 适配层', () => {
     const done = chunks.find((chunk) => chunk.type === 'data-consult-done')
     expect(done?.data?.mode).toBe('local')
     expect(chunks.some((chunk) => chunk.transient !== true && chunk.type === 'data-consult-done')).toBe(true)
+    const evidence = chunks.find((chunk) => chunk.type === 'data-consult-evidence')
+    expect(evidence?.transient).toBe(false)
+    expect(evidence?.data?.mode).toBe('initial')
+    expect(evidence?.data?.evidence?.question).toContain('工作机会')
+    expect(evidence?.data?.budget?.totalChars).toBeGreaterThan(100)
   })
 
   it('推理原文不进入 UIMessage chunk，工具调用转为标准 tool-input/output parts', async () => {
@@ -115,5 +120,59 @@ describe('AI 会诊 UIMessage Stream 适配层', () => {
     const error = chunks.find((chunk) => chunk.type === 'data-consult-error')
     expect(error?.data?.message).toContain('两位先生的确定性会诊')
     expect(chunks.some((chunk) => chunk.type === 'data-consult-done')).toBe(false)
+  })
+})
+
+describe('多轮 AI 追问解析与证据预算', () => {
+  it('初始问句与初始重新生成不误判为追问', () => {
+    const initial = { question: '三个月内要不要换工作？', domain: 'career' as const }
+    const first = [{ id: 'u1', role: 'user', parts: [{ type: 'text', text: initial.question }] }]
+    expect(extractConsultFollowUp(first, initial.question)).toBeNull()
+    const regen = [...first, { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: '旧回答' }] }]
+    expect(extractConsultFollowUp(regen, initial.question)).toBeNull()
+  })
+
+  it('解析追问问题与历史（跳过重复的报告原问题，只取文本 parts）', () => {
+    const messages = [
+      { id: 'u1', role: 'user', parts: [{ type: 'text', text: '三个月内要不要换工作？' }] },
+      { id: 'a1', role: 'assistant', parts: [{ type: 'tool-calculate-bazi', toolCallId: 't1' }, { type: 'text', text: '先核对盘面。' }] },
+      { id: 'u2', role: 'user', parts: [{ type: 'text', text: '那如果三个月内没有消息呢？' }] },
+    ]
+    const followUp = extractConsultFollowUp(messages, '三个月内要不要换工作？')
+    expect(followUp?.question).toBe('那如果三个月内没有消息呢？')
+    expect(followUp?.history).toEqual([{ role: 'assistant', text: '先核对盘面。' }])
+    expect(extractConsultMessageText({ role: 'assistant', parts: [{ type: 'data-consult-done' }, { type: 'text', text: '答案' }] })).toBe('答案')
+  })
+
+  it('追问流带 followUp 选项时 prompt 纳入历史，证据与预算标记为 followup', async () => {
+    let capturedPrompt = ''
+    const fake: StreamAgentCandidate = {
+      model: 'fake/primary',
+      agent: {
+        async stream(prompt: string) {
+          capturedPrompt = prompt
+          return {
+            fullStream: (async function* () {
+              yield { type: 'text-delta', payload: { text: '这是追问回答。' } }
+            })(),
+          }
+        },
+      },
+    }
+    const chunks = await readChunks(
+      createConsultUiStream(INPUT, {
+        agents: [fake],
+        followUp: { question: '那如果三个月内没有消息呢？', history: [{ role: 'assistant', text: '上一轮会诊结论：先稳后动。' }] },
+      }),
+    )
+    expect(capturedPrompt).toContain('用户的新追问：\n那如果三个月内没有消息呢？')
+    expect(capturedPrompt).toContain('上一轮会诊结论：先稳后动。')
+    expect(capturedPrompt).toContain('不要套用固定四段模板')
+    const evidence = chunks.find((chunk) => chunk.type === 'data-consult-evidence')
+    expect(evidence?.data?.mode).toBe('followup')
+    expect(evidence?.data?.evidence?.followUpQuestion).toBe('那如果三个月内没有消息呢？')
+    expect(evidence?.data?.evidence?.historyCount).toBe(1)
+    expect(evidence?.data?.budget?.historyChars).toBeGreaterThan(0)
+    expect(chunks.find((chunk) => chunk.type === 'text-delta')?.delta).toContain('这是追问回答')
   })
 })

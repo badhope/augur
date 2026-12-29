@@ -9,14 +9,14 @@
 
 <p align="center">
   <a href="https://github.com/badhope/augur/actions/workflows/ci.yml"><img src="https://github.com/badhope/augur/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/badhope/augur/releases/tag/v1.6.0"><img src="https://img.shields.io/badge/version-1.6.0-c0392b" alt="version"></a>
+  <a href="https://github.com/badhope/augur/releases/tag/v1.7.0"><img src="https://img.shields.io/badge/version-1.7.0-c0392b" alt="version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2c6e49" alt="license"></a>
   <img src="https://img.shields.io/badge/Nuxt-4.x-00DC82" alt="Nuxt 4">
   <img src="https://img.shields.io/badge/Agent-Mastra-111827" alt="Mastra">
   <a href="https://augur.badhope.top"><img src="https://img.shields.io/badge/online-augur.badhope.top-d8b36b" alt="online"></a>
 </p>
 
-**当前版本：** `v1.6.0` · **运行环境：** Node.js ≥ 22.5 · **在线入口：** <https://augur.badhope.top>
+**当前版本：** `v1.7.0` · **运行环境：** Node.js ≥ 22.5 · **在线入口：** <https://augur.badhope.top>
 
 Augur 名字取自古罗马的「观兆者」。它把传统术数放回可核对、可讨论、可被证伪的位置：**盘面由确定性程序计算，观点由不同门派分别给出，引文逐字回到古籍原文，判断交给时间和应验簿检验。**
 
@@ -32,7 +32,7 @@ Augur 名字取自古罗马的「观兆者」。它把传统术数放回可核�
 - **云端书架与笔记**：匿名书架仅存本机，登录后自动合并上云；章节页支持三色划线、写笔记、编辑与二次确认删除；`/library/notes` 跨书总览支持搜索、筛选、排序、导出 Markdown 与 1080px 摘录长图。
 - **报告分享**：只读分享链接不含出生信息，支持离屏 HTML 模板 + `modern-screenshot` 生成脱敏长图；同一盘追问最多 3 次，加密保存且不进公开分享。
 - **玄穹观星台 3D · 17 张高清 PBR 贴图、刚体物理与仿真环境**：首页实时 Three.js 场景（古铜铭文浑天仪、太极日食、观星台、双阁、云海星河、PMREM 环境反射）；首帧后异步升级 17 张高清贴图——古铜 albedo/bump/roughness/normal 法线、金饰 albedo/rough、木柱木纹、琉璃瓦、青苔铺地石板、宣纸灯笼、星云全景与云海 alpha 贴图；`cannon-es` 物理引擎驱动檐角悬灯单摆刚体、浑天仪飞轮角动量与双阁檐角铜风铃 `DistanceConstraint` 链（点击共振同步施力，轻量档回退解析风摆）；天穹大气 shader 极光/高层云缓慢流动，多层仿真云海漂移、远景孔明灯升空、山腰萤火浮尘游走；按设备能力分 `ultra / high / lite` 三档（超清 HDR Bloom + 2048 实时软阴影 + 2x DPR；高画质 1024 阴影 + 全量贴图 + 物理；轻量低模 30fps），运行期帧率不足按 `ultra → high → lite` 自动降档，无 WebGL / 减少动态偏好回退 3D 实拍图。
-- **AI 流式会诊**：报告页进入后自动触发独立 Mastra Agent，完整读取问题与追问上下文（问题 4000 字 / 追问 1000 字），结合确定性盘面与古籍检索思考并调用只读工具（复核八字、紫微、梅花，查阅古籍原文）；后端经 AI SDK v7 UIMessage Stream（SSE + 心跳）输出，前端使用官方 `@ai-sdk/vue` `useChat`，按 text / tool parts 渲染 Markdown 正文与可展开的工具复核卡（状态徽章、传入参数、结果摘要/古籍原文）；隐藏思考块自动展开并在完成后收起，显示耗时与隐藏字数；支持停止生成、复制会诊意见、重新会诊、主备模型回退与会话缓存，失败时保留两位先生的确定性会诊。
+- **AI 流式会诊**：报告页进入后自动触发独立 Mastra Agent，完整读取问题与追问上下文（问题 4000 字 / 追问 1000 字），结合确定性盘面与古籍检索思考并调用只读工具（复核八字、紫微、梅花，查阅古籍原文）；后端经 AI SDK v7 UIMessage Stream（SSE + 心跳）输出，前端使用官方 `@ai-sdk/vue` `useChat`，按 text / tool parts 渲染 Markdown 正文与可展开的工具复核卡（状态徽章、传入参数、结果摘要/古籍原文）；隐藏思考块自动展开并在完成后收起，显示耗时与隐藏字数；支持停止生成、复制会诊意见/全文、重新会诊、**多轮 AI 追问、编辑追问重发、追问建议**；展示**本次证据清单（盘面事实/两师摘要/古籍片段/上下文）与上下文预算**；**服务端加密保存完整多轮对话**（跨标签页恢复，刷新与重新打开不重复请求）；支持主备模型回退与会话缓存，失败时保留两位先生的确定性会诊。
 
 ---
 
@@ -120,12 +120,12 @@ node apps/agent/dist/server.mjs   # 可选：启动 Agent
 ## 质量与验证
 
 ```bash
-npm run check        # typecheck + 边界门禁 + 375 条单测 + 内容门禁 + Web/Agent 构建
+npm run check        # typecheck + 边界门禁 + 381 条单测 + 内容门禁 + Web/Agent 构建
 npm run eval -w @augur/agent   # Agent harness 离线评测 7 例
 npm run smoke        # 部署后冒烟（默认 http://127.0.0.1:3000）
 ```
 
-- 单测：**375 条**（core 221 / web 115 / agent 39），CI 必需检查 `Type check & build`。
+- 单测：**381 条**（core 221 / web 117 / agent 43），CI 必需检查 `Type check & build`。
 - 边界门禁：客户端越权、机器人/IM 渠道回流、硬编码密钥、安全网关位置、版本号与文档版本一致性。
 - 内容门禁：每篇文章汉字数、二级标题、引用、边界表达与禁用词检查。
 - 体验层：全字库霞鹜文楷（34,715 字形）、`motion-v` 弹簧动效、`vue-sonner` 轻提示队列、`@number-flow/vue` 数字滚动、原生 View Transitions 页面过渡；`@vueuse/core` 接管组件事件与防抖。

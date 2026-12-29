@@ -18,7 +18,7 @@ describe('Augur AI 会诊模块 HTTP 接口', () => {
     }
     expect(body.ok).toBe(true)
     expect(body.service).toBe('augur-agent')
-    expect(body.version).toBe('1.6.0')
+    expect(body.version).toBe('1.7.0')
     expect(['local', 'mastra']).toContain(body.mode)
     expect(Array.isArray(body.models)).toBe(true)
     expect(body.fallbackCount).toBe(Math.max(0, body.models.length - 1))
@@ -112,6 +112,29 @@ describe('Augur AI 会诊模块 HTTP 接口', () => {
     expect(body).toContain('"type":"text-delta"')
     expect(body).toContain('"type":"data-consult-done"')
     expect(body).toContain('半年毕业')
+  })
+
+  it('UIMessage Stream 接口支持多轮 AI 追问并返回 followup 证据', async () => {
+    const question = '最近在考虑要不要换个方向发展？'
+    const res = await app.request('/api/consult/ui', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        question,
+        domain: 'career',
+        messages: [
+          { id: 'u1', role: 'user', parts: [{ type: 'text', text: question }] },
+          { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: '上一轮答案：先补作品再申请。' }] },
+          { id: 'u2', role: 'user', parts: [{ type: 'text', text: '那如果三个月内没有消息呢？' }] },
+        ],
+      }),
+    })
+    expect(res.status).toBe(200)
+    const body = await res.text()
+    expect(body).toContain('"mode":"followup"')
+    expect(body).toContain('"followUpQuestion":"那如果三个月内没有消息呢？"')
+    expect(body).toContain('你的追问：')
+    expect(body).toContain('无法展开多轮 AI 追问')
   })
 
   it('UIMessage Stream 接口同样执行输入校验与安全网关', async () => {

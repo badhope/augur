@@ -44,6 +44,14 @@ export const ConsultInputSchema = z.object({
 })
 export type ConsultInput = z.infer<typeof ConsultInputSchema>
 
+/** UIMessage Stream 请求：附带 useChat 的 messages 供多轮 AI 追问解析（服务端只取文本 parts） */
+export const ConsultUiRequestSchema = ConsultInputSchema.extend({
+  messages: z.array(z.unknown()).max(80).optional(),
+  trigger: z.string().max(64).optional(),
+  messageId: z.string().max(160).optional(),
+  id: z.string().max(160).optional(),
+})
+
 const RequestSchema = z.object({
   question: z.string(),
   domain: DomainSchema,

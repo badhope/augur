@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { consultToolLabel, parseConsultError, sliceConsultPartsAfterReset } from '../app/utils/aiConsult'
+import { ConsultUiRequestSchema, ReadingAiConsultSaveSchema } from '../../../packages/shared/src/index'
 
 describe('AI 会诊 v2 工具函数', () => {
   it('工具名同时兼容 Mastra tool key 与对外 tool id', () => {
@@ -42,5 +43,29 @@ describe('AI 会诊 v2 工具函数', () => {
       { type: 'text', text: '第三次' },
     ]
     expect(sliceConsultPartsAfterReset(parts)).toEqual([{ type: 'text', text: '第三次' }])
+  })
+})
+
+describe('AI 会诊多轮请求与服务端保存契约', () => {
+  it('ConsultUiRequestSchema 接受 useChat 的 messages 与自定义字段', () => {
+    const parsed = ConsultUiRequestSchema.safeParse({
+      question: '三个月内要不要换工作？',
+      domain: 'career',
+      messages: [
+        { id: 'u1', role: 'user', parts: [{ type: 'text', text: '三个月内要不要换工作？' }] },
+        { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: '先核对盘面。' }, { type: 'tool-calculate-bazi', toolCallId: 't1', state: 'output-available' }] },
+        { id: 'u2', role: 'user', parts: [{ type: 'text', text: '那没有消息怎么办？' }] },
+      ],
+      trigger: 'submit-message',
+    })
+    expect(parsed.success).toBe(true)
+    expect(ConsultUiRequestSchema.safeParse({ question: '够长的问题', domain: 'career', messages: [{ id: 'x', role: 'invalid', parts: [] }] }).success).toBe(false)
+  })
+
+  it('ReadingAiConsultSaveSchema 允许保存完整对话与清空（0 条）但拒绝非法角色/超量', () => {
+    expect(ReadingAiConsultSaveSchema.safeParse({ messages: [] }).success).toBe(true)
+    expect(ReadingAiConsultSaveSchema.safeParse({ messages: [{ id: 'a1', role: 'assistant', parts: [{ type: 'text', text: 'answer' }] }] }).success).toBe(true)
+    expect(ReadingAiConsultSaveSchema.safeParse({ messages: [{ id: '', role: 'assistant', parts: [] }] }).success).toBe(false)
+    expect(ReadingAiConsultSaveSchema.safeParse({ messages: Array.from({ length: 81 }, (_, i) => ({ id: `m${i}`, role: 'user', parts: [] })) }).success).toBe(false)
   })
 })

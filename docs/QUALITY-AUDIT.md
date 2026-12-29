@@ -267,3 +267,10 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 - **工具详情**：`stream.ts` tool 事件新增 `id`、脱敏 `input` 与 `output` 摘要（排盘 summary / 古籍 passages 前 3 条 / 截断 preview），过滤 Mastra metadata。
 - **前端**：`reading/[id].vue` 改官方 `@ai-sdk/vue` `useChat` + `DefaultChatTransport`，按 `UIMessage.parts` 渲染；新增 `AiReasoningBlock.vue`（自动展开/收起 + shimmer + 计时 + 隐藏字数）、`AiToolStepCard.vue`（状态徽章 + 参数键值 + 结果/古籍原文）、`AiMessageActions.vue`（停止/复制/重新会诊）、`AiShimmer.vue`；`utils/aiConsult.ts`（工具映射/错误包解析/reset parts 切片）；`sessionStorage` 改存 UIMessage 数组（v2 键），客户端 onMounted 恢复避免 hydration mismatch。
 - **验证**：`npm run check` 通过 **375 tests（core 221 / web 115 / agent 39）** + typecheck/边界/内容/build；本地生产构建 Playwright：`/divine` 提交 → 报告自动触发 `/api/consult/ui` SSE → 「会诊完成」+ 思考块/正文/复制/重新会诊可见；刷新 0 次重复请求；点击重新会诊产生 1 次新请求并完成；0 pageerror / 0 console error；线上部署后复验真实模型流式、工具卡与移动端。
+
+## 17. v1.7.0 AI 会诊多轮追问、服务端持久化与证据/预算面板（2026-12-30）
+
+- **多轮 AI 追问**：`ConsultUiRequestSchema` 支持 `messages`；`extractConsultFollowUp` 区分初始/重新生成/追问；`stream.ts` 新增 `followUp`（安全网关、补检古籍、历史承接 prompt、本地 fallback）；报告页追问输入框、追问气泡、历史轮、编辑最后追问重发、3 条建议 chips；追问长度 2–1000 字校验与安全阻断。
+- **证据清单与预算**：`meta` 事件附 `evidence`/`budget`，适配层写非 transient `data-consult-evidence`；新增 `AiEvidencePanel.vue`（上下文预算色条/图例 + 问题/追问/上下文/盘面事实/两师摘要/古籍片段）。
+- **服务端持久化**：新增 `ai_consults` 表与 `GET/PUT /api/readings/:id/ai-consult`（加密 UIMessage[]，本人/访客可读写，80 条/300KB 上限，可清空）；账号导出/注销与 `account.ts` 同步；报告页优先服务端恢复 + 本机缓存 + 完成时防抖保存；新增「复制全文」。
+- **验证**：`npm run check` 通过 **381 tests（core 221 / web 117 / agent 43）** + typecheck/边界/内容/build；本地生产构建 Playwright 验证：初始会诊 → 证据面板显示约 896 tokens/古籍 2 则/盘面事实/两师摘要 → 追问完成（气泡、历史轮、证据标记「追问轮」、建议 chips）→ 编辑最后追问保存重发（气泡更新、仅保留 1 条历史）→ 新标签页（无 sessionStorage）从服务端恢复 1 条追问/1 个历史轮、0 次重复 `/api/consult/ui` 请求、0 console error；线上部署后复验真实模型多轮追问、编辑重发、跨标签恢复与移动端。
