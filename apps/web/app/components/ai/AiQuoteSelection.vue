@@ -73,9 +73,16 @@ function readSelection() {
     return
   }
   const viewportWidth = Math.max(320, window.innerWidth)
+  const viewportHeight = Math.max(320, window.innerHeight)
+  // 选区完全在视口外（如脚本/键盘跨屏选择）不浮出，避免按钮跑到屏幕外或盖住无关内容
+  if (rect.bottom < 8 || rect.top > viewportHeight - 8) {
+    hide()
+    return
+  }
   const left = Math.min(Math.max(rect.left + rect.width / 2, 64), viewportWidth - 64)
   const isBelow = rect.top < 80
-  const top = isBelow ? Math.min(rect.bottom + 10, window.innerHeight - 52) : Math.max(rect.top - 10, 56)
+  const rawTop = isBelow ? rect.bottom + 10 : rect.top - 10
+  const top = Math.min(Math.max(rawTop, 54), viewportHeight - 54)
   below.value = isBelow
   buttonStyle.value = { left: `${Math.round(left)}px`, top: `${Math.round(top)}px` }
   quoteText = text
