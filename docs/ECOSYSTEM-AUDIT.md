@@ -148,3 +148,11 @@
 | 小工具 | 无回到顶部/阅读进度/复制链接 | `@vueuse/core` 的 `useWindowScroll`/`useWindowSize` + Lucide 图标 + `useAppToast` | 回到顶部进度环、章节/文章阅读进度条、图谱/词条复制链接；减少动态偏好下退化无动画 |
 | 按钮分级收纳 | 个人中心每条问事记录并排 3 个按钮 | 原生 `<details>` 展开菜单 + CSS 弹出层 | 可见操作从 3 个降为「查看报告」+「分享 ▾」，展开后提供生成/复制链接与停止分享 |
 | 图谱数据层 | 关系散落在词条/书目/文章里 | `packages/shared/src/graph.ts` 类型契约 + `server/utils/knowledge-graph.ts` 由真实底座数据组装 | 单测 `knowledge-graph.test.ts` 校验节点/边唯一、无悬空边、无孤立节点与关键关系；smoke 验证接口输出 |
+
+## 8. v1.4.0 高清贴图、风铃物理与仿真环境（2026-12-29）
+
+| 模块 | 原实现/缺口 | 新方案 | 效果与验证 |
+| --- | --- | --- | --- |
+| PBR 贴图体系 | 6 张贴图（古铜/青石/星云），木构、瓦顶、铺地、灯笼无专属贴图、无法线 | 新增 11 张高清贴图（共 17 张）：古铜 normal（由 bump 计算）、金饰 albedo/roughness、木柱 albedo/bump、琉璃瓦 albedo/bump、青苔铺地 albedo/bump、宣纸灯笼、云海 RGBA alpha；Material 接 `normalMap/roughnessMap/bumpMap/map` | high/ultra 首屏后 17 个贴图请求全 200；lite 0 请求；材质层次与金属高光更真实 |
+| 物理引擎 | v1.3.1 仅悬灯单摆 + 浑天仪飞轮 | 继续用 `cannon-es@0.20.0` 的 `DistanceConstraint` 为双阁檐角铜风铃建立 3 节刚体链，风扰/点击冲量/轻量解析回退 | high/ultra 链条摆动与点击共振生效；lite/运行期降级不报错 |
+| 仿真背景 | 静态 sky shader、少量云 sprite、无远景动态光源 | Sky shader `uTime` 极光/高层云流动、三层 `buildCloudSea` 平面云海、8 盏 `buildSkyLanterns` 孔明灯循环升空、110 粒 `buildEmbers` 萤火/浮尘；云海纹理异步升级 | 亮/暗主题背景更立体；桌面/移动端 0 error、无横向溢出；降档隐藏半数氛围层 |

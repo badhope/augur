@@ -127,11 +127,16 @@ html[data-theme='light'] .hero-sky-rail-hint {
     mask-image: linear-gradient(180deg, #000 0%, #000 44%, rgba(0, 0, 0, 0.55) 70%, transparent 100%);
   }
 
+  /* 手机：模型偏右上方（layoutCamera 已平移/放大），宣纸渐隐集中在左侧标题区，右侧浑天仪保持清晰 */
   html[data-theme='light'] .hero-cosmos__veil {
     height: 430px;
     background:
-      radial-gradient(ellipse 92% 60% at 46% 67%, rgba(246, 240, 227, 0.93) 0%, rgba(246, 240, 227, 0.82) 40%, rgba(246, 240, 227, 0.46) 70%, rgba(246, 240, 227, 0.08) 93%, transparent 100%),
-      linear-gradient(180deg, rgba(246, 240, 227, 0.04) 0%, rgba(246, 240, 227, 0.1) 24%, rgba(246, 240, 227, 0.48) 50%, rgba(246, 240, 227, 0.9) 80%, rgba(246, 240, 227, 0.98) 100%);
+      linear-gradient(90deg, rgba(246, 240, 227, 0.96) 0%, rgba(246, 240, 227, 0.9) 26%, rgba(246, 240, 227, 0.62) 46%, rgba(246, 240, 227, 0.24) 64%, rgba(246, 240, 227, 0.04) 82%, transparent 100%),
+      linear-gradient(180deg, rgba(246, 240, 227, 0.02) 0%, rgba(246, 240, 227, 0.04) 34%, rgba(246, 240, 227, 0.3) 58%, rgba(246, 240, 227, 0.86) 86%, rgba(246, 240, 227, 0.98) 100%);
+  }
+
+  html[data-theme='light'] .home-title {
+    text-shadow: 0 0 16px rgba(246, 240, 227, 0.78), 0 0 30px rgba(246, 240, 227, 0.48);
   }
 
   html[data-theme='light'] .hero-cosmos .hero-cosmos3d::after {
