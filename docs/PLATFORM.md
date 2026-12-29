@@ -1,6 +1,6 @@
 # Augur 平台设计
 
-> 状态：v1.3.0 正式版（2026-12-29）· 在线入口 <https://augur.badhope.top>
+> 状态：v1.3.1 正式版（2026-12-29）· 在线入口 <https://augur.badhope.top>
 
 Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的先生各自给出本门读象，标注分歧、古籍引证与可验证断言；需要时由独立可选的 Mastra AI 会诊模块补充一段克制的整理意见。
 
@@ -20,7 +20,7 @@ Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性
 | 古籍语料 | 12 部公版古籍全文（1,870,466 字） | 随静态资源发布到 `apps/web/public/corpus`，繁简归一检索与章节阅读 |
 | 前端公共工具 | `@vueuse/core`、`lucide-vue-next`、`lru-cache`、`sitemap`、`modern-screenshot`、`motion-v`、`vue-sonner`、`@number-flow/vue`、`@antv/g6`、`@fontsource/lxgw-wenkai`、`marked`、`escape-html`、`escape-string-regexp`、`browser` | 组件事件/防抖走 VueUse，图标走 Lucide，站点地图走 sitemap，服务端缓存走 lru-cache，长图用 HTML/CSS 模板 + modern-screenshot；弹窗/抽屉/下拉走 Motion 弹簧动效，轻提示走 Sonner，数字滚动走 NumberFlow，知识图谱走 AntV G6 5，全站楷体走 Fontsource 霞鹜文楷，页面过渡走原生 View Transitions |
 | API 请求校验 | h3 `readValidatedBody` + Zod `safeParse` | `server/utils/response.ts` 的 `readValidatedJson` 统一处理坏 JSON（`INVALID_BODY`）与字段校验（`INVALID_INPUT`） |
-| 3D 场景 | Three.js 0.188（按需异步分包） | 真实 PBR 观星台、物理交互、设备分档与实拍回退图 |
+| 3D 场景 | Three.js 0.188 + cannon-es 0.20.0（按需异步分包） | 真实 PBR 观星台、刚体物理、HDR Bloom / 实时阴影、三档画质与实拍回退图 |
 
 核心原则：**确定性内核与模型层分离**。排盘、卦象、历法、安全判断和古籍检索都由代码计算；模型只做归纳与表达补充，不能改盘、不能编造引文。
 
@@ -90,9 +90,9 @@ augur/
 ## 5. 视觉、3D 与性能
 
 - **明暗双主题**：默认亮色「宣纸青岚」（`day.css` 宣纸变量 + `light.css` 亮色细节修正），可一键切换暗色「玄穹观星台」（`theme-dark.css` 全部选择器收敛到 `html[data-theme='dark']`，`xuanqiong.css` 暗色底座与鎏金/朱砂/青玉 token）；偏好写入 `localStorage`，`nuxt.config.ts` 内联脚本在首帧前写入 `html[data-theme]`。`main.css` 提供基础变量与字体变量（全站楷体由 Fontsource 霞鹜文楷 `LXGW WenKai` 提供，34,715 字形），`nav.css` 负责多级导航/抽屉/速查，`modern.css` 负责 Sonner 主题、NumberFlow、View Transitions、回到顶部、阅读进度条与分享折叠菜单，`graph.css` 服务知识图谱页，`poster-doc.css` 仅服务离屏长图模板。9 份 CSS 由 Vite 合并压缩为单一入口，构建期预压缩 br/gzip。
-- **首页主视觉**：亮色默认展示宣纸观星台插画 `hero-light.webp / hero-light-960.webp`，不加载 Three 分包；暗色或用户切到暗色后，`HeroCosmos.vue` 异步加载 `HeroCosmos3D.vue`（Three.js 分包），就绪前只显示玄夜星穹 CSS 底，无旧海报、无新旧交叉淡入。
-- **3D 内容**：7 层古铜铭文环带、八卦纹、青玉灵气带、日冕射线与太极日食核心、观星台/双阁/暖光窗、旋涡星系/云海/星河/亮星与星座连线；首帧后异步升级 6 张 2048px 古铜/青石 PBR 贴图与 2048×1024 星云全景（PMREM 环境反射，失败保留程序化底纹）；悬灯单摆、中心引力微粒、灵气带行波、偶发流星、弹簧阻尼相机/环组、拖拽观星与点击「星盘共鸣」。
-- **设备分档与降级**：`utils/heroQuality.ts` 按 `saveData`、`deviceMemory`、`hardwareConcurrency` 与触屏小屏选择 `high`/`lite`；轻量档使用低面数几何、半分辨率程序化贴图/星云、1x DPR、约 30fps、不加载高清贴图/PMREM；高画质档由帧率探针在 30 帧窗口平均 > 38ms 时自动运行期降档；`prefers-reduced-motion` 最优先回退实拍图（AVIF/WebP 两档）；上下文丢失/无 WebGL 同样回退。
+- **首页主视觉**：亮色与暗色都通过 `HeroCosmos.vue` 异步加载 `HeroCosmos3D.vue`（Three.js 分包），就绪前只显示对应主题的 CSS 星穹/宣纸底，无 2D 插画替代、无旧海报、无新旧交叉淡入；亮色桌面把 3D 观星台放在右侧宣纸渐隐舞台（左 26% 渐隐遮罩保证标题可读），≤980px / ≤720px 移为标题上方独立舞台；仅 `prefers-reduced-motion`、无 WebGL 或上下文丢失回退 3D 实拍图。
+- **3D 内容与物理**：7 层古铜铭文环带、八卦纹、青玉灵气带、日冕射线与太极日食核心、观星台/双阁/暖光窗、旋涡星系/云海/星河/亮星与星座连线；首帧后异步升级 6 张 2048px 古铜/青石 PBR 贴图与 2048×1024 星云全景（PMREM 环境反射，失败保留程序化底纹）。`cannon-es` 物理世界（重力 -9.4、SAPBroadphase）驱动檐角悬灯：0.46kg 球体刚体 + 静态锚点 `PointToPointConstraint` 构成真实单摆，风扰 `applyForce`、点击共振 `applyImpulse`；浑天仪 1.4kg 飞轮刚体接受点击/拖拽角冲量并驱动环带自转；轻量档与运行期降级回退解析单摆。
+- **三档画质与真实渲染**：`utils/heroQuality.ts` 读取 WebGL 渲染器区分独显/核显/软件渲染，并按 `saveData`、`deviceMemory`、`hardwareConcurrency`、触屏与视口选择 `ultra`/`high`/`lite`——`lite`（省流/软件渲染/≤4GB/≤4 核/未知内存小触屏）低面数、半分辨率贴图、1x DPR、约 30fps、关闭物理/阴影/PMREM/后处理；`high` 保留完整 PBR/PMREM、物理、1024 PCFSoft 实时阴影、1.65x DPR；`ultra`（宽屏桌面 + 8GB+/8 线程+ + 独显或未知 GPU 高分屏）额外启用 `EffectComposer + RenderPass + UnrealBloomPass + OutputPass` HDR 泛光（strength 0.14 / radius 0.42 / threshold 1.15，线性管线曝光 0.38）、2048 阴影、2x DPR、3600 星点/46 亮星/230 轨道尘/4 流星与 16x 各向异性。帧率探针在 30 帧窗口平均 > 38ms 时运行期自动降档：`ultra → high`（关 Bloom、阴影 1024、DPR 1.45x，保留物理/PBR）→仍慢则 `lite`（关物理/阴影/环境反射/次级特效并 30fps 节流）；`prefers-reduced-motion` 最优先回退实拍图（AVIF/WebP 两档）；上下文丢失/无 WebGL 同样回退。
 - **全站交互**：`CelestialBackdrop.vue` 提供星图与流星；`cosmic-effects.client.ts` 负责卡片 3D 倾斜与滚动显现（触屏与减少动态偏好关闭）；`motion-v` 负责导航下拉、速查面板、移动抽屉与长图弹窗的弹簧进出；`vue-sonner` 负责全站轻提示队列；原生 View Transitions API 负责路由切换过渡。
 - **缓存**：公共内容页使用 Nitro SWR；公共只读接口带显式 HTTP `cache-control`；`/api/stats`、`/api/today`、`/api/masters` 用 `ttlCache`；`/api/library/search` 用 `lru-cache` 有界 LRU TTL + `inflight` 单飞缓存（60s、200 词），同一查询并发只扫描一次 187 万字语料；`/_nuxt/**` 1 年 immutable，`/images/**` 7 天，`/fonts/**` 30 天。
 - **启动性能**：Nitro 启动后后台预热 Better Auth 模块图，首访不再被 6–8 秒模块加载阻塞；SQLite 开启 WAL 与 `busy_timeout=5000`。

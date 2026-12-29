@@ -1,6 +1,6 @@
-# Augur 全仓质量审计（v0.16.0 → v1.3.0）
+# Augur 全仓质量审计（v0.16.0 → v1.3.1）
 
-> 审计日期：2026-12-28（v1.0.0 收尾）/ 2026-12-29（v1.1.0 生态替换、v1.2.0 体验升级、v1.3.0 亮色主题与知识图谱，见第 7、8、9 节）· 正式入口 https://augur.badhope.top
+> 审计日期：2026-12-28（v1.0.0 收尾）/ 2026-12-29（v1.1.0 生态替换、v1.2.0 体验升级、v1.3.0 亮色主题与知识图谱、v1.3.1 亮色 3D 回归与物理渲染，见第 7、8、9、10 节）· 正式入口 https://augur.badhope.top
 
 v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、有没有该合并/调整/补充、手写轮子能否换成成熟生态、真实点击下有没有问题」四个问题，从仓库到线上做一次全链路体检。结论先行：**主闭环健康，没有发现权限绕过或数据泄露；修复 2 个真实边界 bug、3 处服务端效率/口径问题、1 处首页假数据兜底、1 处非交互空按钮可访问性问题，并把 Markdown、HTML/正则转义、Canvas 公共能力与浏览器下载/剪贴板替换为生态包或统一工具。** v1.0.0 在此基础上完成文档收口、仓库清理、页面文案/锚点修复、检索缓存、SEO/安全头、书架竞态修复与部署后冒烟脚本。
 
@@ -194,3 +194,20 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 - `npm run smoke`：**11 项通过**（新增 `/graph`、`/knowledge/yongshen` 页面 200 与 `/api/graph` 节点/边/关键节点/无悬空边检查）。
 - Playwright（1440×960 与 390×844）：亮色/暗色切换与刷新持久化；亮色首页 `canvas=0`、亮色插画加载；知识图谱四种布局、筛选、搜索、点击节点、深链、全屏、复制链接；图鉴节点在画布内完整适配且 0 pageerror / 0 console error。
 - 说明：G6 d3-force 在本项目关闭布局逐帧动画（`animation: false`）后同步产出终态位置，再执行 `fitView`；否则长时模拟期间 `rendering` 锁会阻止工具条适应画布，且切换数据时旧模拟 tick 会对已移除节点报 `Node not found`。节点形状通过 `node.type` 回调按 `kind` 返回六边形/星形/菱形/圆形。
+
+## 10. v1.3.1 亮色 3D 回归、cannon-es 物理与三档真实渲染复验（2026-12-29）
+
+### 10.1 本轮修复与增强
+
+| 模块 | 实现 | 验收要点 |
+| --- | --- | --- |
+| 亮暗双主题 3D | `HeroCosmos.vue` 两主题都加载 `HeroCosmos3D.vue`，删除 `hero-light.webp / hero-light-960.webp` 与 `hero-cosmos__light` 分支；`light.css` 桌面右侧 74% 舞台 + 左侧宣纸渐隐 mask，≤980px/≤720px 顶部独立舞台 392/350px；`prefers-reduced-motion`/无 WebGL 回退 3D 实拍图 | 亮色/暗色、1440 桌面与 390 移动端均 `canvas=true`、`heroImg=false`、无横向溢出、0 pageerror / 0 console error；HUD 统一「拖动观星 · 点击共鸣」 |
+| 物理引擎 | `cannon-es@0.20.0`：`CANNON.World`（gravity -9.4、SAPBroadphase）；12 盏悬灯为 0.46kg 球体刚体 + 静态锚点 `PointToPointConstraint` 单摆，风扰 `applyForce`、点击 `applyImpulse`，刚体位移反算灯臂姿态；浑天仪 1.4kg 飞轮刚体 ±24 rad/s 限幅、角阻尼 0.46，角速度比例驱动环带自转；轻量/降档回退解析单摆 | 高画质/超清档启用物理，点击/拖拽施加角冲量，持续动画帧变化；`lite` 自动关闭物理回退简化公式；运行时无异常 |
+| 三档画质与真实渲染 | `heroQuality.ts` 新增 GPU 分类（独显/核显/软件渲染）与 `ultra/high/lite` 分档；`ultra` 启用 Three.js 内置 `EffectComposer + RenderPass + UnrealBloomPass(0.14/0.42/1.15) + OutputPass`（线性 HDR 曝光 0.38 配平 ACES）、2048 PCFSoft 实时阴影、2x DPR、3600 星点/46 亮星/230 轨道尘/4 流星、16x 各向异性；`high` 1024 阴影、1.65x DPR、完整 PBR/PMREM + 物理；`lite` 低模 30fps、关闭物理/阴影/PMREM/后处理 | Playwright 注入设备画像：独显宽屏 → `ultra`、核显/移动端 → `high`、4GB/4 线程 → `lite`；三档均 3D canvas、0 error；亮色 ultra 金属环不过曝泛白 |
+| 运行期自然降级 | 帧率探针 30 帧平均 > 38ms：`ultra` 先 `applyRuntimeReduced`（关 Bloom、阴影降 1024、DPR 1.45x，保留物理/PBR，`dataset.quality=high` + `is-runtime-reduced`），再超阈值 `applyRuntimeLite`（关物理/阴影/环境反射/次级特效、1x DPR、30fps、`is-runtime-lite`） | Playwright 模拟每帧 ~90ms 卡顿时间戳，实测 `ultra → high(fps) → lite(fps)` 两段自动降档、无错误 |
+
+### 10.2 门禁与实测
+
+- `npm run check`：typecheck、边界门禁、内容门禁、单测 **355 条**（core 221 / web 108 / agent 26）与 Web/Agent 构建通过。
+- `npm run smoke`：**11 项通过**。
+- Playwright：亮/暗主题首屏 3D 截图（`/tmp/v131-*` 本地验收、`docs/assets/screenshots/home-light-desktop.jpg` 更新）、三档设备画像、390 移动端、卡顿自动降档均 0 pageerror / 0 console error。
