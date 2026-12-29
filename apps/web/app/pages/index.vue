@@ -249,7 +249,7 @@ const bookSeals = ['三', '滴', '紫', '梅']
                 <textarea
                   v-model="question"
                   rows="2"
-                  maxlength="600"
+                  maxlength="4000"
                   placeholder="例如：三个月内要不要换工作？"
                   aria-label="输入你的问题"
                   @keydown.enter.exact.prevent="submitQuestion"

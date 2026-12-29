@@ -245,3 +245,11 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
   2. **个人中心待应验统计注释在 390px 下单个「0」落单换行**：`me.vue` 将注释拆成「共 N 条 / 已应验 N / 未应验 N」不可拆片段（`.stat-note-seg{white-space:nowrap}`），`main.css` `.stat-note` 增加 `text-wrap: balance`。
 - 回归：`navigation.test.ts` 新增 2 条断言（频道栏 `revealActiveLink/scrollTo/nextTick/document.fonts` 与 CSS mask、个人中心 `.stat-note-seg` 与 `text-wrap: balance`）；`npm run check` 通过 **358 tests（core 221 / web 111 / agent 26）** + typecheck/boundaries/content/build；本地与线上 `smoke` 11/11。
 - 发布：版本统一 `1.4.1`；README/CHANGELOG/PLATFORM/PRODUCT-AUDIT/QUALITY-AUDIT 同步；三端仓库 main + tag `v1.4.1`、GitHub Release；GZ 源站部署并复验移动端 `/graph` 激活项可见、`/me` 统计注释不落单、0 error。
+
+## 14. v1.5.0 流式 AI 会诊与上下文上限（2026-12-29）
+
+| 模块 | 实现 | 验收要点 |
+| --- | --- | --- |
+| 输入上限扩容 | `ReadingCreateSchema` 问题上限 600→4000；新增 `ConsultStreamSchema`（问题 + `context` 各 4000）；`FollowUpCreateSchema` 追问 200→1000；首页/问事页/报告页 `maxlength` 与计数同步 | `platform.test.ts` 覆盖 4000 成功 / 4001 失败、context 4000/4001、追问 1000 成功 / 1001 失败；长文本提交不再被静默截断 |
+| 流式 AI 会诊后端 | 新建 `apps/agent/src/stream.ts` + `POST /api/consult/stream`（Hono）与 `apps/web/server/api/consult/stream.post.ts`（Nuxt 代理）：NDJSON 事件 `status/meta/thinking/tool/phase/delta/reset/done/error`；Mastra Agent 内部思考 + 4 个只读工具（≤3 次）、450–900 字四段 Markdown；`reasoning` 只上报累计字数绝不泄露原文；主模型中途失败 `reset` 清屏并回退备用模型，全部失败保留两师并可重试；无模型输出本地规则整理；上游响应设置 `no-cache, no-transform` 与 `x-accel-buffering: no` | `stream.test.ts` 4 例（推理原文不在 NDJSON、隐藏字数/工具事件、reset 回退、全失败错误）；`app.test.ts` 新增流式本地 NDJSON 与 400/422 安全阻断；`npm run check` 364 tests 通过 |
+| 报告页自动流式会诊 UI | `reading/[id].vue` 进入自动启动 `/api/consult/stream`，40ms 缓冲增量渲染 Markdown；状态条显示准备/深度思考/流式输出/会诊完成（模型、耗时、隐藏字数、工具次数、参考古籍）；折叠区展示隐藏推理说明与工具步骤；`sessionStorage` 缓存同会话结果、刷新不重跑、重新会诊强制重跑；目录新增「AI 会诊」；移除旧 `/api/consult` 手动按钮与短要点区块；`main.css` 新增 `.ai-consult-*` 亮暗主题与移动端样式 | 桌面/移动、亮/暗主题截图验收；真实模型流式增量到达、隐藏推理不出现、工具步骤可见、0 pageerror / 0 console error、无横向溢出 |

@@ -2,6 +2,7 @@
 import { copyText } from '~/utils/browser'
 import { citationBookMap, citationHref } from '~/utils/citation'
 import type { PosterReadingInput } from '~/utils/reportPoster'
+import { renderArticleMarkdown } from '~/utils/markdown'
 
 interface ChartFactView {
   kind: string
@@ -160,6 +161,7 @@ const allCitations = computed(() => {
 const tocItems = computed(() => {
   const items: Array<{ id: string; label: string }> = []
   if (uniqueFacts.value.length) items.push({ id: 'facts', label: '盘面速览' })
+  items.push({ id: 'ai-consult', label: 'AI 会诊' })
   items.push({ id: 'masters', label: '两师会诊' })
   items.push({ id: 'followups', label: '同一盘追问' })
   if (allCitations.value.length) items.push({ id: 'citations', label: '古籍引文' })
@@ -190,9 +192,22 @@ function setupTocObserver() {
   sections.forEach((section) => tocObserver!.observe(section))
 }
 
-onMounted(() => nextTick(setupTocObserver))
+onMounted(() => {
+  nextTick(setupTocObserver)
+  // 报告就绪后自动发起一次流式 AI 会诊（同一标签页会话内缓存结果，刷新不重复消耗模型）
+  setTimeout(() => {
+    if (detail.value && aiConsultPhase.value === 'idle' && !aiConsultStreaming.value) void runAiConsult(false)
+  }, 180)
+})
 watch(tocItems, () => nextTick(setupTocObserver), { deep: true })
-onBeforeUnmount(() => tocObserver?.disconnect())
+onBeforeUnmount(() => {
+  tocObserver?.disconnect()
+  aiConsultAbort?.abort()
+  if (aiConsultFlushTimer) {
+    clearTimeout(aiConsultFlushTimer)
+    aiConsultFlushTimer = null
+  }
+})
 
 const copied = ref(false)
 const sharing = ref(false)
@@ -316,70 +331,289 @@ async function vote(choice: 'a' | 'b' | 'draw') {
   }
 }
 
-const agentLoading = ref(false)
-const agentError = ref('')
-const agentResult = ref<{
-  mode?: 'local' | 'mastra'
-  engine?: string
-  model?: string | null
-  agentNote?: string | null
-  passages?: Array<{ book: string; loc: string; text: string }>
-  harness?: {
-    traceId: string
-    durationMs: number
-    configuredModels?: string[]
-    attempts: Array<{ model: string; status: string; durationMs: number }>
-    fallbackUsed: boolean
-    degraded: boolean
-    toolCalls: string[]
-    toolErrors: number
-    steps: number
-    tokens: number | null
-  }
-} | null>(null)
-
-function agentNotePoints(note: string): string[] {
-  return formatAgentNote(note)
-    .split(/\n+/)
-    .map((line) =>
-      line
-        .replace(/^\s*(?:\d+[.、)]|[一二三四五六七八九十]+[、.])\s*/, '')
-        .replace(/^\s*[·•]\s*/, '')
-        .trim(),
-    )
-    .filter(Boolean)
-    .slice(0, 6)
+interface AiConsultTool {
+  name: string
+  status: 'start' | 'done'
+  ok?: boolean
 }
 
-const agentPoints = computed(() => agentNotePoints(agentResult.value?.agentNote ?? ''))
-const agentModelLabel = computed(() => {
-  const model = agentResult.value?.model ?? ''
+interface AiConsultDone {
+  traceId?: string
+  mode?: 'mastra' | 'local' | string
+  model?: string | null
+  durationMs?: number
+  hiddenReasoningChars?: number
+  toolCalls?: string[]
+  toolErrors?: number
+  steps?: number
+  tokens?: number | null
+  passageCount?: number
+  fallbackUsed?: boolean
+}
+
+const aiConsultText = ref('')
+const aiConsultPhase = ref<'idle' | 'preparing' | 'thinking' | 'answering' | 'done' | 'error'>('idle')
+const aiConsultStatus = ref('')
+const aiConsultError = ref('')
+const aiConsultMeta = ref<AiConsultDone | null>(null)
+const aiConsultThinkingChars = ref(0)
+const aiConsultTools = ref<AiConsultTool[]>([])
+const aiConsultStreaming = ref(false)
+let aiConsultAbort: AbortController | null = null
+let aiConsultFlushTimer: ReturnType<typeof setTimeout> | null = null
+let aiConsultBuffer = ''
+
+const aiConsultCacheKey = computed(() => `augur-ai-consult-v1:${id}`)
+const aiConsultHtml = computed(() => (aiConsultText.value ? renderArticleMarkdown(aiConsultText.value) : ''))
+const aiConsultModelLabel = computed(() => {
+  const model = aiConsultMeta.value?.model ?? ''
   const parts = model.split('/')
   return parts[parts.length - 1] || model
 })
-const agentSeconds = computed(() => {
-  const duration = agentResult.value?.harness?.durationMs ?? 0
-  return (duration / 1000).toFixed(1)
+const aiConsultSeconds = computed(() => ((aiConsultMeta.value?.durationMs ?? 0) / 1000).toFixed(1))
+const aiConsultToolCalls = computed(() => {
+  if (aiConsultMeta.value?.toolCalls?.length) return aiConsultMeta.value.toolCalls
+  return [...new Set(aiConsultTools.value.map((tool) => tool.name))]
+})
+const aiConsultReasoningLabel = computed(() => {
+  const chars = aiConsultMeta.value?.hiddenReasoningChars ?? aiConsultThinkingChars.value
+  return chars > 0 ? `思考过程已隐藏（${chars.toLocaleString()} 字推理）` : '思考过程已隐藏'
 })
 
-async function runAgent() {
-  if (!detail.value || agentLoading.value) return
-  agentLoading.value = true
-  agentError.value = ''
+function aiConsultToolLabel(name: string) {
+  switch (name) {
+    case 'calculate-bazi':
+      return '复核子平八字'
+    case 'calculate-ziwei':
+      return '复核紫微斗数'
+    case 'calculate-meihua':
+      return '复核梅花卦'
+    case 'search-classics':
+      return '查阅古籍原文'
+    default:
+      return name ? `调用 ${name}` : '调用工具'
+  }
+}
+
+function flushAiConsultBuffer() {
+  if (!aiConsultBuffer) return
+  aiConsultText.value += aiConsultBuffer
+  aiConsultBuffer = ''
+}
+
+function scheduleAiConsultFlush() {
+  if (aiConsultFlushTimer) return
+  aiConsultFlushTimer = setTimeout(() => {
+    aiConsultFlushTimer = null
+    flushAiConsultBuffer()
+  }, 40)
+}
+
+function resetAiConsultState() {
+  if (aiConsultFlushTimer) {
+    clearTimeout(aiConsultFlushTimer)
+    aiConsultFlushTimer = null
+  }
+  aiConsultBuffer = ''
+  aiConsultText.value = ''
+  aiConsultMeta.value = null
+  aiConsultError.value = ''
+  aiConsultThinkingChars.value = 0
+  aiConsultTools.value = []
+  aiConsultStatus.value = ''
+}
+
+function persistAiConsult() {
   try {
-    const payload = await $fetch<{ ok: boolean; data: typeof agentResult.value }>('/api/consult', {
+    sessionStorage.setItem(
+      aiConsultCacheKey.value,
+      JSON.stringify({
+        text: aiConsultText.value,
+        meta: aiConsultMeta.value,
+        thinkingChars: aiConsultThinkingChars.value,
+        tools: aiConsultTools.value,
+      }),
+    )
+  } catch {
+    /* 隐私模式或配额不足时忽略缓存 */
+  }
+}
+
+function restoreAiConsultFromCache(): boolean {
+  try {
+    const raw = sessionStorage.getItem(aiConsultCacheKey.value)
+    if (!raw) return false
+    const cached = JSON.parse(raw) as { text?: string; meta?: AiConsultDone | null; thinkingChars?: number; tools?: AiConsultTool[] }
+    if (!cached.text || !cached.meta) return false
+    aiConsultText.value = cached.text
+    aiConsultMeta.value = cached.meta
+    aiConsultThinkingChars.value = cached.thinkingChars ?? 0
+    aiConsultTools.value = Array.isArray(cached.tools) ? cached.tools : []
+    aiConsultPhase.value = 'done'
+    aiConsultStatus.value = ''
+    return true
+  } catch {
+    return false
+  }
+}
+
+function handleAiConsultEvent(ev: Record<string, unknown>) {
+  const type = String(ev.type ?? '')
+  if (type === 'status') {
+    const stage = String(ev.stage ?? '')
+    aiConsultStatus.value = String(ev.message ?? '')
+    if (stage === 'thinking') aiConsultPhase.value = 'thinking'
+    else if (stage === 'prepare' || stage === 'local') aiConsultPhase.value = 'preparing'
+  } else if (type === 'thinking') {
+    const chars = Number(ev.chars ?? 0)
+    if (Number.isFinite(chars)) aiConsultThinkingChars.value = Math.max(aiConsultThinkingChars.value, Math.round(chars))
+    if (aiConsultPhase.value !== 'answering') aiConsultPhase.value = 'thinking'
+  } else if (type === 'tool') {
+    const name = String(ev.name ?? '')
+    const done = ev.status === 'done'
+    if (!done) {
+      aiConsultTools.value.push({ name, status: 'start' })
+      aiConsultStatus.value = `正在${aiConsultToolLabel(name)}…`
+    } else {
+      const pending = [...aiConsultTools.value].reverse().find((tool) => tool.name === name && tool.status === 'start')
+      if (pending) {
+        pending.status = 'done'
+        pending.ok = ev.ok !== false
+      } else {
+        aiConsultTools.value.push({ name, status: 'done', ok: ev.ok !== false })
+      }
+      aiConsultStatus.value = `已${aiConsultToolLabel(name)}，继续综合判断…`
+    }
+    if (aiConsultPhase.value !== 'answering') aiConsultPhase.value = 'thinking'
+  } else if (type === 'phase') {
+    if (ev.phase === 'answer') {
+      aiConsultPhase.value = 'answering'
+      aiConsultStatus.value = '正在流式输出会诊意见…'
+    }
+  } else if (type === 'delta') {
+    const text = String(ev.text ?? '')
+    if (text) {
+      aiConsultBuffer += text
+      if (aiConsultPhase.value !== 'answering') aiConsultPhase.value = 'answering'
+      scheduleAiConsultFlush()
+    }
+  } else if (type === 'reset') {
+    flushAiConsultBuffer()
+    aiConsultBuffer = ''
+    aiConsultText.value = ''
+    aiConsultTools.value = []
+    aiConsultMeta.value = null
+    aiConsultPhase.value = 'thinking'
+    aiConsultStatus.value = String(ev.message ?? '正在切换备用模型…')
+  } else if (type === 'done') {
+    flushAiConsultBuffer()
+    const toolCalls = Array.isArray(ev.toolCalls) ? (ev.toolCalls as unknown[]).map(String) : []
+    aiConsultMeta.value = {
+      traceId: typeof ev.traceId === 'string' ? ev.traceId : undefined,
+      mode: typeof ev.mode === 'string' ? ev.mode : undefined,
+      model: typeof ev.model === 'string' ? ev.model : null,
+      durationMs: typeof ev.durationMs === 'number' ? ev.durationMs : undefined,
+      hiddenReasoningChars: typeof ev.hiddenReasoningChars === 'number' ? ev.hiddenReasoningChars : aiConsultThinkingChars.value,
+      toolCalls,
+      toolErrors: typeof ev.toolErrors === 'number' ? ev.toolErrors : undefined,
+      steps: typeof ev.steps === 'number' ? ev.steps : undefined,
+      tokens: typeof ev.tokens === 'number' ? ev.tokens : null,
+      passageCount: typeof ev.passageCount === 'number' ? ev.passageCount : undefined,
+      fallbackUsed: Boolean(ev.fallbackUsed),
+    }
+    aiConsultPhase.value = 'done'
+    aiConsultStatus.value = ''
+    persistAiConsult()
+  } else if (type === 'error') {
+    flushAiConsultBuffer()
+    aiConsultPhase.value = 'error'
+    aiConsultError.value = String(ev.message ?? 'AI 会诊暂时不可用，两位先生的确定性会诊仍可继续阅读。')
+  }
+}
+
+async function runAiConsult(force = false) {
+  if (!detail.value || aiConsultStreaming.value) return
+  flushAiConsultBuffer()
+  aiConsultAbort?.abort()
+  aiConsultAbort = null
+  if (!force && restoreAiConsultFromCache()) return
+  if (force) {
+    try {
+      sessionStorage.removeItem(aiConsultCacheKey.value)
+    } catch {
+      /* ignore */
+    }
+  }
+  resetAiConsultState()
+  aiConsultStreaming.value = true
+  aiConsultPhase.value = 'preparing'
+  aiConsultStatus.value = '正在排盘、核对盘面并检索古籍…'
+  const controller = new AbortController()
+  aiConsultAbort = controller
+  const followUpContext = followUps.value
+    .slice(0, 3)
+    .map((item, index) => `此前追问${index + 1}：${item.question}`)
+    .join('\n')
+  const body: Record<string, unknown> = { question: detail.value.question, domain: detail.value.domain }
+  if (detail.value.match.request.birth) body.birth = detail.value.match.request.birth
+  if (followUpContext) body.context = followUpContext
+  try {
+    const response = await fetch('/api/consult/stream', {
       method: 'POST',
-      body: {
-        question: detail.value.question,
-        domain: detail.value.domain,
-        ...(detail.value.match.request.birth ? { birth: detail.value.match.request.birth } : {}),
-      },
+      headers: { 'content-type': 'application/json', accept: 'application/x-ndjson' },
+      body: JSON.stringify(body),
+      signal: controller.signal,
     })
-    agentResult.value = payload.data ?? null
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => null)) as { data?: { message?: string }; message?: string } | null
+      throw new Error(payload?.data?.message || payload?.message || 'AI 会诊服务暂不可用')
+    }
+    if (!response.body) throw new Error('当前浏览器不支持流式响应')
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      let newline = buffer.indexOf('\n')
+      while (newline >= 0) {
+        const line = buffer.slice(0, newline).trim()
+        buffer = buffer.slice(newline + 1)
+        if (line) {
+          try {
+            handleAiConsultEvent(JSON.parse(line) as Record<string, unknown>)
+          } catch {
+            /* 忽略不完整行 */
+          }
+        }
+        newline = buffer.indexOf('\n')
+      }
+    }
+    buffer += decoder.decode()
+    if (buffer.trim()) {
+      try {
+        handleAiConsultEvent(JSON.parse(buffer) as Record<string, unknown>)
+      } catch {
+        /* ignore */
+      }
+    }
+    flushAiConsultBuffer()
+    const finalPhase: string = aiConsultPhase.value
+    if (finalPhase !== 'error' && finalPhase !== 'done') {
+      aiConsultPhase.value = 'error'
+      aiConsultError.value = 'AI 会诊未返回完整结果，两位先生的会诊仍可正常阅读。'
+    }
   } catch (error) {
-    agentError.value = errorMessage(error, 'AI 会诊服务暂不可用，当前报告仍可正常阅读')
+    if (controller.signal.aborted) return
+    flushAiConsultBuffer()
+    if (aiConsultPhase.value !== 'error') {
+      aiConsultPhase.value = 'error'
+      aiConsultError.value = error instanceof Error ? error.message : 'AI 会诊暂时不可用，两位先生的会诊仍可阅读'
+    }
   } finally {
-    agentLoading.value = false
+    if (aiConsultAbort === controller) aiConsultAbort = null
+    aiConsultStreaming.value = false
   }
 }
 
@@ -415,13 +649,6 @@ function cleanLine(line: string) {
   return line.replace(/^>\s*/, '').replace(/^- /, '')
 }
 
-function formatAgentNote(note: string) {
-  return note
-    .replace(/\*\*(.+?)\*\*/g, '$1')
-    .replace(/^\s*[*•-]\s+/gm, '· ')
-    .replace(/^\s*#{1,6}\s+/gm, '')
-    .trim()
-}
 </script>
 
 <template>
@@ -501,6 +728,77 @@ function formatAgentNote(note: string) {
           </div>
         </div>
         <ReportFacts :facts="uniqueFacts" />
+      </section>
+
+      <!-- AI 流式会诊（第三位会诊者） -->
+      <section id="ai-consult" class="report-section no-print">
+        <div class="agent-box ai-consult-box">
+          <div class="agent-head">
+            <div>
+              <span class="agent-kicker">第三位会诊者 · 模型实时思考</span>
+              <h2 class="agent-title">AI 会诊</h2>
+              <p class="agent-sub">
+                完整阅读你的问题与补充上下文，结合确定性盘面、两位先生与古籍原文，边思考边流式给出会诊意见；原始推理过程不展示，只保留思考状态与可核对结论。
+              </p>
+            </div>
+            <button type="button" class="btn btn-jade agent-cta" :disabled="aiConsultStreaming" @click="runAiConsult(true)">
+              {{ aiConsultStreaming ? '会诊中…' : '重新会诊' }}
+            </button>
+          </div>
+
+          <div v-if="aiConsultPhase !== 'idle'" class="ai-consult-body">
+            <div class="ai-consult-status" :class="{ 'is-live': aiConsultStreaming, 'is-error': aiConsultPhase === 'error' }">
+              <span class="ai-status-dot" aria-hidden="true"></span>
+              <div class="ai-status-copy">
+                <template v-if="aiConsultPhase === 'error'">
+                  <strong>AI 会诊暂未完成</strong>
+                  <span>{{ aiConsultError }}</span>
+                </template>
+                <template v-else-if="aiConsultPhase === 'done'">
+                  <strong>会诊完成</strong>
+                  <span>
+                    {{ aiConsultMeta?.mode === 'mastra' ? (aiConsultModelLabel || 'Mastra 模型') : '本地规则整理' }} · 用时
+                    {{ aiConsultSeconds }}s · {{ aiConsultReasoningLabel
+                    }}<template v-if="aiConsultToolCalls.length"> · 工具 {{ aiConsultToolCalls.length }} 次</template
+                    ><template v-if="aiConsultMeta?.passageCount"> · 参考古籍 {{ aiConsultMeta.passageCount }} 则</template>
+                  </span>
+                </template>
+                <template v-else>
+                  <strong>{{ aiConsultPhase === 'answering' ? '正在流式输出会诊意见…' : aiConsultPhase === 'thinking' ? '正在深度思考…' : '正在准备会诊…' }}</strong>
+                  <span>{{ aiConsultStatus || '正在排盘、核对盘面并检索古籍…' }}</span>
+                </template>
+              </div>
+              <span v-if="aiConsultStreaming" class="ai-status-elapsed">流式生成中</span>
+            </div>
+
+            <details v-if="aiConsultTools.length || aiConsultThinkingChars" class="ai-thinking">
+              <summary>
+                <span>思考与工具过程（原始推理已隐藏）</span>
+                <strong>{{ aiConsultTools.length }} 步工具</strong>
+                <em>展开</em>
+              </summary>
+              <div class="ai-thinking-body">
+                <p v-if="aiConsultThinkingChars" class="ai-thinking-note">
+                  模型已完成内部推理，按产品约定不展示原始思考文本<template v-if="aiConsultMeta?.hiddenReasoningChars">（已隐藏 {{ aiConsultMeta.hiddenReasoningChars.toLocaleString() }} 字）</template>。
+                </p>
+                <p v-else class="ai-thinking-note">
+                  模型在内部完成思考与综合；本页面只展示结论与工具调用记录，不展示原始推理过程。
+                </p>
+                <ul v-if="aiConsultTools.length" class="ai-tool-list">
+                  <li v-for="(tool, i) in aiConsultTools" :key="i" :class="{ 'is-done': tool.status === 'done', 'is-error': tool.ok === false }">
+                    <span>{{ aiConsultToolLabel(tool.name) }}</span>
+                    <em>{{ tool.status === 'done' ? (tool.ok === false ? '失败' : '完成') : '进行中…' }}</em>
+                  </li>
+                </ul>
+              </div>
+            </details>
+
+            <div v-if="aiConsultText" class="ai-consult-answer" v-html="aiConsultHtml" />
+            <div v-else-if="aiConsultPhase === 'error'" class="ai-consult-fallback">
+              <p>AI 会诊暂时不可用，两位先生的确定性会诊与盘面事实不受影响，可继续往下阅读。</p>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- 两师会诊 -->
@@ -649,13 +947,13 @@ function formatAgentNote(note: string) {
             v-model="followUpQuestion"
             class="input followup-input"
             rows="2"
-            maxlength="200"
+            maxlength="1000"
             :disabled="followUpBusy || followUpRemaining <= 0"
             placeholder="例如：如果下个月还没消息，我该先做哪一步？"
           />
           <div class="followup-foot">
             <span class="form-hint">
-              {{ followUpRemaining > 0 ? `问题请尽量问一件具体的事 · ${followUpQuestion.length}/200` : '本次追问次数已用完，可以另开一份新的问事' }}
+              {{ followUpRemaining > 0 ? `问题请尽量问一件具体的事 · ${followUpQuestion.length}/1000` : '本次追问次数已用完，可以另开一份新的问事' }}
             </span>
             <button type="submit" class="btn btn-primary" :disabled="followUpBusy || followUpQuestion.trim().length < 2 || followUpRemaining <= 0">
               {{ followUpBusy ? '正在推演…' : '继续追问' }}
@@ -773,63 +1071,6 @@ function formatAgentNote(note: string) {
         </div>
       </section>
 
-      <!-- AI 会诊补充 -->
-      <section class="report-section no-print">
-        <div class="agent-box">
-          <div class="agent-head">
-            <div>
-              <span class="agent-kicker">可选 · 第三位整理者</span>
-              <h2 class="agent-title">AI 会诊补充</h2>
-              <p class="agent-sub">两师说完，由模型再做一次克制的交叉整理。</p>
-            </div>
-            <button type="button" class="btn btn-jade agent-cta" :disabled="agentLoading" @click="runAgent">
-              {{ agentLoading ? '正在整理…' : '请求 AI 会诊补充' }}
-            </button>
-          </div>
-          <p v-if="agentError" class="status-message error" style="margin-top: 14px">{{ agentError }}</p>
-
-          <div v-if="agentResult" class="agent-result">
-            <div class="agent-result-head">
-              <div class="agent-result-label">
-                <span class="agent-seal" aria-hidden="true">议</span>
-                <div>
-                  <strong>会诊提要</strong>
-                  <span>{{ agentResult.mode === 'mastra' ? (agentModelLabel || 'Mastra 模型') : '本地规则' }}</span>
-                </div>
-              </div>
-              <div v-if="agentResult.harness" class="agent-pills">
-                <span v-if="agentResult.mode === 'mastra'" class="agent-pill">整理 {{ agentSeconds }}s</span>
-                <span v-if="agentResult.harness.attempts.length > 1" class="agent-pill">尝试 {{ agentResult.harness.attempts.length }} 次</span>
-                <span v-if="agentResult.harness.fallbackUsed" class="agent-pill is-warm">已回退备用</span>
-                <span v-if="agentResult.harness.degraded" class="agent-pill is-warm">已降级本地规则</span>
-                <span v-if="agentResult.harness.tokens" class="agent-pill">Token {{ agentResult.harness.tokens }}</span>
-              </div>
-            </div>
-
-            <div v-if="agentPoints.length" class="agent-points">
-              <div v-for="(point, i) in agentPoints" :key="i" class="agent-point" :class="{ 'is-lead': i === 0 }">
-                <span class="agent-point-no">{{ i + 1 }}</span>
-                <p>{{ point }}</p>
-              </div>
-            </div>
-            <p v-else class="agent-empty">本次没有生成模型补充，已保留上面的两师会诊结果。</p>
-
-            <details v-if="agentResult.passages?.length" class="agent-sources">
-              <summary>
-                <span>可核对古籍</span>
-                <strong>{{ agentResult.passages.length }} 则</strong>
-                <em>展开查看</em>
-              </summary>
-              <div class="agent-source-list">
-                <blockquote v-for="(passage, i) in agentResult.passages" :key="i">
-                  <p>{{ passage.text }}</p>
-                  <cite>——《{{ passage.book }}》{{ passage.loc }}</cite>
-                </blockquote>
-              </div>
-            </details>
-          </div>
-        </div>
-      </section>
     </template>
   </div>
 </template>

@@ -10,6 +10,7 @@ import {
 } from './agents.ts'
 import { listConsultToolIds } from './tools.ts'
 import { getHarnessMetrics } from './metrics.ts'
+import { createConsultStream } from './stream.ts'
 
 export const app = new Hono()
 
@@ -19,7 +20,7 @@ app.get('/health', (c) => {
   return c.json({
     ok: true,
     service: 'augur-agent',
-    version: '1.4.1',
+    version: '1.5.0',
     mode: ready ? 'mastra' : 'local',
     model: ready ? agentModelId : null,
     models,
@@ -36,7 +37,7 @@ app.get('/api/harness/metrics', (c) => {
     ok: true,
     data: {
       service: 'augur-agent',
-      version: '1.4.1',
+      version: '1.5.0',
       modelPlan: getAdvisorModelIds(),
       tools: listConsultToolIds(),
       maxSteps: resolveAgentMaxSteps(),
@@ -98,6 +99,43 @@ app.post('/api/consult', async (c) => {
     }
     return c.json({ ok: false, code: 'INTERNAL_ERROR', message: 'AI 会诊服务内部异常，请稍后再试' }, 500)
   }
+})
+
+app.post('/api/consult/stream', async (c) => {
+  let raw: unknown
+  try {
+    raw = await c.req.json()
+  } catch {
+    return c.json({ ok: false, code: 'INVALID_JSON', message: '请求体不是合法的 JSON' }, 400)
+  }
+  const parsed = ConsultInputSchema.safeParse(raw)
+  if (!parsed.success) {
+    return c.json(
+      { ok: false, code: 'INVALID_INPUT', message: parsed.error.issues[0]?.message ?? '问题内容不完整' },
+      400,
+    )
+  }
+  const verdict = checkSafety(parsed.data.question)
+  if (isBlocking(verdict)) {
+    return c.json(
+      {
+        ok: false,
+        code: 'SAFETY_BLOCK',
+        message: verdict.message ?? '该问题不适合用术数工具回答，请先照顾好自己的现实状况。',
+        detail: { level: verdict.level },
+      },
+      422,
+    )
+  }
+  const stream = createConsultStream(parsed.data, { signal: c.req.raw.signal })
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      'content-type': 'application/x-ndjson; charset=utf-8',
+      'cache-control': 'no-cache, no-transform',
+      'x-accel-buffering': 'no',
+    },
+  })
 })
 
 app.notFound((c) => c.json({ ok: false, code: 'NOT_FOUND', message: '接口不存在' }, 404))
