@@ -165,3 +165,22 @@ export function stripMarkdownForSpeech(markdown: string): string {
     .join('\n')
     .slice(0, 6000)
 }
+
+/** 流式期间追问排队上限（复用自 Badseed Chat 运行中排队设计，按 Augur 追问场景重写） */
+export const MAX_CONSULT_QUEUE = 3
+
+export function enqueueConsultQueue<T>(queue: T[], item: T, max = MAX_CONSULT_QUEUE): T[] {
+  if (queue.length >= max) return queue
+  return [...queue, item]
+}
+
+export function dequeueConsultQueue<T>(queue: T[]): { next: T | null; rest: T[] } {
+  if (!queue.length) return { next: null, rest: queue }
+  const [next, ...rest] = queue
+  return { next: next ?? null, rest }
+}
+
+export function removeConsultQueueItem<T extends { id: string }>(queue: T[], id: string): T[] {
+  const next = queue.filter((item) => item.id !== id)
+  return next.length === queue.length ? queue : next
+}

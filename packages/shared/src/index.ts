@@ -83,6 +83,15 @@ export const ReadingAiConsultSaveSchema = z.object({
 })
 export type ReadingAiConsultSaveInput = z.infer<typeof ReadingAiConsultSaveSchema>
 
+/** 只读会诊快照分享：有效期选项（小时，0=永久）与显式确认 */
+export const AI_CONSULT_SHARE_TTL_HOURS = [24, 168, 720, 0] as const
+export const ReadingAiConsultShareCreateSchema = z.object({
+  ttlHours: z.union([z.literal(24), z.literal(168), z.literal(720), z.literal(0)]).default(168),
+  includeEvidence: z.boolean().default(false),
+  confirm: z.boolean().refine((value) => value === true, { message: '请先勾选确认公开只读快照' }),
+})
+export type ReadingAiConsultShareCreateInput = z.infer<typeof ReadingAiConsultShareCreateSchema>
+
 export const ChartBaziSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   time: z.string().regex(/^\d{2}:\d{2}$/),
