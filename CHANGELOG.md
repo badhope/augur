@@ -2,9 +2,16 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v2.0.0**（2026-12-30）
+当前正式版本：**v2.0.1**（2026-12-30）
 
 ---
+
+## v2.0.1 · 线上真实模型验收补记与证据面板/移动端视觉补丁（2026-12-30）
+
+- **视觉补丁（截图验收发现）**：`AiEvidencePanel` 证据条目的「引用」按钮原来被 grid 拉伸为整行细长条 → 改为 `justify-self:start; width:fit-content` 的小胶囊（实测 47×23px）；两师摘要由纯文本 `## 盘/断/据` 原样输出 → 改用 `renderArticleMarkdownCached` 渲染为结构化 Markdown（标题/列表正常）；移动端 AI 头部操作区改为两列网格（查找/复制全文、导出记录/分享快照各一行，「重新会诊」整行通栏），390px 无横向溢出。
+- **验收脚本修复**：`scripts/ai-consult-eval.mjs` 每个用例携带唯一 `messageId: eval-<id>`、G17/G18 使用独立消息 id，避免跨用例误触 409 幂等窗口；安全阻断校验同时兼容 Agent 顶层 `code` 与 Web 包装的 `error.code`；`scripts/e2e-ai-consult.mjs` 的 console 错误附带来源 URL 便于定位。
+- **线上真实模型验收（v2.0.1 部署后补记）**：`/api/health` 与 Agent `/health` 均为 2.0.1，`npm run smoke` 11/11；`scripts/e2e-ai-consult.mjs --online --base https://augur.badhope.top` **15/15 通过**（真实模型 `agnes-3.0-flash-AG`，含 6 节长回答大纲、改写分支、TXT 附件、HTML 导出、只读快照匿名读/撤销 404、双标签同步、8 秒撤销、390px 无溢出、0 console/page error）；`scripts/ai-consult-eval.mjs --online --base https://augur.badhope.top --delay 1800` **20/20 通过**（15 次普通/多轮/引用/超长上下文 4.4–10.5s，安全阻断 G20 422 `SAFETY_BLOCK` 281ms）；官方 Mastra 通道线上实测 `POST /api/consult/ui?protocol=mastra` 返回 200、响应头 `x-augur-consult-protocol: mastra`，含 `data-consult-status/meta/evidence` 前置、`text-delta/text-end`、`data-consult-done`（`mode: mastra`、`model: openai/agnes-3.0-flash-AG`、`durationMs: 5267`、`fallbackUsed: false`）；线上截图 `online-v200-*.png`（AI 区/大纲/证据/查找/改写/移动端）在验收目录，不入库。
+- **测试/门禁**：`npm run check` 通过 **425 tests（core 221 / web 144 / agent 60）** + typecheck + 边界/内容门禁 + build；版本统一 `2.0.1`。
 
 ## v2.0.0 · AI 会诊总计划 31 项全部完成：协议可靠性、会话增强、导出管理、观测评测与 v2 收口（2026-12-30）
 

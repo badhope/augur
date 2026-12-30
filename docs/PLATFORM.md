@@ -1,6 +1,6 @@
 # Augur 平台设计
 
-> 状态：v2.0.0 正式版（2026-12-30）· 在线入口 <https://augur.badhope.top>
+> 状态：v2.0.1 正式版（2026-12-30）· 在线入口 <https://augur.badhope.top>
 
 Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的先生各自给出本门读象，标注分歧、古籍引证与可验证断言；报告就绪后自动由独立 Mastra AI 会诊模块读取完整问题与上下文，真实思考、调用只读工具并以 Markdown 流式输出第三位会诊意见。
 
@@ -173,4 +173,5 @@ CI 为 `.github/workflows/ci.yml`，必需检查名 `Type check & build`；`main
 - **前端能力**：会话内查找（CSS Highlight API、N/M、Enter/Shift+Enter/Esc）、长回答大纲（≥600 字或 ≥2 标题）、四种快捷改写（分支版本）、证据/工具/历史引用与来源标签、TXT/MD 附件（≤20KB×2）、确定性摘要与主题标签、多标签 `BroadcastChannel` 同步（450ms 防回环）、8 秒撤销、断线恢复与失败回滚、可打印 HTML 与全版本导出、`/me` AI 会诊摘要与清空、`/admin` 观测面板、`/about#ai-consult-help` 帮助说明、移动快捷条。
 - **性能**：`renderArticleMarkdownCached`（LRU 120）、历史轮 `v-memo`、导出/分享弹窗 `defineAsyncComponent`、流式期间搜索暂缓；当前构建首屏客户端 11.66MB（gzip 8.93MB），Nitro 29.22MB，Agent 18.1MB。
 - **质量脚本**：`npm run eval:consult`（`scripts/ai-consult-eval.mjs`，G01–G20 黄金问题，本地 20/20）；`node scripts/e2e-ai-consult.mjs --base ... --screenshots ...`（15 项 Playwright 场景，按需加载不入生产依赖）；本地后台/清空额外验收 14/14。
-- **验收数据**：`npm run check` 425 tests（core 221 / web 144 / agent 60）；安全审计、依赖评估（M4-07）与可恢复流结论见 `docs/AI-CONSULT-AUDIT.md` 第 7 节；本地/线上验收记录见 `docs/QUALITY-AUDIT.md` 第 24 节。
+- **验收数据**：`npm run check` 425 tests（core 221 / web 144 / agent 60）；安全审计、依赖评估（M4-07）与可恢复流结论见 `docs/AI-CONSULT-AUDIT.md` 第 7 节；本地/线上验收记录见 `docs/QUALITY-AUDIT.md` 第 25 节。
+- **v2.0.1 补丁**：证据面板「引用」按钮改为小胶囊、两师摘要改用 `renderArticleMarkdownCached` 渲染、移动端 AI 头部操作区两列网格；线上真实模型 E2E 15/15、黄金评测 20/20、官方 Mastra 通道线上返回 `x-augur-consult-protocol: mastra`（`agnes-3.0-flash-AG` 5267ms）。

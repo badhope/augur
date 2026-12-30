@@ -1,6 +1,6 @@
 {
   "name": "@augur/shared",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "type": "module",
   "description": "Augur 跨端共享契约、常量与中文标签",
