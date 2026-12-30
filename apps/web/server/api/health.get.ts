@@ -11,7 +11,7 @@ export default defineEventHandler(async () => {
   return {
     ok: dbOk,
     service: 'Augur Web 平台',
-    version: '2.1.0',
+    version: '2.1.1',
     time: new Date().toISOString(),
     db: dbOk ? 'ready' : 'degraded',
     latencyMs: Date.now() - started,

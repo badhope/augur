@@ -2897,19 +2897,19 @@ ol {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
 .ai-model-picker select {
-  max-width: 190px;
-  padding: 4px 8px;
+  max-width: 250px;
+  padding: 5px 9px;
   border: 1px solid var(--line-soft);
   border-radius: 999px;
   background: var(--card);
   color: var(--ink-soft);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -3701,7 +3701,9 @@ ol {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  font-size: 12.5px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 13.5px;
   color: var(--muted);
 }
 
@@ -3725,8 +3727,8 @@ ol {
 
 .ai-followup-hint {
   margin: 0;
-  font-size: 12.5px;
-  line-height: 1.65;
+  font-size: 14px;
+  line-height: 1.7;
   color: var(--muted);
 }
 
@@ -3833,14 +3835,14 @@ ol {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--ink-soft);
 }
 
 .ai-budget-title em {
   margin-left: auto;
   font-style: normal;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 
@@ -3871,7 +3873,7 @@ ol {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 
@@ -3890,7 +3892,7 @@ ol {
 
 .ai-evidence-section h4 {
   margin: 0 0 5px;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 600;
   letter-spacing: 0.08em;
   color: var(--muted);
@@ -3898,7 +3900,7 @@ ol {
 
 .ai-evidence-section p {
   margin: 0 0 4px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.7;
   color: var(--ink-soft);
   white-space: pre-wrap;
@@ -3922,8 +3924,8 @@ ol {
   gap: 1px;
   padding-left: 9px;
   border-left: 2px solid var(--line);
-  font-size: 12.5px;
-  line-height: 1.65;
+  font-size: 14px;
+  line-height: 1.7;
   color: var(--muted);
 }
 
@@ -3945,14 +3947,14 @@ ol {
 }
 
 .ai-evidence-section blockquote strong {
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--ink);
 }
 
 .ai-evidence-section blockquote span,
 .ai-evidence-master-body {
-  font-size: 12.5px;
-  line-height: 1.65;
+  font-size: 14px;
+  line-height: 1.75;
   color: var(--muted);
 }
 
@@ -3962,11 +3964,11 @@ ol {
 .ai-evidence-master-body h2,
 .ai-evidence-master-body h3,
 .ai-evidence-master-body h4 {
-  margin: 5px 0 2px;
+  margin: 6px 0 2px;
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--ink);
 }
 .ai-evidence-master-body p { margin: 2px 0; }
@@ -9129,14 +9131,14 @@ select.library-book-select-input {
 .ai-attach-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 9px;
+  gap: 5px;
+  padding: 5px 11px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--card);
   color: var(--ink-soft);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -9192,14 +9194,14 @@ select.library-book-select-input {
   flex: none;
   justify-self: start;
   width: fit-content;
-  margin: 3px 0 0;
-  padding: 2px 11px;
+  margin: 4px 0 0;
+  padding: 3px 12px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--card);
   color: var(--ink-soft);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 12.5px;
   line-height: 1.5;
   cursor: pointer;
 }
@@ -9754,4 +9756,39 @@ select.library-book-select-input {
   .ai-compare-actions { width: 100%; }
   .ai-compare-actions .btn { flex: 1; justify-content: center; }
   .ai-context-note-add { flex-direction: column; }
+}
+
+/* v2.1.1 字号可读性统一：对照弹窗与长期背景速记按正文 15px / 辅助 13px 起，避免小字 */
+.ai-compare-card .poster-modal-head strong { display: inline-flex; align-items: center; gap: 8px; font-size: 22px; }
+.ai-compare-card .poster-modal-head strong svg { flex: none; }
+.ai-compare-card .poster-modal-head span { font-size: 13px; line-height: 1.6; }
+.ai-compare-question { font-size: 15px; line-height: 1.75; }
+.ai-compare-question span { font-size: 12px; }
+.ai-compare-picker { font-size: 13px; }
+.ai-compare-picker select { padding: 9px 11px; font-size: 14px; }
+.ai-compare-vs { font-size: 15px; }
+.ai-compare-side-label { font-size: 12px; }
+.ai-compare-side-head strong { font-size: 15px; }
+.ai-compare-status { padding: 3px 10px; font-size: 12.5px; }
+.ai-compare-meta { gap: 6px 12px; font-size: 12.5px; }
+.ai-compare-content { font-size: 15px; line-height: 1.8; }
+.ai-compare-markdown h2 { font-size: 19px; }
+.ai-compare-markdown h3 { font-size: 17px; }
+.ai-compare-markdown code { font-size: 13.5px; }
+.ai-compare-markdown table { font-size: 13.5px; }
+.ai-compare-empty, .ai-compare-error { font-size: 14px; line-height: 1.7; }
+.ai-compare-side-foot { padding: 10px 12px; font-size: 12.5px; }
+.ai-compare-copy { padding: 5px 12px; font-size: 13px; }
+.ai-compare-note { font-size: 13px; }
+.ai-context-notes-head strong { font-size: 15px; }
+.ai-context-notes-head span { font-size: 12.5px; }
+.ai-context-notes-list label { font-size: 14px; line-height: 1.7; }
+.ai-context-notes-empty, .ai-context-note-hint { font-size: 13px; line-height: 1.7; }
+.ai-context-note-add input { padding: 10px 11px; font-size: 14px; }
+.ai-context-note-add .btn { font-size: 13px; }
+.ai-context-note-close, .ai-context-note-remove { width: 28px; height: 28px; }
+@media (max-width: 640px) {
+  .ai-followup-hint { font-size: 14px; }
+  .ai-compare-content { font-size: 15px; }
+  .ai-context-notes-list label { font-size: 14.5px; }
 }
