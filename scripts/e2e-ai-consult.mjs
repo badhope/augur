@@ -77,7 +77,7 @@ async function main() {
   const pageErrors = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
   page.on('console', (message) => {
-    if (message.type() === 'error') pageErrors.push(message.text())
+    if (message.type() === 'error') pageErrors.push(`${message.text()} @ ${message.location()?.url || 'unknown'}`)
   })
 
   const waitDone = async (target, timeout = 120_000) => {

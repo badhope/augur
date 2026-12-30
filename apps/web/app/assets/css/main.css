@@ -3949,11 +3949,29 @@ ol {
   color: var(--ink);
 }
 
-.ai-evidence-section blockquote span {
+.ai-evidence-section blockquote span,
+.ai-evidence-master-body {
   font-size: 12.5px;
   line-height: 1.65;
   color: var(--muted);
 }
+
+.ai-evidence-master-body > :first-child { margin-top: 0; }
+.ai-evidence-master-body > :last-child { margin-bottom: 0; }
+.ai-evidence-master-body h1,
+.ai-evidence-master-body h2,
+.ai-evidence-master-body h3,
+.ai-evidence-master-body h4 {
+  margin: 5px 0 2px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.ai-evidence-master-body p { margin: 2px 0; }
+.ai-evidence-master-body ul,
+.ai-evidence-master-body ol { margin: 2px 0; padding-left: 18px; }
 
 @keyframes aiConsultPulse {
   0% { box-shadow: 0 0 0 0 rgba(192, 57, 43, 0.35); }
@@ -9172,14 +9190,17 @@ select.library-book-select-input {
 
 .ai-evidence-quote-btn {
   flex: none;
-  margin-left: 6px;
-  padding: 1px 8px;
+  justify-self: start;
+  width: fit-content;
+  margin: 3px 0 0;
+  padding: 2px 11px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--card);
   color: var(--ink-soft);
   font: inherit;
   font-size: 11.5px;
+  line-height: 1.5;
   cursor: pointer;
 }
 
@@ -9359,5 +9380,29 @@ select.library-book-select-input {
 
   .ai-outline {
     margin: 8px 0 10px;
+  }
+}
+
+/* v2.0.0 视觉补丁：移动端 AI 会诊头部操作区改为两列网格，避免按钮散落与主按钮过厚 */
+@media (max-width: 640px) {
+  .ai-consult-head-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    margin-left: 0;
+    justify-content: stretch;
+  }
+  .ai-consult-head-actions > button {
+    justify-content: center;
+    width: 100%;
+    padding: 9px 8px;
+    font-size: 13px;
+  }
+  .ai-consult-head-actions > .btn-primary,
+  .ai-consult-head-actions > .agent-cta {
+    grid-column: 1 / -1;
+    width: 100%;
+    padding: 10px 12px;
   }
 }

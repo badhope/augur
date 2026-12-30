@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ChevronDown, Database, Gauge } from 'lucide-vue-next'
+import { renderArticleMarkdownCached } from '~/utils/markdown'
 
 /**
  * 本次送入模型的证据清单与上下文预算（借鉴 mingyu prompt-evidence 的「先算后提示、证据可见」
@@ -148,7 +149,7 @@ const isFollowUp = computed(() => (props.data?.mode ?? evidence.value.mode) === 
         <h4>两师摘要</h4>
         <blockquote v-for="(master, index) in evidence.masters" :key="index">
           <strong>{{ master.name || master.masterId }}</strong>
-          <span>{{ master.excerpt }}</span>
+          <div class="ai-evidence-master-body" v-html="renderArticleMarkdownCached(master.excerpt || '')" />
         </blockquote>
       </div>
       <div v-if="evidence.passages?.length" class="ai-evidence-section">
