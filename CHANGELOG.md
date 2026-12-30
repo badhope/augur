@@ -16,6 +16,7 @@
 - **Agent**：新增 `calculate-qimen` / `calculate-liuren` / `calculate-xiangfa` 三个只读工具（共 7 个），UIMessage Stream 工具名归一、Prompt 与模型流式上下文选对/典籍均按六师选对。
 - **遗留修复**：`useDialogFocusTrap` 处理父级 `v-if` 直接卸载与打开后立即关闭，关闭或卸载后等 DOM 补丁完成再向仍在文档内的触发元素归还焦点。
 - **验收**：`npm run check` 通过 **446 tests（core 233 / web 152 / agent 61）** + typecheck + 边界/内容门禁 + build；本地生产构建 Playwright 实测奇门九宫/六壬四课三传/相法七卡/六师榜/图谱深链/报告事实卡/移动端无横向溢出，截图 `local-v220-*.png`（验收目录，不入库）。
+- **线上验收**：部署后 `/api/health`=2.2.0，`npm run smoke` 11/11；线上 Playwright 真实验收通过（奇门/六壬/相法排盘、六师榜、图谱深链与 39/94、真实问事报告事实卡、390px 无横向溢出、0 console/page error），截图 `online-v220-*.png`（验收目录，不入库）。
 
 ## v2.1.1 · AI 会诊字号可读性统一（2026-12-30）
 
