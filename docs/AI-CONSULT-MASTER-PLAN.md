@@ -1,6 +1,6 @@
 # Augur AI 会诊对标总计划书（Master Plan）
 
-> 当前版本：v2.0.0（2026-12-30）· 线上入口 <https://augur.badhope.top>
+> 当前版本：v2.1.0（2026-12-30）· 线上入口 <https://augur.badhope.top>
 > 参考仓：`references/augur-fusion/`（12 个浅克隆，仅本地参考，不入库）
 > 定位：本文件是 Augur AI 会诊后续迭代的**唯一真源**。以后每轮直接按第 3 节执行队列取第一个未勾选项推进，不需要用户再回复「继续」。
 
@@ -13,6 +13,7 @@
 - 已学完并落地：AI SDK v7 UIMessage Stream / `@ai-sdk/vue` `useChat`、思考块、工具复核卡、停止/复制/重试、多轮追问与编辑重发、证据清单与上下文预算、服务端加密持久化、引用追问、模型偏好、反馈、Markdown/JSON 导出、语音输入、语音朗读、回到最新、回答版本分支（branch picker）。
 - v1.10.0 已用自有项目复用补齐两项：流式追问排队（M1-06，复用 Badseed 运行中排队）与只读会诊快照分享（M3-01，复用 Badseed 只读分享设计）。
 - **v2.0.0 已把第 4 节全部 31 项完成（31/31，剩 0 项）**：官方 `@mastra/ai-sdk` `handleChatStream` 双通道 PoC（M1-01）、发送幂等与软限流（M1-02）、断线恢复（M1-03）、上下文预算强制压缩（M1-04）、模型健康冷却（M1-05）、重新生成失败回滚（M1-07）、会话内查找（M2-01）、长回答大纲（M2-02）、快捷改写（M2-03）、引用增强（M2-04）、TXT/MD 附件（M2-05）、摘要标签（M2-06）、多标签同步（M2-07）、移动快捷条（M2-08）、可打印 HTML 与全版本导出（M3-02）、`/me` 会诊记录管理（M3-03）、清空撤销（M3-04）、后台观测（M4-01）、黄金评测 20 例（M4-02）、Playwright E2E（M4-03）、性能优化（M4-04）、无睑碍与焦点陷阱（M4-05）、安全审计（M4-06）、依赖评估（M4-07）、Prompt 版本化与 A/B（M5-01）、帮助与隐私说明（M5-02）、脱敏反馈复盘队列（M5-03）、最终收口（M5-04）。
+- **v2.1.0 回答「学完没有？其他项目」**：12 个参考仓主干能力已全部吸收或明确划界（核对见第 7 节）；另对自有项目做第二轮审计，从 Badseed 吸收双模型对照（K2）、草稿持久化与离开保护（K3）、长期记忆思路（K4），从 Astra 吸收模型实测表现（K1），从 StudyFlow 吸收长期背景思路（K4），全部实现并上线。参考仓未吸收项均属产品边界外（工具审批/写操作、多会话侧栏、生成式 UI 卡片、Realtime 语音通话等），不是遗漏。
 - 所有“还剩什么”全部进入本计划书；后续如继续迭代，直接在本文件第 4 节追加新条目并按同一规则自主推进。
 
 ---
@@ -48,7 +49,8 @@
 - [x] v1.9.1 修复分支切换丢失未选中版本反馈问题（反馈保留集合纳入 branches 所有版本 id）
 - [x] v1.10.0 流式追问排队（M1-06，复用 Badseed 排队设计，最多 3 条可取消/清空自动串行发送）+ 只读会诊快照分享（M3-01，独立 `acs_*` 令牌/加密脱敏快照/TTL/撤销/显式确认/`/consult/s/:token` 只读页，不含出生日期与账号信息）
 - [x] v2.0.0 全计划收口（31/31）：官方 `@mastra/ai-sdk` `handleChatStream` 可切换通道 + 默认适配层保留、滑动窗口限流与幂等、断线恢复与 8 秒撤销、上下文预算压缩、模型健康冷却、查找/大纲/改写/引用/附件/摘要/多标签/移动快捷条、可打印 HTML 与全版本导出、`/me` 会诊管理与清空、后台观测与脱敏反馈复盘、黄金评测 20 例、Playwright E2E 15 项、Markdown 渲染缓存与异步弹窗、焦点陷阱与 aria-live 节流、Prompt v1/v2 与 A/B。
-- 当前质量：`npm run check` **425 tests（core 221 / web 144 / agent 60）** + typecheck + 边界/内容门禁 + build；本地黄金评测 20/20、本地 Playwright E2E 15/15、后台/清空额外验收 14/14；线上 smoke 11/11；三端同步 + 生产环境部署。
+- [x] v2.1.0 跨项目吸收第二轮（K1–K4）：Astra 模型实测表现进入模型下拉与后台；Badseed 双模型对照会诊（并发流式并排、错误隔离、不覆盖当前会诊）；Badseed 草稿持久化与流式离开保护；Badseed Memory/StudyFlow 长期记忆落地为本机「长期背景速记」（随会诊进入 context 与证据面板，不进公开快照）。
+- 当前质量：`npm run check` **433 tests（core 221 / web 151 / agent 61）** + typecheck + 边界/内容门禁 + build；本地黄金评测 20/20、本地 Playwright E2E 15/15、v2.1.0 本地验收 22/22、后台/清空额外验收 14/14；线上 smoke 11/11；三端同步 + 生产环境部署。
 
 ---
 
@@ -241,6 +243,39 @@
 | 2026-12-30 | M4-01–M4-07 观测、评测、性能、无障碍、安全与评估 | v2.0.0 | 后台观测与脱敏复盘面板；黄金评测 20/20；E2E 脚本 15/15；Markdown 缓存/异步弹窗/焦点陷阱/安全用例；依赖评估结论写入 AUDIT |
 | 2026-12-30 | M5-01–M5-04 Prompt 版本、帮助、反馈队列、发布收口 | v2.0.0 | Prompt v1/v2 + A/B + 指标聚合；about 隐私说明；脱敏反馈复盘；文档全线刷新，425 tests，三端同步 + tag/Release + 生产环境部署 + 线上真实模型验收 |
 | 2026-12-30 | 线上真实模型全链路验收 + 视觉/脚本补丁 | v2.0.1 | 线上 E2E 15/15（真实模型 6 节大纲/改写/附件/HTML/快照/多标签/撤销/390px）；黄金评测 20/20（安全阻断 422 281ms）；官方 Mastra 通道线上 PoC 200 + `x-augur-consult-protocol: mastra`（agnes 5267ms）；证据引用按钮/两师 Markdown/移动端操作网格视觉补丁；425 tests；smoke 11/11；截图 `online-v200-*.png` |
+| 2026-12-30 | K1–K4 跨项目吸收第二轮（Astra/Badseed/StudyFlow） | v2.1.0 | K1 模型实测表现（均耗时/成功率进入模型下拉与后台）；K2 双模型对照会诊（并发流式并排/错误隔离/复制/移动单列/不覆盖当前会诊）；K3 追问草稿 sessionStorage 恢复 + 流式 beforeunload/路由离开确认；K4 本机长期背景速记（≤8 条×500 字，启用后进入 context 与证据面板，不进快照）；433 tests；本地验收 22/22（`local-v210-*.png`）；线上真实模型验收见 QUALITY-AUDIT 第 26 节 |
+
+---
+
+## 7. 跨项目第二轮审计（v2.1.0 · 「学完没有？其他项目」）
+
+### 7.1 12 个参考仓核对结论（± 有边界的覆盖）
+
+| 参考仓 | 覆盖情况 | 未吸收项与理由 |
+| --- | --- | --- |
+| vercel-ai / mastra | v7 UIMessage Stream、SSE 心跳、useChat、官方 handleChatStream v7 通道、主备/冷却/工具/证据预算全部落地 | Mastra network 多 Agent 路由、企业 ee/ 不引入；平滑流由官方 transport 处理 |
+| nuxt-chat-vue / iztro | 多轮、编辑重发、停止、反馈、持久化、语音输入、自动摘要标签 | 无未覆盖核心项 |
+| vercel-chatbot / assistant-ui | 思考块自动开合、工具复核卡、建议 chips、模型选择、分支版本、操作条、查找/大纲 | 多会话侧栏超出「一报告一线程」边界；工具审批不适用于只读工具；「@assistant-ui/vue」0.0.10 不引生产 |
+| copilotkit / ag-ui | human-in-loop 与事件模型已评估 | 生成式 UI/写操作审批超出现阶段只读会诊边界；保持 AI SDK UIMessage Stream 不切 AG-UI |
+| langchain-agent-chat-ui / mingyu / taibu（AGPL 只参考） | 工具折叠、证据清单、预算条、引用/导出/回到最新/分享 | 线程侧栏不需要；未复制 AGPL 代码 |
+| numerologist-skills | 八字/紫微口径与 G11–G14 评测题 | 奇门遁甲不在 Augur 当前三式范围 |
+
+### 7.2 自有项目审计与吸收
+
+| 自有项目 | 发现的可复用能力 | v2.1.0 处理 |
+| --- | --- | --- |
+| **Badseed** | Compare 双模型并排 + 裁判；Memory 长期记忆；offlineCache 草稿；useLeaveGuard 离开保护；realtimeVoice 实时通话；Assistants 助手预设；Artifacts 工作区；outbox 排队；share 分享 | 排队/分享已于 v1.10/v2.0 复用；本轮吸收 **K2 双模型对照**、**K3 草稿持久化 + 离开保护**、**K4 长期记忆思路（本机背景速记）**；实时通话/工作区产物/助手自定义 prompt/多会话管理列边界外（Augur 是一报告一线程且工具只读） |
+| **Astra** | 模型广场用真实流量展示实测速度/成功率/价格/缓存；渠道巡检与告警 | 吸收 **K1 模型实测表现**（agent metrics → `/health` → `/api/consult/models` → 下拉/后台）；价格/计费/额度/渠道探活属网关产品，不在 Augur 范围 |
+| **StudyFlow** | AI 导师长期记忆；课程 RAG 原文引用；教师 AI 动作提案二次确认后执行 | 长期记忆落为 **K4 本机背景速记**；RAG 原文引用已由 `@augur/core` 古籍检索 + 证据面板覆盖；写操作提案暂不引入（保持只读会诊边界，后续若做「写入应验簿」再按二次确认模式接入） |
+| **Rubbish / SI6** | 学术社区、MCP 编辑角色门禁与审计 | 不适用于 AI 会诊 UI；Augur 已有管理权限与审计 |
+| **AquaPilot / OpsHub / Harbor / StarBridge / Melee** | 护栏/审计/回滚/状态页/分享徽章 | 护栏/审计/回滚 Augur v2.0 已有（限流/幂等/回退/撤销/反馈复盘）；无新增可复用 UI 能力 |
+
+### 7.3 v2.1.0 新增条目（全部完成）
+
+- [x] **K1 模型实测表现（Astra 吸收）**：`metrics.ts` 新增 `getModelRuntimeSummary()`（attempts/successes/failures/timeouts/empties/avgDurationMs/successRate）；agent `/health` 与 `/api/harness/metrics` 的 modelHealth 附 `stats`；`/api/consult/models` 透传；模型下拉显示「实测均 Xs · 成功率 Y%」（冷却中仍优先提示），后台模型健康标签同步；无样本不虚报。单测 1 例 + 本地 E2E。
+- [x] **K2 双模型对照会诊（Badseed Compare 吸收）**：新增 `aiConsultCompare.ts`（SSE 解析/事件归并/请求体/错误解析）与 `AiConsultCompareDialog.vue`；AI 头部「模型对照」按钮（有 ≥2 候选模型时显示）打开弹窗，选模型 A/B 并发流式请求 `/api/consult/ui`，并排 Markdown 渲染，显示实际模型/耗时/字数/通道/Prompt/工具次数，可复制、可停止、单侧错误隔离、不覆盖当前会诊、不写 `ai_consults`、不进公开快照；移动端单列无溢出；单测 3 例 + 本地 mock E2E 验证。
+- [x] **K3 草稿持久化与离开保护（Badseed offlineCache/useLeaveGuard 吸收）**：`consultDraftStorageKey(readingId)`；追问输入草稿写入 sessionStorage，刷新自动恢复，清空/发送后移除；流式生成期间 `beforeunload` 与 `onBeforeRouteLeave` 二次确认防误离开。单测 + 本地 E2E。
+- [x] **K4 长期背景速记（Badseed Memory / StudyFlow 长期记忆吸收）**：`sanitizeConsultContextNotes` / `buildConsultContextNotesText`（最多 8 条、每条 ≤500 字、去重、启用开关）；本机 localStorage 管理（仅存本机浏览器、可随时删除/停用），启用项拼入每次会诊 `context` 并展示在证据面板与导出，不写服务端、不进公开快照；单测 2 例 + 本地 E2E 验证请求 context 与证据面板。
 
 ---
 

@@ -31,6 +31,19 @@ export default defineEventHandler(async (event) => {
             status: item.status === 'cooldown' ? 'cooldown' : item.status === 'ready' ? 'ready' : 'unknown',
             cooldownUntil: typeof item.cooldownUntil === 'number' ? item.cooldownUntil : null,
             failures: typeof item.failures === 'number' ? item.failures : 0,
+            stats: (() => {
+              const rawStats = item.stats && typeof item.stats === 'object' ? (item.stats as Record<string, unknown>) : null
+              if (!rawStats) return null
+              const attempts = Number(rawStats.attempts ?? 0)
+              if (!Number.isFinite(attempts) || attempts <= 0) return null
+              return {
+                attempts: Math.round(attempts),
+                successes: Math.max(0, Math.round(Number(rawStats.successes ?? 0))),
+                failures: Math.max(0, Math.round(Number(rawStats.failures ?? 0))),
+                avgDurationMs: Math.max(0, Math.round(Number(rawStats.avgDurationMs ?? 0))),
+                successRate: Math.min(1, Math.max(0, Number(rawStats.successRate ?? 0))),
+              }
+            })(),
           }))
           .filter((item) => item.model)
       : []

@@ -121,3 +121,15 @@
 - **可恢复流（resumable stream）评估**：服务端持久化流缓冲需要额外的流表、分片 TTL 与 Mastra `handleChatStream` 底层 resumable 支持，引入复杂度高于单轮恢复收益；v2.0.0 采用客户端恢复方案：失败时保留草稿/旧回答，3 秒自动重试一次 + 手动「恢复本轮」，刷新后由加密 `ai_consults` 记录或本机缓存恢复，不重复追加正文、不重复计费（重试为新请求）；限制：跨设备不续传未完成流。
 - **官方 `handleChatStream` 双通道（v2.0.1 线上真实模型 PoC 已验证）**：线上 `POST https://augur.badhope.top/api/consult/ui?protocol=mastra` 返回 200、`x-augur-consult-protocol: mastra`，SSE 含 `data-consult-meta(protocol=mastra)`、`data-consult-evidence`、官方 `text-start/text-delta/text-end` 与 `data-consult-done(mode=mastra, model=openai/agnes-3.0-flash-AG, durationMs=5267, fallbackUsed=false)`；详见 QUALITY-AUDIT 第 25 节。实现位于 `POST /api/consult/ui?protocol=mastra`（或 `AUGUR_CONSULT_PROTOCOL=mastra`）走 `@mastra/ai-sdk` 官方通道，前置 `data-consult-status/meta/evidence` chunks + 官方 v7 text/tool chunks + 末尾 `data-consult-done`，响应头 `x-augur-consult-protocol: mastra`；官方通道不可用/无模型/异常时动态回退默认适配层（响应头为 `adapter` 或不带 mastra 标记）。默认仍为 `adapter`：自有适配层已完整覆盖主备回退、单次尝试超时、隐藏推理计数、本地降级与证据预算，官方通道定位为可切换 PoC 与后续升级路径，不在未实测全量能力前替换默认。
 - **M4-04 性能说明**：历史回答 Markdown 渲染缓存 LRU 120、历史轮 `v-memo`、导出/分享弹窗异步组件按需加载、搜索在流式期间暂缓重算；构建体积与验证数据见 `docs/QUALITY-AUDIT.md` 第 24 节。
+
+## 8. v2.1.0 跨项目吸收第二轮（参考仓复核 + 自有项目 K1–K4）
+
+- **参考仓复核结论**：12 个参考仓的主干能力已在 v1.6–v2.0 吸收或明确划界，未发现遗漏的核心能力；未吸收项均为产品边界外：工具审批/写操作（assistant-ui/copilotkit）、多会话侧栏（langchain-agent-chat-ui/assistant-ui）、AG-UI 事件模型（保持 AI SDK UIMessage Stream）、Mastra 多 Agent network-route、奇门遁甲（numerologist-skills 中非 Augur 三式范围）、taibu AGPL 根应用代码（只参考交互）。
+- **自有项目吸收**：
+  - **Badseed**（`badseed-v2`）：对比 `Compare.tsx`（双模型并排 + 裁判 + 分享/历史）、`Memory.tsx`（长期记忆条目/启用/来源/版本）、`offlineCache.ts`（会话与 outbox 本机缓存）、`useLeaveGuard.ts`（离开确认）、`Chat.tsx`（realtimeVoice/Assistants/Artifacts/多会话抽屉）后，吸收 K2 双模型对照、K3 草稿持久化 + 离开保护、K4 本机长期背景速记；未吸收实时语音通话/工作区产物/自定义助手角色/多会话管理（Augur 一报告一线程、工具只读、语音输入/朗读已可用）。
+  - **Astra**：吸收模型实测表现 K1（真实流量均耗时/成功率进入 `/health`、模型下拉与后台）；价格/计费/额度/渠道探活属于网关产品，不引入。
+  - **StudyFlow**：吸收长期记忆思路为 K4 本机背景速记；RAG 原文引用已由 `@augur/core` 古籍检索与证据面板覆盖；教师 AI 动作写操作（二次确认后执行）暂不引入，保持只读工具边界，后续若做「写入应验簿/提醒」再按该模式接入。
+  - **Rubbish/SI6、AquaPilot、OpsHub、Harbor、StarBridge、Melee**：审计后无适合直接移植到 AI 会诊的能力（护栏/审计/回滚 Augur 已有；其余为社区/运维/互助/观赛领域）。
+- **K2 对照安全边界**：对照请求走同一 `/api/consult/ui` 安全网关与限流；两侧 `messageId=compare-a/b-<nonce>` 唯一，避免误触幂等；对照文本只存在组件内存，不写入 `ai_consults`、不进入导出/只读快照/后台统计；错误包经 `parseCompareHttpError` 统一为中文可读提示。
+- **K4 隐私边界**：背景速记仅存本机 localStorage（`augur-ai-consult-context-notes`），随用户主动启用进入请求 `context`；公开快照构造器 `buildConsultSnapshot` 仍只带 facts/passages/budget，不含 context，因此不会泄漏；面板明确提示勿写敏感隐私，可逐条停用/删除。
+- **K1 观测边界**：`getModelRuntimeSummary` 仅聚合当前进程内尝试记录（不落盘、不含问题原文），无尝试返回空，不虚报速度。

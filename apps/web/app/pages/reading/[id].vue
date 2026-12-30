@@ -34,12 +34,19 @@ import {
   normalizeConsultSearchQuery,
   parseConsultQuotesWithSource,
   validateConsultAttachment,
+  formatConsultModelStats,
+  buildConsultContextNotesText,
+  consultContextNotesStorageKey,
+  consultDraftStorageKey,
+  sanitizeConsultContextNotes,
+  type ConsultContextNote,
   type ConsultAttachment,
   type ConsultRewriteMode,
   type MarkdownHeading,
 } from '~/utils/aiConsultExtras'
 import { useEventListener } from '@vueuse/core'
-import { ArrowDown, ChevronDown, ChevronUp, ListOrdered, Paperclip, RotateCcw, Search, Undo2, X } from 'lucide-vue-next'
+import { onBeforeRouteLeave } from 'vue-router'
+import { ArrowDown, ChevronDown, ChevronUp, Columns2, ListOrdered, NotebookPen, Paperclip, RotateCcw, Search, Undo2, X } from 'lucide-vue-next'
 
 interface ChartFactView {
   kind: string
@@ -237,6 +244,18 @@ onMounted(async () => {
     if (savedModel) aiConsultModel.value = savedModel
   } catch {
     /* 隐私模式忽略 */
+  }
+  try {
+    const savedDraft = sessionStorage.getItem(consultDraftStorageKey(id))
+    if (savedDraft && !aiConsultFollowupInput.value) aiConsultFollowupInput.value = savedDraft.slice(0, 1000)
+  } catch {
+    /* 隐私模式忽略 */
+  }
+  try {
+    const rawNotes = localStorage.getItem(consultContextNotesStorageKey())
+    if (rawNotes) aiConsultContextNotes.value = sanitizeConsultContextNotes(JSON.parse(rawNotes))
+  } catch {
+    /* 本机背景速记损坏时忽略 */
   }
   if (detail.value && aiConsultMessages.value.length === 0) {
     let restored: ConsultUiMessage[] = []
@@ -466,6 +485,7 @@ interface ConsultModelState {
   status: 'ready' | 'cooldown' | 'unknown'
   cooldownUntil: number | null
   failures?: number
+  stats?: { attempts: number; successes: number; failures: number; avgDurationMs: number; successRate: number } | null
 }
 
 type ConsultUiData = {
@@ -533,6 +553,7 @@ const aiConsultTranscriptCopied = ref(false)
 const appToast = useAppToast()
 const AsyncAiConsultExportDialog = defineAsyncComponent(() => import('~/components/ai/AiConsultExportDialog.vue'))
 const AsyncAiConsultShareDialog = defineAsyncComponent(() => import('~/components/ai/AiConsultShareDialog.vue'))
+const AsyncAiConsultCompareDialog = defineAsyncComponent(() => import('~/components/ai/AiConsultCompareDialog.vue'))
 const aiConsultFeedback = ref<Record<string, 'up' | 'down'>>({})
 const aiConsultBranches = ref<Record<string, ConsultUiMessage[]>>({})
 const aiSpeakSupported = ref(false)
@@ -543,6 +564,13 @@ const aiConsultModel = ref('')
 const aiConsultModelStates = ref<ConsultModelState[]>([])
 const aiConsultExportOpen = ref(false)
 const aiConsultShareOpen = ref(false)
+const aiConsultCompareOpen = ref(false)
+const aiConsultFollowupInput = ref('')
+const aiConsultContextNotes = ref<ConsultContextNote[]>([])
+const aiConsultContextOpen = ref(false)
+const aiConsultContextDraft = ref('')
+const aiConsultContextError = ref('')
+const aiConsultContextActiveCount = computed(() => aiConsultContextNotes.value.filter((item) => item.enabled !== false).length)
 const aiConsultExportIncludeDetails = ref(false)
 const aiConsultExportIncludeAllVersions = ref(false)
 // M2-05 纯文本附件（TXT/MD ≤20KB）
@@ -680,7 +708,8 @@ function aiConsultModelOptionLabel(model: string): string {
   const short = model.split('/').pop() || model
   const state = aiConsultModelState(model)
   if (state?.status === 'cooldown') return `${short}（冷却中 · 可选强制重试）`
-  return short
+  const stats = formatConsultModelStats(state)
+  return stats ? `${short}（${stats}）` : short
 }
 
 watch(aiConsultModel, (value) => {
@@ -702,7 +731,11 @@ function buildConsultBody(): Record<string, unknown> {
     .join('\n')
   const body: Record<string, unknown> = { question: current.question, domain: current.domain }
   if (current.match.request.birth) body.birth = current.match.request.birth
-  if (followUpContext) body.context = followUpContext
+  const contextParts: string[] = []
+  if (followUpContext) contextParts.push(followUpContext)
+  const notesText = buildConsultContextNotesText(aiConsultContextNotes.value)
+  if (notesText) contextParts.push(`用户长期背景（本机备忘）：\n${notesText}`)
+  if (contextParts.length) body.context = contextParts.join('\n')
   if (aiConsultModel.value) body.model = aiConsultModel.value
   if (aiConsultAttachments.value.length) body.attachments = aiConsultAttachments.value.map((item) => ({ name: item.name, text: item.text }))
   if (aiConsultRewriteMode.value) {
@@ -711,6 +744,88 @@ function buildConsultBody(): Record<string, unknown> {
   }
   return body
 }
+
+const aiConsultCompareBaseBody = computed(() => {
+  const body = buildConsultBody()
+  delete body.model
+  delete body.attachments
+  delete body.rewriteMode
+  delete body.rewriteSource
+  return body
+})
+
+watch(aiConsultFollowupInput, (value) => {
+  if (!import.meta.client) return
+  try {
+    const key = consultDraftStorageKey(id)
+    if (value && value.trim()) sessionStorage.setItem(key, value.slice(0, 1000))
+    else sessionStorage.removeItem(key)
+  } catch {
+    /* 隐私模式忽略 */
+  }
+})
+
+function persistAiConsultContextNotes() {
+  if (!import.meta.client) return
+  try {
+    localStorage.setItem(consultContextNotesStorageKey(), JSON.stringify(aiConsultContextNotes.value))
+  } catch {
+    /* 隐私模式忽略 */
+  }
+}
+
+function addAiConsultContextNote() {
+  const text = aiConsultContextDraft.value.replace(/\s+/g, ' ').trim()
+  if (!text) {
+    aiConsultContextError.value = '请先写一条背景速记'
+    return
+  }
+  if (text.length > 500) {
+    aiConsultContextError.value = '单条背景速记最多 500 字'
+    return
+  }
+  if (aiConsultContextNotes.value.length >= 8) {
+    aiConsultContextError.value = '最多保存 8 条背景速记，可先删除不用的条目'
+    return
+  }
+  if (aiConsultContextNotes.value.some((item) => item.text === text)) {
+    aiConsultContextError.value = '这条背景速记已经存在'
+    return
+  }
+  aiConsultContextNotes.value = [
+    ...aiConsultContextNotes.value,
+    { id: `note-${Date.now()}-${aiConsultContextNotes.value.length}`, text, enabled: true },
+  ]
+  aiConsultContextDraft.value = ''
+  aiConsultContextError.value = ''
+  persistAiConsultContextNotes()
+  appToast.success('已保存本机背景速记，启用后下一次追问生效')
+}
+
+function toggleAiConsultContextNote(index: number) {
+  const target = aiConsultContextNotes.value[index]
+  if (!target) return
+  aiConsultContextNotes.value = aiConsultContextNotes.value.map((item, i) => (i === index ? { ...item, enabled: item.enabled === false } : item))
+  persistAiConsultContextNotes()
+}
+
+function removeAiConsultContextNote(index: number) {
+  aiConsultContextNotes.value = aiConsultContextNotes.value.filter((_, i) => i !== index)
+  aiConsultContextError.value = ''
+  persistAiConsultContextNotes()
+}
+
+function handleConsultBeforeUnload(event: BeforeUnloadEvent) {
+  if (!aiConsultStreaming.value) return
+  event.preventDefault()
+  event.returnValue = ''
+}
+
+useEventListener(window, 'beforeunload', handleConsultBeforeUnload)
+onBeforeRouteLeave(() => {
+  if (!aiConsultStreaming.value) return true
+  return window.confirm('AI 会诊正在生成，离开后本轮可能中断，确定离开吗？')
+})
 
 function handleAiConsultData(part: { type?: string; data?: unknown }) {
   const type = String(part?.type ?? '')
@@ -758,7 +873,6 @@ const {
 
 const aiConsultStreaming = computed(() => aiConsultChatStatus.value === 'submitted' || aiConsultChatStatus.value === 'streaming')
 const aiConsultInitialQuestion = computed(() => detail.value?.question?.trim() ?? '')
-const aiConsultFollowupInput = ref('')
 const aiConsultFollowupError = ref('')
 const aiConsultEditingId = ref<string | null>(null)
 const aiConsultEditingDraft = ref('')
@@ -2142,6 +2256,15 @@ function cleanLine(line: string) {
               >
                 分享快照
               </button>
+              <button
+                v-if="aiConsultModels.length >= 2"
+                type="button"
+                class="btn btn-ghost btn-sm"
+                title="同一问题并发请求两个模型，并排查看差异；不改变当前会诊"
+                @click="aiConsultCompareOpen = true"
+              >
+                <Columns2 :size="13" aria-hidden="true" /> 模型对照
+              </button>
               <button type="button" class="btn btn-jade agent-cta" :disabled="aiConsultStreaming" @click="runAiConsult(true)">
                 {{ aiConsultStreaming ? '会诊中…' : '重新会诊' }}
               </button>
@@ -2471,6 +2594,16 @@ function cleanLine(line: string) {
                 <button
                   type="button"
                   class="ai-attach-btn"
+                  :class="{ 'is-active': aiConsultContextOpen }"
+                  :aria-expanded="aiConsultContextOpen"
+                  title="本机长期背景速记：启用后随每次会诊进入上下文，不进入公开快照"
+                  @click="aiConsultContextOpen = !aiConsultContextOpen"
+                >
+                  <NotebookPen :size="13" aria-hidden="true" /> 背景{{ aiConsultContextActiveCount ? ` ${aiConsultContextActiveCount}` : '' }}
+                </button>
+                <button
+                  type="button"
+                  class="ai-attach-btn"
                   :disabled="aiConsultStreaming"
                   title="添加 TXT / Markdown 背景资料（单个 ≤20KB，最多 2 个）"
                   @click="triggerAiAttachmentPicker"
@@ -2496,6 +2629,38 @@ function cleanLine(line: string) {
                 </label>
                 <span>{{ aiConsultFollowupInput.length }} / 1000</span>
               </div>
+            </div>
+            <div v-if="aiConsultContextOpen" class="ai-context-notes no-print">
+              <div class="ai-context-notes-head">
+                <strong><NotebookPen :size="13" aria-hidden="true" /> 长期背景速记</strong>
+                <span>仅存本机浏览器 · 启用后随每次会诊进入上下文，不进入公开快照</span>
+                <button type="button" class="ai-context-note-close" aria-label="收起背景速记" @click="aiConsultContextOpen = false"><X :size="13" aria-hidden="true" /></button>
+              </div>
+              <ul v-if="aiConsultContextNotes.length" class="ai-context-notes-list">
+                <li v-for="(note, index) in aiConsultContextNotes" :key="note.id">
+                  <label>
+                    <input type="checkbox" :checked="note.enabled !== false" @change="toggleAiConsultContextNote(index)" />
+                    <span>{{ note.text }}</span>
+                  </label>
+                  <button type="button" class="ai-context-note-remove" :aria-label="`删除背景速记 ${index + 1}`" title="删除这条" @click="removeAiConsultContextNote(index)">
+                    <X :size="12" aria-hidden="true" />
+                  </button>
+                </li>
+              </ul>
+              <p v-else class="ai-context-notes-empty">还没有速记。可以记录长期目标、家庭情况或已经做过的决定，下次会诊不用重复说明。</p>
+              <div class="ai-context-note-add">
+                <input
+                  v-model="aiConsultContextDraft"
+                  type="text"
+                  maxlength="500"
+                  placeholder="例如：在职备考，平时时间有限，目前住在某地…"
+                  aria-label="新增背景速记"
+                  @keydown.enter.prevent="addAiConsultContextNote"
+                />
+                <button type="button" class="btn btn-outline btn-sm" @click="addAiConsultContextNote">保存速记</button>
+              </div>
+              <p class="ai-context-note-hint">最多 8 条、每条 500 字；关闭勾选即暂停使用。敏感隐私（证件号、密码、精确住址）请勿写入。</p>
+              <p v-if="aiConsultContextError" class="ai-attachment-error">{{ aiConsultContextError }}</p>
             </div>
             <div v-if="aiConsultAttachments.length || aiConsultAttachmentError" class="ai-attachments no-print">
               <span v-for="(attachment, index) in aiConsultAttachments" :key="`${attachment.name}-${index}`" class="ai-attachment-chip">
@@ -2596,6 +2761,16 @@ function cleanLine(line: string) {
           :reading-id="id"
           :question="detail?.question"
           @update:open="aiConsultShareOpen = $event"
+        />
+        <AsyncAiConsultCompareDialog
+          v-if="aiConsultCompareOpen"
+          :open="true"
+          :question="detail?.question || ''"
+          :base-body="aiConsultCompareBaseBody"
+          :models="aiConsultModels"
+          :model-states="aiConsultModelStates"
+          :default-model="aiConsultModel || aiConsultModels[0] || null"
+          @update:open="aiConsultCompareOpen = $event"
         />
       </section>
 

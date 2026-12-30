@@ -1,6 +1,6 @@
 # Augur 平台设计
 
-> 状态：v2.0.1 正式版（2026-12-30）· 在线入口 <https://augur.badhope.top>
+> 状态：v2.1.0 正式版（2026-12-30）· 在线入口 <https://augur.badhope.top>
 
 Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的先生各自给出本门读象，标注分歧、古籍引证与可验证断言；报告就绪后自动由独立 Mastra AI 会诊模块读取完整问题与上下文，真实思考、调用只读工具并以 Markdown 流式输出第三位会诊意见。
 
@@ -175,3 +175,4 @@ CI 为 `.github/workflows/ci.yml`，必需检查名 `Type check & build`；`main
 - **质量脚本**：`npm run eval:consult`（`scripts/ai-consult-eval.mjs`，G01–G20 黄金问题，本地 20/20）；`node scripts/e2e-ai-consult.mjs --base ... --screenshots ...`（15 项 Playwright 场景，按需加载不入生产依赖）；本地后台/清空额外验收 14/14。
 - **验收数据**：`npm run check` 425 tests（core 221 / web 144 / agent 60）；安全审计、依赖评估（M4-07）与可恢复流结论见 `docs/AI-CONSULT-AUDIT.md` 第 7 节；本地/线上验收记录见 `docs/QUALITY-AUDIT.md` 第 25 节。
 - **v2.0.1 补丁**：证据面板「引用」按钮改为小胶囊、两师摘要改用 `renderArticleMarkdownCached` 渲染、移动端 AI 头部操作区两列网格；线上真实模型 E2E 15/15、黄金评测 20/20、官方 Mastra 通道线上返回 `x-augur-consult-protocol: mastra`（`agnes-3.0-flash-AG` 5267ms）。
+- **v2.1.0 跨项目吸收第二轮**：`metrics.ts` 新增 `getModelRuntimeSummary()`，`/health`、`/api/harness/metrics` 的 `modelHealth[]` 附 `stats` 并在 `/api/consult/models` 透传，模型下拉/后台显示实测均耗时与成功率；新增 `utils/aiConsultCompare.ts` + `AiConsultCompareDialog.vue`「模型对照」（并发流式并排、不写服务端、不进快照）；追问草稿按报告写 sessionStorage 并刷新恢复，流式期间 beforeunload/路由离开确认；本机「长期背景速记」localStorage（≤8 条×500 字，启用项进入 `context` 与证据面板，不进公开快照）。测试 433 条（core 221 / web 151 / agent 61）。

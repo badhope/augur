@@ -52,6 +52,17 @@ export interface RecentRunSummary {
   rewriteMode?: string
 }
 
+export interface ModelRuntimeSummary {
+  attempts: number
+  successes: number
+  failures: number
+  timeouts: number
+  empties: number
+  avgDurationMs: number
+  /** 0–1，按尝试次数计算（含超时/空回复/失败） */
+  successRate: number
+}
+
 export interface HarnessMetricsSnapshot {
   total: number
   byMode: { local: number; mastra: number }
@@ -184,4 +195,21 @@ export function getHarnessMetrics(): HarnessMetricsSnapshot {
     recent: getRecentRuns(10),
     generatedAt: Date.now(),
   }
+}
+/** 供 /health 模型选择器与后台展示的「实测表现」摘要（Astra 风格，只读聚合，不存问题原文） */
+export function getModelRuntimeSummary(): Record<string, ModelRuntimeSummary> {
+  const models = getHarnessMetrics().models
+  const out: Record<string, ModelRuntimeSummary> = {}
+  for (const [model, item] of Object.entries(models)) {
+    out[model] = {
+      attempts: item.attempts,
+      successes: item.successes,
+      failures: item.failures,
+      timeouts: item.timeouts,
+      empties: item.empties,
+      avgDurationMs: item.avgDurationMs,
+      successRate: item.attempts ? Math.round((item.successes / item.attempts) * 1000) / 1000 : 0,
+    }
+  }
+  return out
 }
