@@ -356,4 +356,18 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 ## 27. v2.1.1 AI 会诊字号可读性统一（2026-12-30）
 
 - 用户反馈「字又这么小」：AI 会诊辅助文字与新增 K2/K4 组件整体上调到 13–15px 起（证据清单/两师摘要 14px、追问提示 14px、对照弹窗正文 15px、模型下拉 14px、背景速记条目 14px），按钮可点击面积同步增大；不改变接口/数据结构。
-- 视觉回归：本地生产构建 Playwright 检查对照弹窗桌面（1440）与移动（390）均无横向溢出、对照正文 15px；线上 v2.1.1 截图确认字号与布局正常（`Augur全计划验收/online-v200/online-v211-compare.png`、`online-v211-mobile.png`，不入库）。`npm run check` 433 tests 全过。
+- 视觉回归：本地生产构建 Playwright 检查对照弹窗桌面（1440）与移动（390）均无横向溢出、对照正文 15px（截图 `Augur全计划验收/local-v211-compare.png`、`local-v211-compare-mobile.png`，不入库）。v2.1.1 未单独补拍线上截图，线上真实截图由 v2.2.0 发布后统一补拍（见第 28 节）。`npm run check` 433 tests 全过。
+
+
+## 28. v2.2.0 六师全量（奇门/大六壬/相法）与遗留清零（2026-12-31）
+
+- **内核与数据**：`qimen`、`liuren`、`xiangfa` 从 planned 变为 active；`qimen-dunjia@3.1.0`（MIT）与 `liuren-ts-lib@3.1.0`（Apache-2.0）均为纯本地确定性库；`beijingWallClock` 统一按 Asia/Shanghai 墙钟取时，测试已验证同一时刻在 UTC / Asia/Shanghai / America/New_York 下结果一致。盘面只给结构事实，不做吉凶判词；相法只读文字自述，**不接图像/人脸识别**边界写入 fact、notes、registry 与 UI。
+- **验收门禁**：`npm run check` 通过 **446 tests（core 233 / web 152 / agent 61）** + typecheck + 边界/内容门禁 + build；新增 `packages/core/tests/six-masters.spec.ts` 12 例（墙钟跨日、奇门校验例与九宫、六壬四课三传/天地盘、相法信号与外貌词边界、六师 15/6 配对、盲测事实不串门）。
+- **本地真实界面验收（生产构建 + Playwright，截图在 `Augur全计划验收/local-v220/`，不入库）**：
+  - `/chart?tab=qimen` 初始即出九宫（9 格、值符宫/值使宫标记），指定 `2024-01-15T10:00` 后显示「阳遁8局」与四柱、值符天辅·坤宫、值使杜门·兑宫、旬首甲寅、旬空子丑、驿马亥；移动端 390px `scrollWidth=clientWidth=390`。
+  - `/chart?tab=liuren` 排盘后 4 张四课卡、3 张三传卡、天地盘 12 列；移动端 390px 无横向溢出。
+  - `/chart?tab=xiangfa` 七类信号卡齐全，文字中「正在投简历」进入动作、「只够三个月」进入约束、「房租压力大」进入压力，边界提示含「不做人脸识别」；移动端正常。
+  - `/masters` 六师介绍 6 张卡、无「规划中/尚未开放」；`/api/graph` 为 39 节点 / 94 条关系（14 词条 / 12 古籍 / 6 师 / 7 文章），`/graph?node=master:qimen` 侧栏展示云台先生与 3 个概念 + 1 部典籍，全站无「三派先生」残留；移动端无横向溢出。
+  - `/divine` 六师文案与无生辰/有生辰问事流程正常；报告页 `ReportFacts` 显示奇门九宫、六壬四课三传与相法七类信号事实卡，移动端无横向溢出。
+- **遗留修复**：`useDialogFocusTrap` 在 `v-if` 卸载/立即关闭时延迟到 DOM 补丁后归还焦点且确认元素仍在文档；第 27 节未实际拍摄的线上截图记录已改为如实说明。
+- **线上验收**：待 v2.2.0 部署后补记。

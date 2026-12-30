@@ -81,6 +81,19 @@ describe('报告分享长图模型', () => {
     expect(model.ganzhiText).toContain('问时 丙午年 庚子月 乙亥日')
   })
 
+
+  it('六师事实标签覆盖奇门、大六壬与相法观察', () => {
+    const model = buildReportPosterModel({
+      ...rawReading,
+      facts: [
+        { kind: 'qimen', title: '奇门遁甲事实层', summary: '阳遁八局' },
+        { kind: 'liuren', title: '大六壬事实层', summary: '重审·炎上' },
+        { kind: 'xiangfa', title: '相法与现代观察（文字自述）事实层', summary: '文字自述 27 字' },
+      ],
+    } as unknown as PosterReadingInput)
+    expect(model.facts.map((fact) => fact.label)).toEqual(['奇门遁甲', '大六壬', '相法观察'])
+  })
+
   it('没有分享链接时只保留站点回查入口', () => {
     const model = buildReportPosterModel({ ...rawReading, shareUrl: undefined } as unknown as PosterReadingInput)
     expect(model.shareLine).toBe('')

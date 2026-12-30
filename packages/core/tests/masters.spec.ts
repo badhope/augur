@@ -12,10 +12,11 @@ describe('大师方法卡', () => {
     }
   })
 
-  it('只有 active 大师允许进入首版盲测，planned 大师不伪装成成品', () => {
+  it('六位大师全部启用，没有任何 planned 占位', () => {
     expect(ACTIVE_MASTERS.length).toBeGreaterThanOrEqual(2)
     for (const master of ACTIVE_MASTERS) expect(master.kernel).not.toBe('none')
     expect(MASTERS.filter((master) => master.status === 'planned').every((master) => master.kernel === 'none')).toBe(true)
-    expect(ACTIVE_MASTERS.map((master) => master.id).sort()).toEqual(['meihua', 'ziping', 'ziwei'])
+    expect(ACTIVE_MASTERS.map((master) => master.id).sort()).toEqual(['liuren', 'meihua', 'qimen', 'xiangfa', 'ziping', 'ziwei'])
+    expect(MASTERS.filter((master) => master.status === 'planned')).toEqual([])
   })
 })

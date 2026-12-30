@@ -2209,7 +2209,7 @@ function cleanLine(line: string) {
         <div class="agent-box ai-consult-box">
           <div class="agent-head">
             <div>
-              <span class="agent-kicker">第三位会诊者 · 模型实时思考</span>
+              <span class="agent-kicker">会诊模型 · 实时思考</span>
               <h2 class="agent-title">AI 会诊</h2>
               <p class="agent-sub">
                 完整阅读你的问题与补充上下文，结合确定性盘面、两位先生与古籍原文，边思考边流式给出会诊意见；原始推理过程不展示，只保留思考状态与可核对结论。
@@ -3039,7 +3039,7 @@ function cleanLine(line: string) {
           </div>
           <p v-if="voteError" class="status-message error" style="margin-top: 12px">{{ voteError }}</p>
           <div class="vote-counts">
-            当前共 {{ detail.vote.counts.a + detail.vote.counts.b + detail.vote.counts.draw }} 票 · 票数与榜单在「三师」页可见
+            当前共 {{ detail.vote.counts.a + detail.vote.counts.b + detail.vote.counts.draw }} 票 · 票数与榜单在「六师」页可见
           </div>
         </div>
       </section>

@@ -245,7 +245,7 @@ export const savedCharts = sqliteTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
-    kind: text('kind', { enum: ['bazi', 'ziwei', 'meihua'] }).notNull(),
+    kind: text('kind', { enum: ['bazi', 'ziwei', 'meihua', 'qimen', 'liuren', 'xiangfa'] }).notNull(),
     inputEnc: text('input_enc').notNull(),
     resultEnc: text('result_enc').notNull(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),

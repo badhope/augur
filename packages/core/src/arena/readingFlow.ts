@@ -4,6 +4,9 @@ import { calculateBazi, type BaziChart } from '../core/bazi'
 import { calculateMeihua } from '../core/meihuaFacts'
 import type { Cast } from '../core/meihua'
 import { calculateZiwei, type ZiweiChart } from '../core/ziwei'
+import { calculateQimen, type QimenChart } from '../core/qimen'
+import { calculateLiuren, type LiurenChart } from '../core/liuren'
+import { calculateXiangfa, type XiangfaChart } from '../core/xiangfa'
 import { checkSafety, domainNotice, isBlocking } from '../core/safety'
 import { masterById } from '../masters/registry'
 import { generateLocalAnswer } from '../ai/reading'
@@ -28,6 +31,9 @@ interface ChartBundle {
   bazi?: BaziChart
   meihua?: Cast
   ziwei?: ZiweiChart
+  qimen?: QimenChart
+  liuren?: LiurenChart
+  xiangfa?: XiangfaChart
 }
 
 async function chartsForRequest(request: AskRequest): Promise<ChartBundle> {
@@ -52,6 +58,23 @@ async function chartsForRequest(request: AskRequest): Promise<ChartBundle> {
   if ('fact' in meihua) {
     bundle.meihua = meihua.cast
     bundle.facts.push(meihua.fact)
+  }
+
+  // 奇门、六壬只依赖提问时刻；相法只读问题自述，永远可用
+  const qimen = calculateQimen({ at: request.askedAt })
+  if ('fact' in qimen) {
+    bundle.qimen = qimen
+    bundle.facts.push(qimen.fact)
+  }
+  const liuren = calculateLiuren({ at: request.askedAt })
+  if ('fact' in liuren) {
+    bundle.liuren = liuren
+    bundle.facts.push(liuren.fact)
+  }
+  const xiangfa = calculateXiangfa({ text: request.question, at: request.askedAt })
+  if ('fact' in xiangfa) {
+    bundle.xiangfa = xiangfa
+    bundle.facts.push(xiangfa.fact)
   }
 
   return bundle
@@ -127,6 +150,9 @@ export async function composeBlindMatch(
     ...(bundle.bazi ? { bazi: bundle.bazi } : {}),
     ...(bundle.meihua ? { meihua: bundle.meihua } : {}),
     ...(bundle.ziwei ? { ziwei: bundle.ziwei } : {}),
+    ...(bundle.qimen ? { qimen: bundle.qimen } : {}),
+    ...(bundle.liuren ? { liuren: bundle.liuren } : {}),
+    ...(bundle.xiangfa ? { xiangfa: bundle.xiangfa } : {}),
   }
   for (const masterId of displayIds) {
     const master = masterById(masterId)

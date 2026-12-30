@@ -1,7 +1,7 @@
 <script setup lang="ts">
 useHead({
   title: '关于 Augur · 做什么与不做什么',
-  meta: [{ name: 'description', content: 'Augur 是以传统文化研究为底座的问事会诊平台：确定性排盘、两师盲测会诊、古籍引文回查、应验簿校准与可替换 Agent 模块。' }],
+  meta: [{ name: 'description', content: 'Augur 是以传统文化研究为底座的问事会诊平台：确定性排盘、六师选对盲测会诊、古籍引文回查、应验簿校准与可替换 Agent 模块。' }],
 })
 
 const stacks = [
@@ -17,7 +17,7 @@ const defaults = [
   { tag: '历法', title: '四柱干支', text: '公历转农历、节气定月、日柱时柱；给经度时先做真太阳时校正。' },
   { tag: '紫微', title: '十二宫盘', text: '十二宫、五行局、主辅星、四化与大限，全部按公历生辰排定。' },
   { tag: '梅花', title: '本互变三卦', text: '按起卦时刻定本卦、互卦、变卦、动爻与体用生克，不靠随机。' },
-  { tag: '典籍', title: '引文回查', text: '12 部公版古籍全文与 13 条可回查知识词条，每句引文逐字回到原书。' },
+  { tag: '典籍', title: '引文回查', text: '12 部公版古籍全文与 14 条可回查知识词条，每句引文逐字回到原书。' },
 ]
 
 const flow = [
@@ -71,7 +71,7 @@ const flow = [
           <p class="eyebrow">默认引擎 · 离线可用</p>
           <h2 class="section-title">不接智能体，也能完整问一次</h2>
           <p class="section-desc">
-            历法、天干地支、五行、排盘与门派读象都由本机确定性算法给出，同样的时间与生辰永远得到同一份盘；引文只列本次盘面或本门方法论实际用到的原文，用不到的不挂名。大模型只是可选的第三位整理者；不配置、超时或报错时自动回到本地规则，报告照常完整。
+            历法、天干地支、五行、排盘与门派读象都由本机确定性算法给出，同样的时间与生辰永远得到同一份盘；引文只列本次盘面或本门方法论实际用到的原文，用不到的不挂名。大模型只是可选的第四席整理者；不配置、超时或报错时自动回到本地规则，报告照常完整。
           </p>
         </div>
       </div>
@@ -152,7 +152,7 @@ const flow = [
     <section id="ai-consult-help" class="section-tight" style="padding-top: 0; scroll-margin-top: 96px">
       <div class="card card-pad">
         <p class="eyebrow">AI 会诊说明与隐私</p>
-        <h2 style="font-family: var(--font-serif); font-size: 24px; letter-spacing: 0.05em; margin: 6px 0 12px">第三位会诊者如何工作，以及你的对话放在哪里</h2>
+        <h2 style="font-family: var(--font-serif); font-size: 24px; letter-spacing: 0.05em; margin: 6px 0 12px">会诊模型如何工作，以及你的对话放在哪里</h2>
         <div class="about-ai-help">
           <p><strong>会诊依据：</strong>先由确定性内核排盘、生成两师会诊与古籍检索，再把完整问题、补充上下文、附件纯文本与证据预算送入已配置的会诊模型；模型只读工具复核盘面与古籍，不修改盘面事实，也不替代两师报告。</p>
           <p><strong>不是专业意见：</strong>AI 会诊只供传统文化研究与个人反思，不构成医疗、法律、投资或人身安全结论；涉及现实风险请优先寻求相应专业人员与身边支持。</p>
@@ -172,7 +172,7 @@ const flow = [
       <div class="card card-pad" style="display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap">
         <div>
           <h3 style="font-family: var(--font-serif); font-size: 22px; letter-spacing: 0.04em">从读一本书，或者问一件具体的事开始</h3>
-          <p class="form-hint" style="margin-top: 4px">当前为 Augur v2.1.1 正式版，核心功能免费，不设付费排序。</p>
+          <p class="form-hint" style="margin-top: 4px">当前为 Augur v2.2.0 正式版，核心功能免费，不设付费排序。</p>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap">
           <NuxtLink to="/divine" class="btn btn-primary">开始问事 →</NuxtLink>

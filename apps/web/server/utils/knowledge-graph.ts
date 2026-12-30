@@ -42,6 +42,36 @@ const MASTERS = [
     concepts: ['ziwei-sihua', 'ziwei-xingyao'],
     books: ['ziwei-doushu'],
   },
+  {
+    id: 'qimen',
+    name: '云台先生',
+    glyph: '奇',
+    school: '奇门遁甲',
+    title: '先看局势，再谈行动窗口',
+    summary: '以时家转盘拆补法排九宫、八门九星八神、值符值使与旬空驿马，只陈述格局结构，不判吉凶。',
+    concepts: ['qimen-sanqi', 'wuxing-shengke', 'yongshen'],
+    books: ['qimen-yuanling'],
+  },
+  {
+    id: 'liuren',
+    name: '课中郎',
+    glyph: '壬',
+    school: '大六壬',
+    title: '四课三传必须能逐步复核',
+    summary: '以月将加时立天地盘、四课与三传，先看上下神关系再看发用过程，不把课体当绝对判词。',
+    concepts: ['liuren-sike', 'wuxing-shengke'],
+    books: ['liuren-zhinan'],
+  },
+  {
+    id: 'xiangfa',
+    name: '铁关客',
+    glyph: '相',
+    school: '相法与现代观察',
+    title: '只读文字自述，不做脸部识别',
+    summary: '把文字自述拆成时间限定、现实约束、已有资源、已做动作、关系主体与信息缺口，不接图像、不判外貌与健康。',
+    concepts: ['guanxing-buguanxiang', 'yili-tiandan'],
+    books: ['shenxiang-tieguandao', 'xufu-xiangfa'],
+  },
 ] as const
 
 /** 文章与词条的主题关联：由文章内容人工校对，保证每篇文章都能从图谱走进具体概念 */
@@ -55,7 +85,7 @@ const ARTICLE_CONCEPTS: Record<string, string[]> = {
   'what-divination-cannot-answer': ['yongshen', 'ziwei-xingyao'],
 }
 
-/** 从站内词条、古籍、三师、文章生成只读关系图谱；所有连线都来自真实底座数据 */
+/** 从站内词条、古籍、六师、文章生成只读关系图谱；所有连线都来自真实底座数据 */
 export async function buildKnowledgeGraph(): Promise<KnowledgeGraphPayload> {
   installCorpusReader()
   const manifest = await getManifest()

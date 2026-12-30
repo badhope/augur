@@ -21,7 +21,7 @@ export interface AskRequest {
 
 export interface ChartFact {
   /** 盘面事实来自哪套内核；新增内核必须在此登记，否则界面不会渲染它 */
-  kind: 'bazi' | 'meihua' | 'ziwei'
+  kind: 'bazi' | 'meihua' | 'ziwei' | 'qimen' | 'liuren' | 'xiangfa'
   title: string
   summary: string
   fields: Record<string, string | number | string[]>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 useHead({
-  title: '三师与榜单',
-  meta: [{ name: 'description', content: 'Augur 三师介绍：子平八字沈砚舟、梅花易数梅叟、紫微斗数观星女史，以及基于用户投票与应验簿的公开榜单。' }],
+  title: '六师与榜单',
+  meta: [{ name: 'description', content: 'Augur 六师介绍：子平八字沈砚舟、梅花易数梅叟、紫微斗数观星女史、奇门遁甲云台先生、大六壬课中郎、相法与现代观察铁关客，以及基于用户投票与应验簿的公开榜单。' }],
 })
 
 interface MasterStats {
@@ -40,7 +40,6 @@ const { data: res } = await useFetch<{ ok: boolean; data: { totalVotes: number; 
 const masters = computed(() => res.value?.data.masters ?? [])
 const totalVotes = computed(() => res.value?.data.totalVotes ?? 0)
 const active = computed(() => masters.value.filter((m) => m.status === 'active'))
-const planned = computed(() => masters.value.filter((m) => m.status !== 'active'))
 const ranked = computed(() =>
   [...masters.value].sort((a, b) => {
     if (a.stats.tier !== b.stats.tier) return a.stats.tier === '在榜' ? -1 : 1
@@ -51,7 +50,7 @@ const ranked = computed(() =>
 type MastersView = 'intro' | 'ranking'
 const activeView = ref<MastersView>(String(route.query.view ?? '') === 'ranking' ? 'ranking' : 'intro')
 const viewTabs = computed(() => [
-  { id: 'intro', label: '三师介绍', glyph: '师', meta: '门派、方法与语气', count: active.value.length },
+  { id: 'intro', label: '六师介绍', glyph: '师', meta: '门派、方法与语气', count: active.value.length },
   { id: 'ranking', label: '公开榜单', glyph: '榜', meta: '积分与应验率', count: totalVotes.value },
 ])
 
@@ -79,21 +78,21 @@ function rateText(rate: number | null) {
 <template>
   <div class="container">
     <div class="page-head page-head-with-tabs">
-      <p class="breadcrumb"><NuxtLink to="/">首页</NuxtLink><span>/</span><span>三师与榜单</span></p>
-      <h1 class="page-title">三师，三种门派</h1>
+      <p class="breadcrumb"><NuxtLink to="/">首页</NuxtLink><span>/</span><span>六师与榜单</span></p>
+      <h1 class="page-title">六师，六种门派</h1>
       <p class="page-desc">
-        不争“谁最准”，先让每个门派把本体系的盘面说清楚。用户投票决定榜单相对位置，应验簿回填记录长期命中情况；样本不足时只展示样本数，不用小样本制造准确率幻觉。
+        不争“谁最准”，先让每个门派把本体系的盘面说清楚：八字看结构与节奏，紫微看主题与宫位，梅花看当下之势，奇门看局势与窗口，大六壬看四课三传，相法只读文字自述里的行动与处境。用户投票决定榜单相对位置，应验簿回填记录长期命中情况；样本不足时只展示样本数，不用小样本制造准确率幻觉。
       </p>
 
       <SectionTabs
         :model-value="activeView"
         :items="viewTabs"
-        aria-label="三师视图"
+        aria-label="六师视图"
         @update:model-value="chooseView"
       />
     </div>
 
-    <!-- 三师介绍 -->
+    <!-- 六师介绍 -->
     <template v-if="activeView === 'intro'">
       <section class="section-tight masters-view-panel" style="padding-top: 0">
         <div class="master-profile-grid">
@@ -137,29 +136,6 @@ function rateText(rate: number | null) {
         </p>
       </section>
 
-      <section v-if="planned.length" class="section-tight">
-        <div class="section-head">
-          <div>
-            <p class="eyebrow">规划中 · 未完成算法校验前不出盘</p>
-            <h2 class="section-title">先有可复核的例题，再谈上线</h2>
-          </div>
-        </div>
-        <div class="grid-3">
-          <article v-for="master in planned" :key="master.id" class="card card-pad">
-            <div style="display: flex; gap: 12px; align-items: center">
-              <span class="master-glyph">{{ master.glyph }}</span>
-              <div>
-                <h3 style="font-family: var(--font-serif); font-size: 19px">{{ master.name }}</h3>
-                <p class="form-hint">{{ master.school }} · 规划中</p>
-              </div>
-            </div>
-            <p class="form-hint" style="margin-top: 12px; line-height: 1.8">{{ master.method }}</p>
-            <div class="master-books">
-              <span v-for="book in master.books" :key="book" class="tag">《{{ book }}》</span>
-            </div>
-          </article>
-        </div>
-      </section>
     </template>
 
     <!-- 公开榜单 -->

@@ -6,6 +6,12 @@ export const CONSULT_TOOL_LABELS: Record<string, string> = {
   ziweiTool: '复核紫微斗数',
   'calculate-meihua': '复核梅花卦',
   meihuaTool: '复核梅花卦',
+  'calculate-qimen': '复核奇门局',
+  qimenTool: '复核奇门局',
+  'calculate-liuren': '复核大六壬课',
+  liurenTool: '复核大六壬课',
+  'calculate-xiangfa': '复核文字观察',
+  xiangfaTool: '复核文字观察',
   'search-classics': '查阅古籍原文',
   corpusTool: '查阅古籍原文',
 }

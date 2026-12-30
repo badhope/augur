@@ -2,11 +2,14 @@ import type { Master } from '../contract/master'
 import type { AskRequest, ChartFact, MasterAnswer } from '../contract/reading'
 import type { Passage } from '../knowledge/retrieve'
 import { readQuestion } from '../engine/understand'
-import { citationFor, echoQuestion, readBazi, readMeihua, readZiwei, type ReadingLine } from '../engine/voices'
+import { citationFor, echoQuestion, readBazi, readMeihua, readZiwei, readQimen, readLiuren, readXiangfa, type ReadingLine } from '../engine/voices'
 import { adviceFor } from '../engine/advice'
 import type { BaziChart } from '../core/bazi'
 import type { Cast } from '../core/meihua'
 import type { ZiweiChart } from '../core/ziwei'
+import type { QimenChart } from '../core/qimen'
+import type { LiurenChart } from '../core/liuren'
+import type { XiangfaChart } from '../core/xiangfa'
 import { parseAnswer } from './parse'
 
 /**
@@ -53,10 +56,36 @@ const FIELD_LABEL: Record<string, string> = {
   movingLine: '动爻',
   bodyUse: '体用',
   castAt: '起卦时刻',
+  /* 奇门 */
+  dunJu: '遁局',
+  xunShou: '旬首',
+  zhiFu: '值符',
+  zhiShi: '值使',
+  kongWang: '空亡',
+  yiMa: '驿马',
+  ninePalaces: '九宫',
+  basis: '口径',
+  /* 六壬 */
+  yueJiang: '月将',
+  xun: '旬首',
+  siKe: '四课',
+  sanChuan: '三传',
+  keTi: '课体',
+  /* 相法 */
+  length: '自述字数',
+  horizon: '时间限定',
+  constraints: '现实约束',
+  resources: '已有资源',
+  actions: '已做动作',
+  relations: '关系主体',
+  gaps: '信息缺口',
+  pressure: '压力词',
+  materials: '材料状态',
+  boundary: '观察边界',
 }
 
 /** 每个内核保留多少条字段：紫微宫位数组长，多留几条才看得到命宫与四化 */
-const FIELD_LIMIT: Record<string, number> = { ziwei: 11, bazi: 9, meihua: 9 }
+const FIELD_LIMIT: Record<string, number> = { ziwei: 11, bazi: 9, meihua: 9, qimen: 9, liuren: 9, xiangfa: 10 }
 
 const NEUTRAL_LEAD = '先看可核对的部分，再谈还能调整的部分。'
 
@@ -66,7 +95,7 @@ function labelOf(key: string): string {
 
 export interface ComposeOptions {
   /** 完整盘面：由会诊流程按问题与生辰排出后传入；缺哪一门，哪一门就明确说明无法排盘 */
-  charts?: { bazi?: BaziChart; meihua?: Cast; ziwei?: ZiweiChart }
+  charts?: { bazi?: BaziChart; meihua?: Cast; ziwei?: ZiweiChart; qimen?: QimenChart; liuren?: LiurenChart; xiangfa?: XiangfaChart }
 }
 
 /** 盘面事实只保留与本门内核匹配的项；没有对应事实时返回空数组，由页面隐藏整节 */
@@ -103,6 +132,21 @@ function noChartVoice(master: Master, q: ReturnType<typeof readQuestion>): Readi
       basis: '紫微方法论',
       text: '按紫微的方法，只能先看长期主题：这件事落在位置、关系、资源、身心还是迁移，你正处在哪个阶段。要具体宫位，需补充出生日期与时刻。',
     })
+  } else if (master.kernel === 'qimen') {
+    out.push({
+      basis: '未排盘说明',
+      text: '这次没有拿到起局时刻，奇门无法定局；这里不假装出盘。补充提问时刻后，可按拆补法排出九宫、值符值使与八门九星。',
+    })
+  } else if (master.kernel === 'liuren') {
+    out.push({
+      basis: '未排盘说明',
+      text: '这次没有拿到占时，大六壬无法定月将与四课三传；这里不编课体。补充提问时刻后，可按月将加时列出天地盘、四课与三传。',
+    })
+  } else if (master.kernel === 'xiangfa') {
+    out.push({
+      basis: '未排盘说明',
+      text: '相法这一席只读你主动写下的文字自述；没有自述就不做任何推断，也不看照片、不做人脸识别。',
+    })
   } else {
     out.push({
       basis: '未排盘说明',
@@ -136,6 +180,12 @@ export function localAnswer(
     voice.push(...readMeihua(options.charts.meihua, q))
   } else if (master.kernel === 'ziwei' && options.charts?.ziwei) {
     voice.push(...readZiwei(options.charts.ziwei, q))
+  } else if (master.kernel === 'qimen' && options.charts?.qimen) {
+    voice.push(...readQimen(options.charts.qimen, q))
+  } else if (master.kernel === 'liuren' && options.charts?.liuren) {
+    voice.push(...readLiuren(options.charts.liuren, q))
+  } else if (master.kernel === 'xiangfa' && options.charts?.xiangfa) {
+    voice.push(...readXiangfa(options.charts.xiangfa, q))
   }
 
   let noChartCitation: ReturnType<typeof citationFor> = null

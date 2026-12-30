@@ -1015,6 +1015,24 @@ ol {
   border-color: #c4d3df;
 }
 
+.master-glyph.qimen {
+  background: #f3ead3;
+  color: #8a641a;
+  border-color: #e2d0a2;
+}
+
+.master-glyph.liuren {
+  background: #e8ecf1;
+  color: #40536a;
+  border-color: #cdd7e3;
+}
+
+.master-glyph.xiangfa {
+  background: #e8efe4;
+  color: #46673f;
+  border-color: #c9dbc2;
+}
+
 .master-mini .school {
   font-size: 11.5px;
   letter-spacing: 0.16em;

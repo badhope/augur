@@ -1,4 +1,4 @@
-/** 玄学知识图谱：词条 / 典籍 / 三师 / 文章之间的关系网络（只读数据契约） */
+/** 玄学知识图谱：词条 / 典籍 / 六师 / 文章之间的关系网络（只读数据契约） */
 
 export type GraphNodeKind = 'concept' | 'book' | 'master' | 'article'
 

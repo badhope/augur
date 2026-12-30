@@ -5,6 +5,9 @@
  *  - 子平：四柱结构、日主强弱、十神分布 → 谈"你手里有什么牌"
  *  - 梅花：本互变三卦、体用生克、动爻位置 → 谈"事情在往哪边动"
  *  - 紫微：命宫、身宫、宫位主题、四化 → 谈"这件事落在人生哪一格"
+ *  - 奇门：遁局、九宫、值符值使、八门九星 → 谈"局势与行动窗口"
+ *  - 六壬：月将、天地盘、四课、三传 → 谈"事情从哪起、经什么、落到哪"
+ *  - 相法：只读文字自述里的时间、约束、资源、动作、关系与缺口 → 观行不观相
  *
  * 硬约束：
  *  1. 只陈述盘面上真有的东西。没有生辰就不编四柱，缺盘时明确说明并引用本门总纲。
@@ -15,6 +18,9 @@
 import type { BaziChart } from '../core/bazi'
 import type { Cast } from '../core/meihua'
 import type { ZiweiChart } from '../core/ziwei'
+import type { QimenChart } from '../core/qimen'
+import type { LiurenChart } from '../core/liuren'
+import type { XiangfaChart } from '../core/xiangfa'
 import type { QuestionReading, Concern } from './understand'
 
 export interface ReadingLine {
@@ -364,6 +370,143 @@ export function readZiwei(chart: ZiweiChart, q: QuestionReading): ReadingLine[] 
 }
 
 /* ══════════════════════════════════════════
+ * 奇门：谈局势与窗口
+ * ══════════════════════════════════════════ */
+
+export function readQimen(chart: QimenChart, q: QuestionReading): ReadingLine[] {
+  const lines: ReadingLine[] = []
+  const echo = echoQuestion(q)
+  if (echo) lines.push(echo)
+
+  lines.push({
+    basis: `值符 ${chart.zhiFu} · ${chart.zhiFuPalace}宫`,
+    text: `这局是${chart.jieQi}${chart.yuan}的${chart.dun}${chart.ju}局（${chart.dingJu}法）：值符${chart.zhiFu}落${chart.zhiFuPalace}宫，值使${chart.zhiShi}落${chart.zhiShiPalace}宫。值符看主导条件在哪，值使看事情从哪里落地。`,
+  })
+
+  const focus = chart.palaces.find((p) => p.palace === chart.zhiFuPalace)
+  if (focus) {
+    lines.push({
+      basis: `值符宫 ${focus.palace}${focus.number}宫 · 九星 ${focus.star}`,
+      text: `值符所在${focus.palace}${focus.number}宫叠着天盘${focus.tianPan}、地盘${focus.diPan}、${focus.star}、${focus.door}与${focus.deity}。这是本局的焦点格，只说明条件与注意力聚在哪，不替它贴吉凶标签。`,
+    })
+  }
+
+  const messenger = chart.palaces.find((p) => p.palace === chart.zhiShiPalace)
+  if (messenger && messenger.palace !== chart.zhiFuPalace) {
+    lines.push({
+      basis: `值使宫 ${messenger.palace}${messenger.number}宫 · 八门 ${messenger.door}`,
+      text: `值使${chart.zhiShi}落在${messenger.palace}${messenger.number}宫，同宫见${messenger.star}、${messenger.deity}；执行口在这一格，现实里先看这一步需要谁配合、卡在什么条件上。`,
+    })
+  }
+
+  lines.push({
+    basis: `旬空 ${chart.kongWang} · 驿马 ${chart.yiMa}`,
+    text: `旬空在${chart.kongWang}，时支${chart.pillars.hour.slice(-1)}取驿马${chart.yiMa}。空亡提示节奏里的空档，驿马提示移动点；它们不等于“没有”或“一定会动”。`,
+  })
+
+  lines.push({
+    basis: `奇门九宫 · 八门九星`,
+    text: `全盘按九宫列了${chart.palaces.length}格（地盘、天盘、门、星、神齐全）。要用它做决定，把值符落宫当主导条件、值使落宫当执行口，再对照问题里的时间与资源，别把一个门名当成结论。`,
+  })
+
+  return lines.slice(0, 5)
+}
+
+/* ══════════════════════════════════════════
+ * 六壬：谈四课三传的证据链
+ * ══════════════════════════════════════════ */
+
+export function readLiuren(chart: LiurenChart, q: QuestionReading): ReadingLine[] {
+  const lines: ReadingLine[] = []
+  const echo = echoQuestion(q)
+  if (echo) lines.push(echo)
+
+  lines.push({
+    basis: `月将 ${chart.dateInfo.yuejiang} · 占时 ${chart.zhanShi}`,
+    text: `月将${chart.dateInfo.yuejiang}加在${chart.zhanShi}时上立天地盘；日柱${chart.pillars.day}，旬空${chart.dateInfo.kong.join('')}。先把时间和空档定住，再看四课怎么叠。`,
+  })
+
+  lines.push({
+    basis: `四课 ${chart.siKe.map((k) => `${k.upper}${k.lower}`).join('、')}`,
+    text: `四课是：${chart.siKe.map((k) => k.line).join('；')}。第一、二课从日干与干上神起，第三、四课从日支与支上神起；先看上下神的关系，再取发用。`,
+  })
+
+  const [chu, zhong, mo] = chart.sanChuan
+  if (chu && zhong && mo) {
+    lines.push({
+      basis: `三传 ${chu.branch}→${zhong.branch}→${mo.branch}`,
+      text: `三传走${chu.branch}→${zhong.branch}→${mo.branch}（${chart.keTi || '课体未标'}）：初传${chu.branch}看事情从哪起，中传${zhong.branch}看展开时经过什么，末传${mo.branch}看最后落到哪。三传不是结果判决，是过程的三段位置。`,
+    })
+  }
+
+  if (chu) {
+    lines.push({
+      basis: `初传 ${chu.branch} · 六亲 ${chu.relation}`,
+      text: `初传${chu.branch}配天将${chu.general}、六亲${chu.relation}、旬遁${chu.dunGan}。天将描述关系的姿态，六亲描述力量类别，都要放回问题处境里读，不能单独当吉凶。`,
+    })
+  }
+
+  lines.push({
+    basis: `六壬旬空 ${chart.dateInfo.kong.join('')} · 驿马 ${chart.dateInfo.yima}`,
+    text: `旬空${chart.dateInfo.kong.join('')}，驿马${chart.dateInfo.yima}、天马${chart.dateInfo.tianma}、丁马${chart.dateInfo.dingma}。空的地方先别催，马的方位只提示变动点，现实条件仍要自己核。`,
+  })
+
+  return lines.slice(0, 5)
+}
+
+/* ══════════════════════════════════════════
+ * 相法：只读文字自述，观行不观相
+ * ══════════════════════════════════════════ */
+
+export function readXiangfa(chart: XiangfaChart, q: QuestionReading): ReadingLine[] {
+  const lines: ReadingLine[] = []
+  const echo = echoQuestion(q)
+  if (echo) lines.push(echo)
+
+  lines.push({
+    basis: `相法 · 观行不观相 · 自述 ${chart.length} 字`,
+    text: `这段自述共${chart.length}字，材料状态是「${chart.materials}」。相法这一席只读你写下的行为与处境，不读取照片、不看脸，也不从外貌推健康或命运。`,
+  })
+
+  const horizon = chart.signals.horizon
+  const constraints = chart.signals.constraints
+  if (horizon.length || constraints.length) {
+    lines.push({
+      basis: `举动 · 时间与约束 ${horizon.length}/${constraints.length}`,
+      text: `时间上你写到了${horizon.length ? `「${horizon.slice(0, 2).join('」「')}」` : '空白'}；现实约束里有${constraints.length ? `「${constraints.slice(0, 2).join('」「')}」` : '尚未明说'}。把截止点和最紧的那条约束并排写下来，选择范围才会收窄。`,
+    })
+  }
+
+  if (chart.signals.resources.length || chart.signals.actions.length) {
+    lines.push({
+      basis: `举动 · 资源与已做动作 ${chart.signals.resources.length}/${chart.signals.actions.length}`,
+      text: `你已点到的资源或动作：${[...chart.signals.resources, ...chart.signals.actions].slice(0, 3).join('；') || '未具体写出'}。已经做过的小动作比空泛态度更能说明下一步该加哪一块。`,
+    })
+  }
+
+  if (chart.signals.gaps.length || chart.signals.pressure.length) {
+    lines.push({
+      basis: `举动 · 信息缺口与压力 ${chart.signals.gaps.length}/${chart.signals.pressure.length}`,
+      text: `自述里还留着${chart.signals.gaps.length ? `「${chart.signals.gaps.slice(0, 2).join('」「')}」` : '一些没展开的信息'}${chart.signals.pressure.length ? `，也有压力词「${chart.signals.pressure.slice(0, 2).join('」「')}」` : ''}。先补最关键的一条信息，再决定要不要动，比反复想更快。`,
+    })
+  } else if (chart.signals.relations.length) {
+    lines.push({
+      basis: `举动 · 关系主体 ${chart.signals.relations.slice(0, 2).join('、')}`,
+      text: `自述里出现的关系主体有${chart.signals.relations.slice(0, 3).join('、')}。把每个人的诉求与边界分开写，能减少把别人的期待当成自己的决定。`,
+    })
+  }
+
+  lines.push({
+    basis: '相法 · 举动',
+    text: chart.appearanceMentioned
+      ? '你提到了外貌词，但本席不据此推断性格、命运或健康；只把它当作你的自述。下一步写清截止时间、一条现实约束和一个今天就能做的小动作，做完再回看。'
+      : '下一步写清截止时间、一条现实约束和一个今天就能做的小动作，做完再回看；这比等一个“相”来定论有用。',
+  })
+
+  return lines.slice(0, 5)
+}
+
+/* ══════════════════════════════════════════
  * 体系依据
  *
  * 读象层一度只输出解释、不带出处，导致"依据"一栏退化成
@@ -399,6 +542,24 @@ const CITATIONS: Record<string, VoiceCitation> = {
     loc: '太微赋',
     quote: '祿逢沖破，吉處藏凶',
     gloss: '宫位讲的是位置与结构，不是吉凶判词。',
+  },
+  qimen: {
+    book: '奇门遁甲元灵经',
+    loc: '卷一',
+    quote: '乙为日奇，丙为月奇，丁为星奇',
+    gloss: '三奇六仪先布地盘，再排九星八门；这里只呈现盘面结构，不判吉凶。',
+  },
+  liuren: {
+    book: '六壬指南',
+    loc: '卷一 · 大六壬心印赋',
+    quote: '四课阴阳既具，须求三传以为发用，则以四课上下审之',
+    gloss: '先看四课上下关系，再取三传；三步是过程位置，不是结果判决。',
+  },
+  xiangfa: {
+    book: '神相铁关刀',
+    loc: '相行动秘诀',
+    quote: '行乃一身之举动，形为之所流露也。',
+    gloss: '看行动与处境的自述，不靠外貌定论，也不读取图像。',
   },
 }
 
@@ -501,6 +662,9 @@ const KNOWN_TERMS = new Set([
   '大运', '流年', '本卦', '互卦', '变卦', '动爻', '体用', '体卦', '用卦', '爻动',
   '命宫', '身宫', '大限', '化禄', '化权', '化科', '化忌', '四化',
   '旺衰', '调候', '格局', '用神', '空亡', '纳音',
+  '值符', '值使', '九宫', '九星', '八门', '三奇', '六仪',
+  '四课', '三传', '初传', '中传', '末传', '月将', '天将', '发用',
+  '相法', '举动',
 ])
 
 function searchTermOf(line: ReadingLine): string | null {

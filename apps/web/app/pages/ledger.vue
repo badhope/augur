@@ -5,7 +5,7 @@ useHead({
   title: '应验簿 · 把说过的话记下来',
   meta: [
     { name: 'robots', content: 'noindex, nofollow' },
-    { name: 'description', content: '应验簿：所有报告中的可验证断言集中到此，事后按时间回填是否应验，用于校准三师榜单与个人判断。' },
+    { name: 'description', content: '应验簿：所有报告中的可验证断言集中到此，事后按时间回填是否应验，用于校准六师榜单与个人判断。' },
   ],
 })
 
@@ -135,7 +135,7 @@ async function resolve(row: LedgerRow, status: LedgerRow['status']) {
         <div>
           <h1 class="page-title">应验簿</h1>
           <p class="page-desc">
-            报告里所有可验证的断言都会自动进入这里。事后回填「已应验 / 未应验 / 说不清」，不删除、不修改原话；这是校准三师排名与自我判断的唯一依据。
+            报告里所有可验证的断言都会自动进入这里。事后回填「已应验 / 未应验 / 说不清」，不删除、不修改原话；这是校准六师排名与自我判断的唯一依据。
           </p>
         </div>
       </div>

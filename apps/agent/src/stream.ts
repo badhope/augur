@@ -5,6 +5,8 @@ import {
   composeBlindMatch,
   isBlocking,
   passagesForPrompt,
+  pickMasterPair,
+  masterById,
   retrievePassages,
   type AskRequest,
   type MasterId,
@@ -57,6 +59,9 @@ const MASTER_NAMES: Record<string, string> = {
   ziping: '子平八字',
   ziwei: '紫微斗数',
   meihua: '梅花易数',
+  qimen: '奇门遁甲',
+  liuren: '大六壬',
+  xiangfa: '相法与现代观察',
 }
 
 export interface StreamAgentCandidate {
@@ -143,9 +148,8 @@ export async function prepareStreamContext(input: ConsultInput, extraQuestion?: 
     ...(input.birth ? { birth: input.birth } : {}),
     askedAt: input.askedAt ?? Date.now(),
   }
-  const masterA: MasterId = 'ziping'
-  const masterB: MasterId = request.birth ? 'ziwei' : 'meihua'
-  const books = request.birth ? ['滴天髓', '三命通会', '紫微斗数全书'] : ['梅花易数', '京氏易传', '滴天髓']
+  const [masterA, masterB] = pickMasterPair(request)
+  const books = [...new Set([masterA, masterB].flatMap((id) => masterById(id)?.books ?? []))]
   const basePassages = await safeRetrieve(request.question, input.domain as ReadingDomain, books)
   let passages = [...basePassages]
   if (extraQuestion) {

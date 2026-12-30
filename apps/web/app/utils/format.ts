@@ -14,6 +14,9 @@ export const MASTER_META: Record<string, MasterMeta> = {
   ziping: { name: '沈砚舟', school: '子平八字', glyph: '命', title: '以四柱看结构，不以一句话定命', classKey: 'ziping' },
   meihua: { name: '梅叟', school: '梅花易数', glyph: '卦', title: '以一时一念观变化', classKey: 'meihua' },
   ziwei: { name: '观星女史', school: '紫微斗数', glyph: '星', title: '十二宫位只谈主题，不替人下判词', classKey: 'ziwei' },
+  qimen: { name: '云台先生', school: '奇门遁甲', glyph: '奇', title: '先看局势，再谈行动窗口', classKey: 'qimen' },
+  liuren: { name: '课中郎', school: '大六壬', glyph: '壬', title: '四课三传必须能逐步复核', classKey: 'liuren' },
+  xiangfa: { name: '铁关客', school: '相法与现代观察', glyph: '相', title: '只读文字自述，不做脸部识别', classKey: 'xiangfa' },
 }
 
 export function domainLabel(domain: string): string {
@@ -88,6 +91,29 @@ const FIELD_LABEL: Record<string, string> = {
   yong: '用卦',
   relation: '体用关系',
   gua: '卦象',
+  dunJu: '遁局',
+  xunShou: '旬首',
+  zhiFu: '值符',
+  zhiShi: '值使',
+  kongWang: '空亡',
+  yiMa: '驿马',
+  ninePalaces: '九宫',
+  basis: '口径',
+  yueJiang: '月将',
+  xun: '旬首',
+  siKe: '四课',
+  sanChuan: '三传',
+  keTi: '课体',
+  length: '自述字数',
+  horizon: '时间限定',
+  constraints: '现实约束',
+  resources: '已有资源',
+  actions: '已做动作',
+  relations: '关系主体',
+  gaps: '信息缺口',
+  pressure: '压力词',
+  materials: '材料状态',
+  boundary: '观察边界',
 }
 
 export function fieldLabel(key: string): string {
@@ -100,7 +126,7 @@ export function factValueText(value: string | number | string[]): string {
 }
 
 export function kindLabel(kind: string): string {
-  return ({ bazi: '子平八字', ziwei: '紫微斗数', meihua: '梅花易数' } as Record<string, string>)[kind] ?? kind
+  return ({ bazi: '子平八字', ziwei: '紫微斗数', meihua: '梅花易数', qimen: '奇门遁甲', liuren: '大六壬', xiangfa: '相法观察' } as Record<string, string>)[kind] ?? kind
 }
 
 export function formatNumber(n: number): string {
