@@ -334,3 +334,14 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 - **官方 `@mastra/ai-sdk` 通道线上 PoC**：`curl -N -X POST 'https://augur.badhope.top/api/consult/ui?protocol=mastra'` 返回 HTTP 200、`content-type: text/event-stream`、`x-augur-consult-protocol: mastra`；SSE 顺序含 `data-consult-status` → `data-consult-meta`（`protocol: mastra`）→ `data-consult-evidence` → 官方 `text-start/text-delta/text-end` → `finish-step/finish` → `data-consult-done`（`mode: mastra`、`model: openai/agnes-3.0-flash-AG`、`durationMs: 5267`、`fallbackUsed: false`、`promptVersion: v1`）→ `[DONE]`。结论：官方通道真实可用；默认仍保留 adapter（自有通道完整覆盖主备回退/隐藏推理计数/本地降级/证据预算），`?protocol=mastra` 可作为官方直连开关。
 - **线上截图巡检与视觉补丁**：`online-v200-ai-section.png`（AI 头部摘要/标签/Prompt v1/3.6–6.5s 思考隐藏）、`online-v200-outline.png`（4 节大纲展开）、`online-v200-search.png`（命中 1/7 与高亮）、`online-v200-rewrite.png`（第 2/2 版、改写·更简洁）、`online-v200-evidence.png`、`online-v200-ai-mobile.png`（390px 快捷条存在、无溢出）。巡检发现并修复：① 证据条目「引用」按钮被 grid 拉伸整行 → 小胶囊（实测 47×23px，`local-v201-evidence.png`）；② 两师摘要原样输出 `## 盘/断/据` Markdown → `renderArticleMarkdownCached` 渲染为标题/列表；③ 移动端 AI 头部按钮散落 → 两列网格 + 「重新会诊」通栏（`local-v201-ai-mobile.png`，390px sw=390）。
 - **线上/本地额外验收**：本地后台观测/反馈复盘/清空 14/14 通过（见第 24 节）；线上普通访客问事、排队、分支、附件、导出、快照、移动端全部由上述 E2E 与截图覆盖；未改动 HK 反代与其它实例，GZ 临时部署文件已清理。
+
+## 26. v2.1.0 跨项目吸收第二轮（K1–K4，2026-12-30）
+
+- **测试与门禁**：`npm run check` 通过 **433 tests（core 221 / web 151 / agent 61）** + typecheck + 边界/内容门禁 + build。新增 agent `getModelRuntimeSummary` 聚合测试 1 例；web `consult-v2.test.ts` 新增 K1 标签格式 1 例、K2 对照 SSE/事件归并/请求体/错误解析 3 例、K3 草稿键 1 例、K4 背景速记清洗/拼接 2 例。
+- **本地生产构建 Playwright 验收 22/22 通过**：
+  - K4：打开「背景」面板 → 保存「大三在读，准备考研，目前住在潮州」→ localStorage 1 条 enabled=true → 追问请求 `context` 含「用户长期背景（本机备忘）」与原文 → 证据面板显示长期背景上下文（截图 `local-v210-context-notes.png`）。
+  - K3：输入草稿 → sessionStorage 出现 `augur-ai-consult-draft:<id>` → 刷新后输入框恢复原文 → 清空后缓存移除。
+  - K1：mock `/api/consult/models` 返回带 stats 的模型后，下拉显示 `model-a（实测均 6.2s · 成功率 100%）` / `model-b（实测均 8.3s · 成功率 50%）`。
+  - K2：mock 双模型 SSE，两侧并排完成（A=25 字 B=30 字），Markdown h2 正确渲染；卡片显示 `openai/model-a`/`openai/model-b`、耗时 `1.2s`/`2.3s`、Prompt v1、B 侧工具 1 次；两次请求分别携带 `model=openai/model-a` / `openai/model-b` 与唯一 `messageId=compare-a-1` / `compare-b-2`；复制按钮变「已复制」；弹窗不改变当前追问气泡数（1→1）；Esc 关闭；单侧 `data-consult-error` 时 B 显示「模型 B 上游超时」而 A 仍完成；390×844 下网格单列、`sw=390 cw=390`、无 console/page error（截图 `local-v210-compare.png`、`local-v210-compare-mobile.png`）。
+- **边界验收**：未修改服务端 `ai_consults`/快照/分享逻辑；对照结果不落库，K4 背景速记只存本机 localStorage 且不进入公开快照证据（公开快照构造器仍只带 facts/passages/budget）。
+- **构建/依赖**：无新增第三方依赖；客户端仍约 11.66MB（gzip 8.93MB），Agent 约 18.1MB；新增样式约 200 行，全部复用亮暗主题变量与既有弹窗暗色体系。

@@ -18,7 +18,7 @@ import {
   rewriteInstruction,
 } from '../src/prompts.ts'
 import { buildMastraPreambleChunks, mergeMastraUiStream, resolveConsultProtocol } from '../src/mastra-channel.ts'
-import { getHarnessMetrics, recordConsultRun, resetConsultMetrics } from '../src/metrics.ts'
+import { getHarnessMetrics, getModelRuntimeSummary, recordConsultRun, resetConsultMetrics } from '../src/metrics.ts'
 
 const INPUT = { question: '我手里有一个工作机会，但要离开现在的城市，三个月内应该怎么选？', domain: 'career' as const }
 
@@ -337,5 +337,47 @@ describe('M4-01 / M5-01 指标按 Prompt 版本聚合', () => {
     expect(metrics.promptVersions.v1).toMatchObject({ runs: 1, success: 1, degraded: 0 })
     expect(metrics.promptVersions.v2).toMatchObject({ runs: 2, success: 1, degraded: 1, avgDurationMs: 1500 })
     expect(metrics.recent.find((run) => run.id === 'run-2')?.rewriteMode).toBe('concise')
+  })
+})
+
+describe('K1 模型实测表现摘要（Astra 吸收）', () => {
+  it('按模型聚合尝试/成功率/均耗时，无尝试不虚报', () => {
+    resetConsultMetrics()
+    const base = {
+      id: 'm1',
+      at: Date.now(),
+      mode: 'mastra' as const,
+      configuredModels: ['fake/a'],
+      fallbackUsed: false,
+      degraded: false,
+      toolCalls: [],
+      toolErrors: 0,
+      steps: 1,
+      tokens: null,
+      passageCount: 1,
+      domain: 'career',
+      promptVersion: 'v1',
+    }
+    recordConsultRun({
+      ...base,
+      durationMs: 4000,
+      model: 'fake/a',
+      attempts: [
+        { model: 'fake/a', status: 'success', durationMs: 6000, toolCalls: [], toolErrors: 0, steps: 1, tokens: 100 },
+      ],
+    })
+    recordConsultRun({
+      ...base,
+      id: 'm2',
+      durationMs: 3000,
+      model: 'fake/a',
+      attempts: [
+        { model: 'fake/a', status: 'error', durationMs: 2000, toolCalls: [], toolErrors: 0, steps: 0, tokens: 0, error: 'boom' },
+      ],
+    })
+    const summary = getModelRuntimeSummary()
+    expect(summary['fake/a']).toMatchObject({ attempts: 2, successes: 1, failures: 1, avgDurationMs: 4000, successRate: 0.5 })
+    expect(summary['fake/missing']).toBeUndefined()
+    resetConsultMetrics()
   })
 })

@@ -8,6 +8,11 @@ import {
   normalizeConsultSearchQuery,
   parseConsultQuotesWithSource,
   validateConsultAttachment,
+  formatConsultModelStats,
+  consultDraftStorageKey,
+  sanitizeConsultContextNotes,
+  buildConsultContextNotesText,
+  CONSULT_CONTEXT_NOTE_MAX,
 } from '../app/utils/aiConsultExtras'
 import { appendConsultQuote, extractQuotedFollowup } from '../app/utils/aiConsult'
 import {
@@ -24,6 +29,13 @@ import {
   createSlidingWindowLimiter,
 } from '../server/utils/consult-guard'
 import { feedbackReviewId, sanitizeFeedbackExcerpt } from '../server/utils/ai-consult-admin'
+import {
+  applyConsultCompareEvent,
+  buildConsultCompareRequest,
+  createConsultCompareSide,
+  parseCompareHttpError,
+  parseConsultSseDataLine,
+} from '../app/utils/aiConsultCompare'
 
 describe('M2-01 会话内查找纯函数', () => {
   it('清洗关键词、忽略大小写计数并按轮次聚合', () => {
@@ -202,5 +214,94 @@ describe('M4-01 / M4-06 后台脱敏反馈摘要', () => {
     expect(feedbackReviewId('rd_1', 'a1')).toBe(feedbackReviewId('rd_1', 'a1'))
     expect(feedbackReviewId('rd_1', 'a1')).not.toBe(feedbackReviewId('rd_1', 'a2'))
     expect(feedbackReviewId('rd_1', 'a1')).toMatch(/^[a-f0-9]{32}$/)
+  })
+})
+
+describe('K1 模型实测表现标签', () => {
+  it('冷却中优先提示，无样本不显示速度，有样本显示均耗时与成功率', () => {
+    expect(formatConsultModelStats(null)).toBe('')
+    expect(formatConsultModelStats({ status: 'cooldown', stats: { attempts: 5, avgDurationMs: 1000, successRate: 1 } })).toBe('冷却中 · 可选强制重试')
+    expect(formatConsultModelStats({ status: 'unknown', stats: null })).toBe('')
+    expect(formatConsultModelStats({ status: 'ready', stats: { attempts: 0, avgDurationMs: 0, successRate: 0 } })).toBe('')
+    expect(formatConsultModelStats({ status: 'ready', stats: { attempts: 3, avgDurationMs: 6400, successRate: 0.667 } })).toBe('实测均 6.4s · 成功率 67%')
+    expect(formatConsultModelStats({ status: 'ready', stats: { attempts: 2, avgDurationMs: 800, successRate: 0.5 } })).toBe('实测均 800ms · 成功率 50%')
+  })
+})
+
+describe('K2 双模型对照纯函数', () => {
+  it('解析 SSE data 行并归并 text/reset/tool/error/done 事件', () => {
+    expect(parseConsultSseDataLine(': keep-alive')).toBeNull()
+    expect(parseConsultSseDataLine('data: [DONE]')).toBeNull()
+    expect(parseConsultSseDataLine('data: not-json')).toBeNull()
+    const ev = parseConsultSseDataLine('data: {"type":"text-delta","delta":"先稳住"}')
+    expect(ev).toEqual({ type: 'text-delta', delta: '先稳住' })
+    let state = createConsultCompareSide()
+    state = applyConsultCompareEvent(state, ev!)
+    state = applyConsultCompareEvent(state, { type: 'text-delta', delta: '主业' })
+    expect(state.text).toBe('先稳住主业')
+    state = applyConsultCompareEvent(state, { type: 'tool-input-available', toolName: 'search-classics' })
+    state = applyConsultCompareEvent(state, { type: 'tool-input-available', toolName: 'search-classics' })
+    expect(state.tools).toEqual(['search-classics'])
+    state = applyConsultCompareEvent(state, { type: 'data-consult-error', data: { message: '模型超时' } })
+    expect(state.error).toBe('模型超时')
+    state = applyConsultCompareEvent(state, { type: 'data-consult-reset' })
+    expect(state.text).toBe('')
+    expect(state.error).toBe('')
+    state = applyConsultCompareEvent(state, { type: 'text-delta', delta: '备用模型回答' })
+    state = applyConsultCompareEvent(state, { type: 'data-consult-done', data: { model: 'fake/m2', mode: 'mastra', durationMs: 5123, promptVersion: 'v2' } })
+    expect(state).toMatchObject({ text: '备用模型回答', model: 'fake/m2', mode: 'mastra', durationMs: 5123, promptVersion: 'v2' })
+  })
+  it('请求体按侧别生成唯一 messageId 并剔除当前会诊字段，不修改原对象', () => {
+    const base = { question: '换工作吗', domain: 'career', context: '背景', model: 'old', attachments: [{}], rewriteMode: 'concise', rewriteSource: 'x', messageId: 'old-id' }
+    const a = buildConsultCompareRequest(base, 'openai/a', 'a', 111)
+    const b = buildConsultCompareRequest(base, 'openai/b', 'b', 222)
+    expect(a).toMatchObject({ question: '换工作吗', domain: 'career', context: '背景', model: 'openai/a', messageId: 'compare-a-111', trigger: 'submit-message' })
+    expect(b.messageId).toBe('compare-b-222')
+    expect(a.attachments).toBeUndefined()
+    expect(a.rewriteMode).toBeUndefined()
+    expect(base.model).toBe('old')
+    expect(base.attachments).toHaveLength(1)
+  })
+  it('错误解析兼容 H3 错误包、普通 JSON 与 429 中文提示', () => {
+    expect(parseCompareHttpError(JSON.stringify({ statusCode: 409, statusMessage: '重复请求' }), 409)).toBe('重复请求')
+    expect(parseCompareHttpError(JSON.stringify({ error: { message: '限流了' } }), 429)).toBe('限流了')
+    expect(parseCompareHttpError(JSON.stringify({ data: { message: '参数错误' } }), 400)).toBe('参数错误')
+    expect(parseCompareHttpError('', 429)).toBe('请求过于频繁，请稍后再试。')
+  })
+})
+
+describe('K3 草稿缓存键', () => {
+  it('按报告 id 生成稳定键并截断超长输入', () => {
+    expect(consultDraftStorageKey('rd_abc')).toBe('augur-ai-consult-draft:rd_abc')
+    expect(consultDraftStorageKey('x'.repeat(200)).length).toBeLessThan(160)
+  })
+})
+
+describe('K4 长期背景速记', () => {
+  it('清洗本机速记：限制条数/字数、去重、保留启用状态、忽略非法数据', () => {
+    expect(sanitizeConsultContextNotes(null)).toEqual([])
+    const cleaned = sanitizeConsultContextNotes([
+      { id: 'a', text: '  大三在读   准备考研 ', enabled: true },
+      { id: 'b', text: '大三在读 准备考研', enabled: false },
+      { text: '   ' },
+      { text: 'x'.repeat(900) },
+      ...Array.from({ length: 12 }, (_, i) => ({ text: `补充${i}` })),
+    ])
+    expect(cleaned).toHaveLength(8)
+    expect(cleaned[0]).toEqual({ id: 'a', text: '大三在读 准备考研', enabled: true })
+    expect(cleaned[1].text.length).toBe(CONSULT_CONTEXT_NOTE_MAX)
+    expect(cleaned.filter((item) => item.text === '大三在读 准备考研')).toHaveLength(1)
+  })
+  it('仅拼接启用项并限制总长', () => {
+    const notes = [
+      { id: '1', text: '大三在读', enabled: true },
+      { id: '2', text: '暂停项', enabled: false },
+      { id: '3', text: '准备考研', enabled: true },
+    ]
+    expect(buildConsultContextNotesText(notes)).toBe('1. 大三在读\n2. 准备考研')
+    expect(buildConsultContextNotesText([{ id: '1', text: '停', enabled: false }])).toBe('')
+    const long = buildConsultContextNotesText([{ id: '1', text: '字'.repeat(400), enabled: true }, { id: '2', text: '词'.repeat(400), enabled: true }], 50)
+    expect(long.length).toBeLessThanOrEqual(51)
+    expect(long.endsWith('…')).toBe(true)
   })
 })

@@ -2,9 +2,20 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v2.0.1**（2026-12-30）
+当前正式版本：**v2.1.0**（2026-12-30）
 
 ---
+
+## v2.1.0 · 跨项目吸收第二轮：模型实测表现、双模型对照、草稿保护与长期背景速记（2026-12-30）
+
+> 回答「学完没有？其他项目」：12 个参考仓主干已全部覆盖或明确划界；对自有项目做第二轮审计并吸收 4 项（见 `docs/AI-CONSULT-MASTER-PLAN.md` 第 7 节）。本轮未引入新重型依赖。
+
+- **K1 模型实测表现（吸收自 Astra 模型广场的「用真实流量说话」）**：`apps/agent/src/metrics.ts` 新增 `getModelRuntimeSummary()`；`/health` 与 `/api/harness/metrics` 的 `modelHealth[]` 附 `stats: { attempts, successes, failures, avgDurationMs, successRate }`；Web `/api/consult/models` 校验透传；报告页模型下拉显示「实测均 Xs · 成功率 Y%」（冷却中优先显示「冷却中 · 可选强制重试」，无样本不虚报）；管理后台模型健康标签追加均耗时/成功率。
+- **K2 双模型对照会诊（吸收自自有项目 Badseed `Compare.tsx` 的并排对比，按 Augur 会诊接口重写）**：新增 `apps/web/app/utils/aiConsultCompare.ts`（SSE `data:` 行解析、`text-delta`/`data-consult-reset`/`data-consult-error`/`data-consult-done`/工具事件归并、按侧别唯一 `messageId` 的请求体、H3/JSON 错误解析）与 `apps/web/app/components/ai/AiConsultCompareDialog.vue`；有 ≥2 候选模型时 AI 头部显示「模型对照」按钮，弹窗选择模型 A/B 并发流式请求 `/api/consult/ui`，并排渲染 Markdown，显示实际模型、耗时、字数、通道、Prompt、工具次数，可复制/停止、单侧错误隔离、移动端单列；**对照结果不覆盖当前会诊、不写 `ai_consults`、不进入公开快照**；使用 `useDialogFocusTrap` 与 Esc 关闭。
+- **K3 草稿持久化与离开保护（吸收自 Badseed `offlineCache.ts` / `useLeaveGuard.ts`）**：`consultDraftStorageKey(readingId)`；追问输入草稿实时写入 sessionStorage（按报告隔离），刷新自动恢复，发送/清空后移除；流式生成期间 `beforeunload` 与路由离开二次确认，避免误关页面丢轮次。
+- **K4 长期背景速记（吸收自 Badseed `Memory.tsx` 与 StudyFlow 长期记忆思路）**：`sanitizeConsultContextNotes` / `buildConsultContextNotesText`（最多 8 条、每条 ≤500 字、去重、启用开关、总长 1600 字截断）；追问区「背景」按钮展开本机管理面板（仅存浏览器 localStorage，可勾选启用/删除，提示勿写敏感隐私）；启用条目拼入每次会诊 `context` 并展示在证据面板/导出中，**不写服务端、不进入公开快照**。
+- **测试/验收**：`npm run check` 通过 **433 tests（core 221 / web 151 / agent 61）** + typecheck + 边界/内容门禁 + build；新增 agent `getModelRuntimeSummary` 测试 1 例，web `consult-v2.test.ts` 新增 K1 标签、K2 SSE/请求/错误解析 3 例、K3 草稿键 1 例、K4 洗清/拼接 2 例；本地生产构建 Playwright 验收 **22/22 通过**（背景速记保存/进入请求 context 与证据面板、草稿 sessionStorage 写入/刷新恢复/清空移除、mock 双模型并发流式并排、实际模型/耗时/Prompt/工具展示、请求模型与 messageId 唯一、复制、单侧错误隔离、不改变当前会诊、Esc 关闭、390px 单列无溢出、0 console/page error；截图 `local-v210-context-notes.png`、`local-v210-compare.png`、`local-v210-compare-mobile.png`，不入库）。
+- **未吸收与边界**：Badseed 实时语音通话/工作区产物/自定义助手角色/多会话管理、StudyFlow 教师 AI 动作写操作、Astra 价格/计费/渠道探活、参考仓工具审批/生成式 UI/多 Agent 网络路由均属当前产品边界外，已记录在计划书第 7 节，不是遗漏。
 
 ## v2.0.1 · 线上真实模型验收补记与证据面板/移动端视觉补丁（2026-12-30）
 
