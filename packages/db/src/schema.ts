@@ -154,6 +154,26 @@ export const aiConsults = sqliteTable(
   (table) => [index('ai_consults_user_idx').on(table.userId, table.updatedAt)],
 )
 
+/** AI 会诊只读快照分享：独立令牌 + 加密脱敏快照，可撤销/过期，公开页不暴露账号与出生信息 */
+export const aiConsultShares = sqliteTable(
+  'ai_consult_shares',
+  {
+    id: text('id').primaryKey(),
+    readingId: text('reading_id')
+      .notNull()
+      .references(() => readings.id, { onDelete: 'cascade' }),
+    userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+    visitorId: text('visitor_id').notNull(),
+    payloadEnc: text('payload_enc').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    expiresAt: integer('expires_at', { mode: 'timestamp_ms' }),
+  },
+  (table) => [
+    index('ai_consult_shares_reading_idx').on(table.readingId, table.createdAt),
+    index('ai_consult_shares_user_idx').on(table.userId, table.createdAt),
+  ],
+)
+
 /** 应验簿：从报告中抽出的带截止日期断言，到期由用户自行回填 */
 export const claims = sqliteTable(
   'claims',
@@ -315,6 +335,7 @@ export const schema = {
   readings,
   readingShares,
   readingFollowups,
+  aiConsultShares,
   claims,
   votes,
   savedCharts,

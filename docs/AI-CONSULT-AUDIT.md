@@ -73,3 +73,11 @@
 - **仍为 P2 的边界（如实记录）**：`@mastra/ai-sdk` 官方 `handleChatStream` 直连评估；`@assistant-ui/vue`（0.0.10 早期）/`@copilotkit/vue`（重 peer）不引入生产依赖；共享 AI 会话链接（涉及 AI 对话隐私，默认不开放，后续若做须独立只读快照与二次确认）。回答分支 picker 已在本版补齐。
 
 - **v1.9.1 增补**：分支版本切换后保留各历史版本自身的反馈（`activeAiConsultFeedback` 同时收集 `branches` 内所有版本 id），避免切换分支把未选中版本的赞/踩从服务端滤掉。
+
+## 6. v1.10.0 流式追问排队 + 只读会诊快照分享（复用自有项目 Badseed）
+
+- **复用优先**：按用户补充指示，先从自有项目找现成实现。排队复用 Badseed `Chat.tsx` 的运行中 outbox 设计（入队/单条移除/清空/完成后 drain），分享复用 Badseed `share.go` 的独立 token + TTL + 撤销 + 显式确认 + 公开只读接口设计；两处均按 Augur 的 UIMessage、加密 payload 与脱敏边界重写，未复制代码。
+- **M1-06 排队**：`MAX_CONSULT_QUEUE=3` 纯函数（不可变数组）；页面流式期间提交入队并显示待发送列表，`useChat` 状态回到 `ready` 后自动串行发送；停止/重新会诊/编辑重发清空队列并 toast；streaming 中按钮「排队」、placeholder 提示，清空/取消即时生效。
+- **M3-01 分享**：`ai_consult_shares`（独立随机 `acs_*` 令牌、加密快照、`expires_at`）；`buildConsultSnapshot` 默认只保留当前版本问答正文 + 模型/耗时 + 工具名/状态；显式 `includeEvidence` 仅附 facts/passages/budget，不含 masters/context/question/tool input/output；公开页面 `/consult/s/:token` 无输入无写入、`noindex, nofollow, noarchive`、私有缓存头、robots 屏蔽；撤销或过期 404；账号导出/注销清理。
+- **验收**：398 tests（core 221 / web 131 / agent 46）+ `npm run check` 全过；本地 Playwright 验证排队顺序/取消/清空与匿名读取/撤销/404/证据开关/移动端无溢出；线上部署后按真实模型复测排队与快照分享。
+- **仍为后续队列**：M1-01 起其余 29 项不变，见 `docs/AI-CONSULT-MASTER-PLAN.md` 第 4 节；后续继续优先复用自有项目（如 Badseed 的语音/STT、会话搜索、分享菜单）。

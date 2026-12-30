@@ -4,10 +4,14 @@ import { citationBookMap, citationHref } from '~/utils/citation'
 import type { PosterReadingInput } from '~/utils/reportPoster'
 import { renderArticleMarkdown } from '~/utils/markdown'
 import {
+  MAX_CONSULT_QUEUE,
   appendConsultQuote,
   consultToolLabel,
+  dequeueConsultQueue,
+  enqueueConsultQueue,
   extractQuotedFollowup,
   mergeConsultBranchVersion,
+  removeConsultQueueItem,
   parseConsultError,
   replaceConsultBranchMessage,
   sliceConsultPartsAfterReset,
@@ -21,7 +25,7 @@ import {
 import { DefaultChatTransport, getToolName, isTextUIPart, isToolUIPart, type UIMessage } from 'ai'
 import { useChat } from '@ai-sdk/vue'
 import { useEventListener } from '@vueuse/core'
-import { ArrowDown } from 'lucide-vue-next'
+import { ArrowDown, ListOrdered } from 'lucide-vue-next'
 
 interface ChartFactView {
   kind: string
@@ -476,8 +480,11 @@ let speechUtterance: SpeechSynthesisUtterance | null = null
 const aiConsultModels = ref<string[]>([])
 const aiConsultModel = ref('')
 const aiConsultExportOpen = ref(false)
+const aiConsultShareOpen = ref(false)
 const aiConsultExportIncludeDetails = ref(false)
 const aiFollowupInputRef = ref<HTMLTextAreaElement | null>(null)
+const aiConsultQueue = ref<Array<{ id: string; text: string }>>([])
+let aiQueueSeq = 0
 const aiJumpLatestVisible = ref(false)
 let aiJumpRaf = 0
 let aiConsultTranscriptTimer: ReturnType<typeof setTimeout> | null = null
@@ -957,6 +964,13 @@ watch([aiConsultChatStatus, aiConsultMessages], () => {
     if (hasAssistant) scheduleAiConsultPersist()
   }
 })
+watch(aiConsultChatStatus, (status, previous) => {
+  if (status === 'ready' && previous !== 'ready' && aiConsultQueue.value.length > 0 && !aiConsultStreaming.value) {
+    window.setTimeout(() => {
+      if (!aiConsultStreaming.value && aiConsultQueue.value.length > 0) drainAiConsultQueue()
+    }, 160)
+  }
+})
 
 async function runAiConsult(force = false) {
   if (!detail.value || aiConsultStreaming.value) return
@@ -974,6 +988,7 @@ async function runAiConsult(force = false) {
     aiConsultMessages.value = []
     aiConsultFeedback.value = {}
     aiConsultBranches.value = {}
+    aiConsultQueue.value = []
     stopAiSpeak()
     void persistAiConsultServer(true)
   }
@@ -1048,15 +1063,69 @@ async function sendAiFollowup(text: string) {
   }
 }
 
+function enqueueAiFollowup(raw: string): boolean {
+  const text = raw.trim()
+  if (text.length < 2) {
+    aiConsultFollowupError.value = '追问至少写两个字'
+    return false
+  }
+  if (text.length > 1000) {
+    aiConsultFollowupError.value = '追问请控制在 1000 字以内'
+    return false
+  }
+  if (aiConsultQueue.value.length >= MAX_CONSULT_QUEUE) {
+    aiConsultFollowupError.value = `最多排队 ${MAX_CONSULT_QUEUE} 条，等当前轮完成后再添加`
+    return false
+  }
+  aiQueueSeq += 1
+  const next = enqueueConsultQueue(aiConsultQueue.value, {
+    id: `q${Date.now()}-${aiQueueSeq}`,
+    text,
+  })
+  if (next === aiConsultQueue.value) {
+    aiConsultFollowupError.value = `最多排队 ${MAX_CONSULT_QUEUE} 条，等当前轮完成后再添加`
+    return false
+  }
+  aiConsultQueue.value = next
+  aiConsultFollowupError.value = ''
+  aiConsultFollowupInput.value = ''
+  appToast.success(`已加入待发送队列（第 ${next.length} 条）`)
+  focusFollowupInput()
+  return true
+}
+
+function removeQueuedFollowup(id: string) {
+  aiConsultQueue.value = removeConsultQueueItem(aiConsultQueue.value, id)
+}
+
+function clearAiConsultQueue() {
+  aiConsultQueue.value = []
+}
+
+function drainAiConsultQueue() {
+  if (aiConsultStreaming.value || !aiConsultQueue.value.length) return
+  const { next, rest } = dequeueConsultQueue(aiConsultQueue.value)
+  if (!next) return
+  aiConsultQueue.value = rest
+  void sendAiFollowup(next.text)
+}
+
 function submitAiFollowup() {
   const text = aiConsultFollowupInput.value
-  if (text.trim().length < 2 || aiConsultStreaming.value) return
+  if (text.trim().length < 2) return
+  if (aiConsultStreaming.value) {
+    enqueueAiFollowup(text)
+    return
+  }
   aiConsultFollowupInput.value = ''
   void sendAiFollowup(text)
 }
 
 function sendSuggestion(text: string) {
-  if (aiConsultStreaming.value) return
+  if (aiConsultStreaming.value) {
+    enqueueAiFollowup(text)
+    return
+  }
   void sendAiFollowup(text)
 }
 
@@ -1096,10 +1165,15 @@ async function saveEditAiMessage(message: ConsultUiMessage) {
     Object.entries(aiConsultBranches.value).filter(([key]) => keptUserIds.has(key)),
   )
   stopAiSpeak()
+  aiConsultQueue.value = []
   await sendAiFollowup(text)
 }
 
 async function stopAiConsult() {
+  if (aiConsultQueue.value.length > 0) {
+    aiConsultQueue.value = []
+    appToast.info('已停止生成并清空待发送队列')
+  }
   try {
     await aiConsultStop()
   } catch {
@@ -1460,6 +1534,15 @@ function cleanLine(line: string) {
               >
                 导出记录
               </button>
+              <button
+                v-if="aiConsultMessages.length > 0"
+                type="button"
+                class="btn btn-ghost btn-sm"
+                :disabled="aiConsultStreaming"
+                @click="aiConsultShareOpen = true"
+              >
+                分享快照
+              </button>
               <button type="button" class="btn btn-jade agent-cta" :disabled="aiConsultStreaming" @click="runAiConsult(true)">
                 {{ aiConsultStreaming ? '会诊中…' : '重新会诊' }}
               </button>
@@ -1691,6 +1774,27 @@ function cleanLine(line: string) {
                 <span>{{ aiConsultFollowupInput.length }} / 1000</span>
               </div>
             </div>
+            <div v-if="aiConsultQueue.length" class="ai-queue no-print" aria-live="polite">
+              <div class="ai-queue-head">
+                <span><ListOrdered :size="13" aria-hidden="true" /> 待发送 {{ aiConsultQueue.length }} 条</span>
+                <button type="button" class="ai-queue-clear" @click="clearAiConsultQueue">清空排队</button>
+              </div>
+              <ul class="ai-queue-list">
+                <li v-for="(item, index) in aiConsultQueue" :key="item.id">
+                  <span class="ai-queue-index">{{ index + 1 }}</span>
+                  <span class="ai-queue-text">{{ item.text }}</span>
+                  <button
+                    type="button"
+                    class="ai-queue-remove"
+                    :aria-label="`取消第 ${index + 1} 条排队`"
+                    title="取消这条排队"
+                    @click="removeQueuedFollowup(item.id)"
+                  >
+                    ✕
+                  </button>
+                </li>
+              </ul>
+            </div>
             <div class="ai-followup-form-row">
               <textarea
                 ref="aiFollowupInputRef"
@@ -1698,17 +1802,21 @@ function cleanLine(line: string) {
                 class="textarea ai-followup-input"
                 rows="2"
                 maxlength="1000"
-                placeholder="例如：如果三个月内没有明确消息，我第一步先做什么？"
+                :placeholder="aiConsultStreaming ? '当前回答生成中，输入内容会加入待发送队列（最多 3 条）…' : '例如：如果三个月内没有明确消息，我第一步先做什么？'"
                 aria-label="继续追问 AI 会诊"
                 @keydown.enter.exact.prevent="submitAiFollowup"
               />
               <AiDictateButton :disabled="aiConsultStreaming" @transcript="appendDictation" />
-              <button type="submit" class="btn btn-jade btn-sm" :disabled="aiConsultStreaming || aiConsultFollowupInput.trim().length < 2">
-                {{ aiConsultStreaming ? '生成中…' : '追问 AI' }}
+              <button
+                type="submit"
+                class="btn btn-jade btn-sm"
+                :disabled="aiConsultFollowupInput.trim().length < 2 || (aiConsultStreaming && aiConsultQueue.length >= MAX_CONSULT_QUEUE)"
+              >
+                {{ aiConsultStreaming ? '排队' : '追问 AI' }}
               </button>
             </div>
             <p v-if="aiConsultFollowupError" class="ai-followup-error">{{ aiConsultFollowupError }}</p>
-            <p v-else class="ai-followup-hint">可选中上方 AI 回答里的文字，点「引用追问」带入原话；追问会沿用本报告的盘面、两师会诊、古籍与本轮对话上下文，不改变原报告与公开分享。</p>
+            <p v-else class="ai-followup-hint">可选中上方 AI 回答里的文字，点「引用追问」带入原话；生成中仍可继续输入并排队（最多 3 条），当前轮完成后按顺序自动发送。追问会沿用本报告的盘面、两师会诊、古籍与本轮对话上下文，不改变原报告与公开分享。</p>
             <div v-if="aiConsultState === 'done' && !aiConsultStreaming" class="ai-followup-suggestions">
               <button v-for="suggestion in AI_FOLLOWUP_SUGGESTIONS" :key="suggestion" type="button" class="ai-suggestion-chip" @click="sendSuggestion(suggestion)">
                 {{ suggestion }}
@@ -1739,6 +1847,12 @@ function cleanLine(line: string) {
           :json="aiConsultExportJson"
           @update:open="aiConsultExportOpen = $event"
           @update:include-details="aiConsultExportIncludeDetails = $event"
+        />
+        <AiConsultShareDialog
+          :open="aiConsultShareOpen"
+          :reading-id="id"
+          :question="detail?.question"
+          @update:open="aiConsultShareOpen = $event"
         />
       </section>
 
