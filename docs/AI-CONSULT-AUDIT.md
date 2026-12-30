@@ -60,6 +60,12 @@
 | vercel-chatbot（Apache-2.0） | model-selector 模型选择；conversation/suggestion 交互 | 追问区模型下拉（自动/具体候选）+ `/api/consult/models` + 请求 `model` + `preferredModel` meta | 模型只重排候选顺序，失败仍自动回退其余候选；选择存 localStorage；模型列表实时取自 agent `/health` |
 | assistant-ui / iztro / mingyu / copilotkit / ag-ui 等 | branch picker、工具审批、证据层、生成式 UI | 保留 v1.6/v1.7 的部件化 UI、证据清单、多轮追问与持久化；本轮补齐导出/引用/语音/反馈 | 只读工具仍不需要人工审批；隐藏推理不发送也不导出 |
 
-**仍为 P2 的边界（如实记录）**：`@mastra/ai-sdk` 官方 `handleChatStream` 直连评估；`@assistant-ui/vue`（0.0.10 早期）/`@copilotkit/vue`（重 peer）不引入生产依赖；回答分支版本切换（branch picker）；共享会话链接（涉及 AI 对话隐私，默认不开放）。
+**v1.8.0 时记录的 P2**：`@mastra/ai-sdk` 官方 `handleChatStream` 直连评估；`@assistant-ui/vue`（0.0.10 早期）/`@copilotkit/vue`（重 peer）不引入生产依赖；回答分支版本切换（branch picker）；共享会话链接（涉及 AI 对话隐私，默认不开放）。
 
 - **v1.8.1 增补**：导出弹窗改为纵向单列网格（修复 `.poster-modal-body` 的 flex 覆盖导致三栏错位）；`AiQuoteSelection` 对完全位于视口外的选区不浮出，并夹取按钮坐标避免跑出视口。
+
+## 5. v1.9.0 继续补全：回答版本分支（assistant-ui branch picker）+ 中文语音朗读
+
+- **回答版本分支**：`AiBranchPicker.vue`（历史与最新回答均可切换「第 N / M 版 ◀ ▶」）+ `aiConsult.ts` 的 `mergeConsultBranchVersion`（去重、8 版上限）/ `replaceConsultBranchMessage`（按 id 替换）；`ai_consults` payload 加密保存 `{messages, feedback, branches}`（每组 ≤8 版、≤16 组、450KB）；GET/PUT、本机缓存、账号导出、编辑重发裁剪、重新会诊清空全部联动；「重新会诊」先归档旧回答，流完成后自动并入新回答；切换版本后按当前选中版本继续追问、导出与刷新恢复。
+- **中文语音朗读**：`AiMessageActions` 增加「朗读回答 / 停止朗读」（历史轮紧凑版「朗读」），`stripMarkdownForSpeech` 清洗 Markdown 标记/代码块/链接/表格为可朗读纯文本，`speechSynthesis` 优先中文语音；流式开始、切换版本、卸载自动停止。
+- **仍为 P2 的边界（如实记录）**：`@mastra/ai-sdk` 官方 `handleChatStream` 直连评估；`@assistant-ui/vue`（0.0.10 早期）/`@copilotkit/vue`（重 peer）不引入生产依赖；共享 AI 会话链接（涉及 AI 对话隐私，默认不开放，后续若做须独立只读快照与二次确认）。回答分支 picker 已在本版补齐。

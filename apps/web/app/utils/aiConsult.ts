@@ -105,3 +105,63 @@ export function extractQuotedFollowup(text: string): { quotes: string[]; body: s
   flush()
   return { quotes, body: rest.join('\n').trim() }
 }
+
+/** 同一追问（以 user 消息 id 为锚）最多保留的回答版本数 */
+export const MAX_CONSULT_BRANCH_VERSIONS = 8
+
+/**
+ * 把一个回答版本并入分支表：按 id 去重、保持时间顺序、超出上限时丢弃最旧版本。
+ * 返回新对象（无变化时可能返回原引用）。
+ */
+export function mergeConsultBranchVersion<T extends { id: string }>(
+  branches: Record<string, T[]>,
+  anchorId: string,
+  message: T,
+  maxVersions = MAX_CONSULT_BRANCH_VERSIONS,
+): Record<string, T[]> {
+  if (!anchorId) return branches
+  const existing = branches[anchorId] ?? []
+  if (existing.some((item) => item.id === message.id)) return branches
+  const next = [...existing, message]
+  if (next.length > maxVersions) next.splice(0, next.length - maxVersions)
+  return { ...branches, [anchorId]: next }
+}
+
+/** 在消息数组里把指定 id 的消息替换为另一个版本（找不到时原样返回） */
+export function replaceConsultBranchMessage<T extends { id: string }>(messages: T[], messageId: string, replacement: T): T[] {
+  const index = messages.findIndex((message) => message.id === messageId)
+  if (index < 0) return messages
+  const next = [...messages]
+  next[index] = replacement
+  return next
+}
+
+/**
+ * 把会诊 Markdown 转成适合浏览器语音朗读的纯文本：去掉代码块/标记/链接/表格符号，
+ * 保留中文标点与段落停顿，避免朗读出 `##`、`**` 等符号。
+ */
+export function stripMarkdownForSpeech(markdown: string): string {
+  let text = String(markdown ?? '').replace(/\r\n/g, '\n')
+  text = text.replace(/```[\s\S]*?```/g, ' ')
+  text = text.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+  text = text.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+  text = text.replace(/^\s{0,3}#{1,6}\s+/gm, '')
+  text = text.replace(/^\s*>\s?/gm, '')
+  text = text.replace(/^\s*[-*+]\s+/gm, '')
+  text = text.replace(/^\s*\d+[.)、]\s+/gm, '')
+  text = text.replace(/^\s*([-*_])\s*\1\s*\1[\s\S]*?$/gm, '')
+  text = text.replace(/\*\*([^*]+)\*\*/g, '$1')
+  text = text.replace(/__([^_]+)__/g, '$1')
+  text = text.replace(/\*([^*\n]+)\*/g, '$1')
+  text = text.replace(/`([^`]+)`/g, '$1')
+  text = text.replace(/^\s*\|?[-:| ]+\|?\s*$/gm, '')
+  text = text.replace(/\|/g, '，')
+  text = text.replace(/\n{2,}/g, '\n')
+  text = text.replace(/[ \t]{2,}/g, ' ')
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join('\n')
+    .slice(0, 6000)
+}

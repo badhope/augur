@@ -2,9 +2,15 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v1.8.1**（2026-12-30）
+当前正式版本：**v1.9.0**（2026-12-30）
 
 ---
+
+## v1.9.0 · AI 会诊回答版本分支（branch picker）与中文语音朗读（2026-12-30）
+
+- **回答版本分支（参考 assistant-ui branch picker）**：`ReadingAiConsultSaveSchema` 新增 `branches`（key=追问 user 消息 id，每组最多 8 版、最多 16 组）；`ai_consults` 加密 payload 扩展为 `{messages, feedback, branches}`（加密前上限 450KB），GET/PUT、本机缓存、账号导出同步支持；`aiConsult.ts` 新增 `mergeConsultBranchVersion` / `replaceConsultBranchMessage`；报告页在「重新会诊」前把当前回答归档到分支表，完成后把新回答并入；历史回答与最新回答都显示 `AiBranchPicker.vue`（第 N / M 版 ◀ ▶，循环切换），切换按消息 id 替换当前消息并防抖持久化、跨标签恢复；编辑重发截断与重新会诊清空时清理对应分支。
+- **中文语音朗读（超出参考仓库的增强）**：`AiMessageActions` 新增「朗读回答 / 停止朗读」按钮（历史轮「朗读」），浏览器 SpeechSynthesis 朗读当前/历史回答；`stripMarkdownForSpeech` 去除 Markdown 标记/代码块/链接/表格保留可读正文，优先选择中文语音，受限时提示；同一条再点停止，播放中开始新一轮会诊/切换版本/卸载页面自动停止。
+- **测试/门禁**：web `ai-consult.test.ts` 新增 3 例（分支并入去重/8 版上限/替换消息、schema branches 边界、朗读文本清洗）；`npm run check` 通过 **393 tests（core 221 / web 126 / agent 46）**+typecheck/边界/内容/build；版本统一 `1.9.0`；README/PLATFORM/PRODUCT-AUDIT/QUALITY-AUDIT 第 21 节/AI-CONSULT-AUDIT 第 5 节更新。
 
 ## v1.8.1 · 修复导出弹窗分栏错位与视口外引用浮钮（2026-12-30）
 
