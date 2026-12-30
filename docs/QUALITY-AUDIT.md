@@ -345,3 +345,10 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
   - K2：mock 双模型 SSE，两侧并排完成（A=25 字 B=30 字），Markdown h2 正确渲染；卡片显示 `openai/model-a`/`openai/model-b`、耗时 `1.2s`/`2.3s`、Prompt v1、B 侧工具 1 次；两次请求分别携带 `model=openai/model-a` / `openai/model-b` 与唯一 `messageId=compare-a-1` / `compare-b-2`；复制按钮变「已复制」；弹窗不改变当前追问气泡数（1→1）；Esc 关闭；单侧 `data-consult-error` 时 B 显示「模型 B 上游超时」而 A 仍完成；390×844 下网格单列、`sw=390 cw=390`、无 console/page error（截图 `local-v210-compare.png`、`local-v210-compare-mobile.png`）。
 - **边界验收**：未修改服务端 `ai_consults`/快照/分享逻辑；对照结果不落库，K4 背景速记只存本机 localStorage 且不进入公开快照证据（公开快照构造器仍只带 facts/passages/budget）。
 - **构建/依赖**：无新增第三方依赖；客户端仍约 11.66MB（gzip 8.93MB），Agent 约 18.1MB；新增样式约 200 行，全部复用亮暗主题变量与既有弹窗暗色体系。
+- **线上真实模型验收 14/14（v2.1.0 部署后，`https://augur.badhope.top`）**：
+  - 版本与冒烟：`/api/health`=2.1.0，`/api/consult/models` 返回 4 候选且首次无统计时 `stats:null`，`npm run smoke` 11/11。
+  - K1：真实问事后 `/api/consult/models` 返回实测统计——`agnes-3.0-flash-AG` 首次尝试 25.0s 失败被冷却（attempts=1 successRate=0），自动回退 `glm-4-flash-BI` 12.8s 成功（attempts=1 successRate=1），会诊卡片显示「已回退备用模型」；刷新后模型下拉显示 `agnes-3.0-flash-AG（冷却中 · 可选强制重试）` 与 `glm-4-flash-BI（实测均 12.8s · 成功率 100%）`（`online-v210-ai-header.png`）。
+  - K4：本机保存「在本机测试长期背景：在读学生，准备考研，时间有限」→ 真实追问请求 `context` 含 `用户长期背景（本机备忘）：1. 在本机测试长期背景…` → 证据面板显示长期背景（`online-v210-context-notes.png`）。
+  - K3：线上输入草稿 → 刷新 → 输入框恢复原文。
+  - K2：线上弹窗模型选项含实测统计，默认 A=`agnes-3.0-flash-AG`（冷却中强制重试成功）B=`glm-4-flash-BI`；两侧真实模型并发完成（A 13.5s / 1074 字，B 20.4s / 758 字，均 `通道 mastra · Prompt v1`，两张不同模型回答并排渲染），对照前后当前追问气泡 1→1，Esc 关闭，0 console/page error（`online-v210-compare.png`）。
+
