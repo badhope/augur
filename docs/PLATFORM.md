@@ -1,6 +1,6 @@
 # Augur 平台设计
 
-> 状态：v1.9.0 正式版（2026-12-30）· 在线入口 <https://augur.badhope.top>
+> 状态：v1.9.1 正式版（2026-12-30）· 在线入口 <https://augur.badhope.top>
 
 Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的先生各自给出本门读象，标注分歧、古籍引证与可验证断言；报告就绪后自动由独立 Mastra AI 会诊模块读取完整问题与上下文，真实思考、调用只读工具并以 Markdown 流式输出第三位会诊意见。
 
@@ -83,7 +83,7 @@ augur/
 4. **两师独立回答**：两位先生基于本门派规则分别作答，输出分歧、行动建议与可验证断言。
 5. **古籍检索与引证**：只列本次盘面或本门方法论实际用到的原文；引文可回到章节并定位。引文层过滤凶断/恐吓片段。
 6. **加密入库**：完整报告、出生信息、盘面、云端书架与笔记以 AES-256-GCM 入库。
-7. **自动 AI 流式会诊（v1.9.0）**：报告页进入后经 `useChat` + `DefaultChatTransport` 调用 `/api/consult/ui` → `apps/agent` 返回标准 AI SDK v7 UIMessage Stream SSE：`text-start/text-delta/text-end`、`tool-input-available/tool-output-available/tool-output-error` 与 `data-consult-status/thinking/meta/reset/done/error` parts，`keepAliveMs=15000` 心跳保活；完整读取问题（≤4000 字）、最多 3 条追问上下文（≤4000 字）与盘面/古籍片段，由 Mastra Agent 内部思考并最多调用 3 次只读工具，原始推理文本绝不发往前端，只上报隐藏字数；前端按 parts 渲染「隐藏思考块（自动展开/收起 + 耗时）」「工具复核卡（状态徽章 + 传入参数 + 结果摘要/古籍原文）」「Markdown 正文」与「停止生成 / 复制 / 重新会诊」操作条；主模型失败用非 transient `data-consult-reset` part 切分旧 parts 后回退备用模型；`sessionStorage` 缓存 UIMessage 数组（v2）；旧 `/api/consult/stream`（NDJSON）保留兼容；支持同一报告内的**多轮 AI 追问**（`messages` 解析历史 + 当前追问，沿用原报告证据）与**模型偏好**（`model`，只重排 agent 已配置候选，失败仍回退其余候选）；渲染「本次证据与上下文」折叠面板（盘面事实 / 两师摘要 / 古籍片段 / 上下文与上下文预算条）；支持选中回答文字引用追问（Markdown 引用块）、浏览器中文语音输入与中文语音朗读、每条回答「有用/需要改进」反馈、同一追问多次重新会诊的历史版本切换（branch picker，前后切换并持久化，导出按当前选中版本）、客户端导出 Markdown/JSON（可选含工具参数/证据，不导出隐藏推理）。
+7. **自动 AI 流式会诊（v1.9.1）**：报告页进入后经 `useChat` + `DefaultChatTransport` 调用 `/api/consult/ui` → `apps/agent` 返回标准 AI SDK v7 UIMessage Stream SSE：`text-start/text-delta/text-end`、`tool-input-available/tool-output-available/tool-output-error` 与 `data-consult-status/thinking/meta/reset/done/error` parts，`keepAliveMs=15000` 心跳保活；完整读取问题（≤4000 字）、最多 3 条追问上下文（≤4000 字）与盘面/古籍片段，由 Mastra Agent 内部思考并最多调用 3 次只读工具，原始推理文本绝不发往前端，只上报隐藏字数；前端按 parts 渲染「隐藏思考块（自动展开/收起 + 耗时）」「工具复核卡（状态徽章 + 传入参数 + 结果摘要/古籍原文）」「Markdown 正文」与「停止生成 / 复制 / 重新会诊」操作条；主模型失败用非 transient `data-consult-reset` part 切分旧 parts 后回退备用模型；`sessionStorage` 缓存 UIMessage 数组（v2）；旧 `/api/consult/stream`（NDJSON）保留兼容；支持同一报告内的**多轮 AI 追问**（`messages` 解析历史 + 当前追问，沿用原报告证据）与**模型偏好**（`model`，只重排 agent 已配置候选，失败仍回退其余候选）；渲染「本次证据与上下文」折叠面板（盘面事实 / 两师摘要 / 古籍片段 / 上下文与上下文预算条）；支持选中回答文字引用追问（Markdown 引用块）、浏览器中文语音输入与中文语音朗读、每条回答「有用/需要改进」反馈、同一追问多次重新会诊的历史版本切换（branch picker，前后切换并持久化，导出按当前选中版本）、客户端导出 Markdown/JSON（可选含工具参数/证据，不导出隐藏推理）。
 
 ---
 
@@ -111,7 +111,7 @@ augur/
 - `src/workflow.ts`：`prepare-consult`（安全网关、选两师、检索古籍）→ `compose-blind-match`（确定性两师回答）→ `advisor-note`（可选模型补充，失败回退本地）；
 - `src/evals.ts` / `src/eval.ts`：离线评测 7 例（`npm run eval -w @augur/agent`）。
 
-HTTP：`GET /health`（版本、模式、模型候选、工具、步数）、`GET /api/harness/metrics`、`POST /api/consult`（旧非流式补充，安全阻断 422 `SAFETY_BLOCK`）、`POST /api/consult/stream`（旧 NDJSON 流式接口，保留兼容）、`POST /api/consult/ui`（v1.9.0 标准 AI SDK UIMessage Stream，`text/event-stream` + `x-vercel-ai-ui-message-stream: v1` + `keepAliveMs: 15000`）。`src/stream.ts` 负责准备上下文、模板指令（450–900 字四段 Markdown）、隐藏推理、工具 input/output 摘要、主备回退与本地规则整理；`src/ui-stream.ts` 只做 NDJSON → AI SDK parts 协议翻译；Web 端 `/api/consult/ui` 仅在配置 `AUGUR_AGENT_URL` 时转发并透传 SSE 头（支持 `messages` 多轮追问）。AI 会诊对话、反馈与历史回答版本（`{messages, feedback, branches}`，反馈最多 80 条 up/down；branches 每组最多 8 版、最多 16 组，加密前上限 450KB）通过 `GET/PUT /api/readings/:id/ai-consult` 加密保存到 SQLite `ai_consults` 表（仅本人账号/当前访客可读写，删除报告级联删除、账号注销清理并计入导出），跨标签页恢复；`GET /api/consult/models` 只读代理 agent `/health` 的模型候选（agent 不可用返回空列表，页面隐藏模型选择器）；Agent 不可用不影响主问事流程。运营后台通过 `/api/admin/agent-harness` 读取观测。
+HTTP：`GET /health`（版本、模式、模型候选、工具、步数）、`GET /api/harness/metrics`、`POST /api/consult`（旧非流式补充，安全阻断 422 `SAFETY_BLOCK`）、`POST /api/consult/stream`（旧 NDJSON 流式接口，保留兼容）、`POST /api/consult/ui`（v1.9.1 标准 AI SDK UIMessage Stream，`text/event-stream` + `x-vercel-ai-ui-message-stream: v1` + `keepAliveMs: 15000`）。`src/stream.ts` 负责准备上下文、模板指令（450–900 字四段 Markdown）、隐藏推理、工具 input/output 摘要、主备回退与本地规则整理；`src/ui-stream.ts` 只做 NDJSON → AI SDK parts 协议翻译；Web 端 `/api/consult/ui` 仅在配置 `AUGUR_AGENT_URL` 时转发并透传 SSE 头（支持 `messages` 多轮追问）。AI 会诊对话、反馈与历史回答版本（`{messages, feedback, branches}`，反馈最多 80 条 up/down；branches 每组最多 8 版、最多 16 组，加密前上限 450KB）通过 `GET/PUT /api/readings/:id/ai-consult` 加密保存到 SQLite `ai_consults` 表（仅本人账号/当前访客可读写，删除报告级联删除、账号注销清理并计入导出），跨标签页恢复；`GET /api/consult/models` 只读代理 agent `/health` 的模型候选（agent 不可用返回空列表，页面隐藏模型选择器）；Agent 不可用不影响主问事流程。运营后台通过 `/api/admin/agent-harness` 读取观测。
 
 当前实现是**确定性两师会诊 + 一个 Mastra Agent 补充**；多 Agent 并行辩论、跨进程持久化指标、计费与额度系统不在范围内，文档不把它们写成已有能力。
 

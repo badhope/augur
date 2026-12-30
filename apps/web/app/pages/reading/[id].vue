@@ -861,6 +861,10 @@ function aiConsultMessageEvidence(message: ConsultUiMessage) {
 
 function activeAiConsultFeedback(): Record<string, 'up' | 'down'> {
   const assistantIds = new Set(aiConsultMessages.value.filter((message) => message.role === 'assistant').map((message) => message.id))
+  // 分支里未被当前选中的历史版本也保留其反馈，切回该版本时赞/踩状态仍在
+  for (const versions of Object.values(aiConsultBranches.value)) {
+    for (const version of versions) assistantIds.add(version.id)
+  }
   return Object.fromEntries(Object.entries(aiConsultFeedback.value).filter(([key]) => assistantIds.has(key)))
 }
 

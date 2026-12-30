@@ -9,14 +9,14 @@
 
 <p align="center">
   <a href="https://github.com/badhope/augur/actions/workflows/ci.yml"><img src="https://github.com/badhope/augur/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/badhope/augur/releases/tag/v1.9.0"><img src="https://img.shields.io/badge/version-1.9.0-c0392b" alt="version"></a>
+  <a href="https://github.com/badhope/augur/releases/tag/v1.9.1"><img src="https://img.shields.io/badge/version-1.9.1-c0392b" alt="version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2c6e49" alt="license"></a>
   <img src="https://img.shields.io/badge/Nuxt-4.x-00DC82" alt="Nuxt 4">
   <img src="https://img.shields.io/badge/Agent-Mastra-111827" alt="Mastra">
   <a href="https://augur.badhope.top"><img src="https://img.shields.io/badge/online-augur.badhope.top-d8b36b" alt="online"></a>
 </p>
 
-**当前版本：** `v1.9.0` · **运行环境：** Node.js ≥ 22.5 · **在线入口：** <https://augur.badhope.top>
+**当前版本：** `v1.9.1` · **运行环境：** Node.js ≥ 22.5 · **在线入口：** <https://augur.badhope.top>
 
 Augur 名字取自古罗马的「观兆者」。它把传统术数放回可核对、可讨论、可被证伪的位置：**盘面由确定性程序计算，观点由不同门派分别给出，引文逐字回到古籍原文，判断交给时间和应验簿检验。**
 
