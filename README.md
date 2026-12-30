@@ -130,7 +130,7 @@ npm run smoke        # 部署后冒烟（默认 http://127.0.0.1:3000）
 - 内容门禁：每篇文章汉字数、二级标题、引用、边界表达与禁用词检查。
 - 体验层：全字库霞鹜文楷（34,715 字形）、`motion-v` 弹簧动效、`vue-sonner` 轻提示队列、`@number-flow/vue` 数字滚动、原生 View Transitions 页面过渡；`@vueuse/core` 接管组件事件与防抖。
 - 生态审计：图标、站点地图、缓存、API 校验、组件交互、长图导出已改用成熟开源实现，逐模块替换/保留矩阵见 [`docs/ECOSYSTEM-AUDIT.md`](./docs/ECOSYSTEM-AUDIT.md)。
-- 发布验收：桌面 26 页 + 移动 12 页巡检、13 页可访问性扫描、17 项真实点击交互、线上冒烟与实拍复验；详细记录见 [`docs/QUALITY-AUDIT.md、`docs/AI-CONSULT-AUDIT.md``](./docs/QUALITY-AUDIT.md)。
+- 发布验收：桌面 26 页 + 移动 12 页巡检、13 页可访问性扫描、17 项真实点击交互、线上冒烟与实拍复验；详细记录见 [`docs/QUALITY-AUDIT.md`](./docs/QUALITY-AUDIT.md) 与 [`docs/AI-CONSULT-AUDIT.md`](./docs/AI-CONSULT-AUDIT.md)。
 
 ---
 
@@ -140,6 +140,8 @@ npm run smoke        # 部署后冒烟（默认 http://127.0.0.1:3000）
 - [docs/PRODUCT-AUDIT.md](./docs/PRODUCT-AUDIT.md) — 最终产品能力矩阵、边界与收尾结论
 - [docs/QUALITY-AUDIT.md](./docs/QUALITY-AUDIT.md) — v0.16.0 全仓审计、v1.0.0 收尾复验与 v1.1.0 生态替换复验
 - [docs/ECOSYSTEM-AUDIT.md](./docs/ECOSYSTEM-AUDIT.md) — v1.1.0 全模块生态替换、v1.2.0 体验层升级、v1.3.0 图谱与主题生态矩阵、v1.3.1 物理引擎与后处理渲染
+- [docs/AI-CONSULT-AUDIT.md](./docs/AI-CONSULT-AUDIT.md) — AI 会诊逐项对标审计与 v1.6–v1.9 超集覆盖矩阵
+- [docs/AI-CONSULT-MASTER-PLAN.md](./docs/AI-CONSULT-MASTER-PLAN.md) — AI 会诊对标总计划书：31 项剩余待办、自主执行队列与验收标准（唯一真源）
 - [CHANGELOG.md](./CHANGELOG.md) — 完整版本沿革
 
 Augur 不承诺「必应验」「100% 准确」，不提供医疗诊断、法律意见或投资建议；涉及自伤 / 他伤的问题直接阻断并给出求助渠道。所有术数内容仅供传统文化研究、阅读与个人反思，不能预测未来，也不能替代你基于现实信息的判断。

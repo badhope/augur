@@ -3,6 +3,8 @@
 > 对照基线：本地 `references/augur-fusion`（浅克隆）中的 Mastra、Vercel AI SDK、nuxt-chat-vue、vercel-chatbot、assistant-ui、iztro、mingyu 等上游源码；对照对象是 Augur `apps/agent/src/stream.ts`、`apps/agent/src/app.ts`、`apps/web/server/api/consult/*`、`apps/web/app/pages/reading/[id].vue`。
 >
 > 原则：**学结构、学协议、学交互，不照搬命名与实现**。Augur 保留「安全网关 → 确定性排盘/两师/古籍检索 → 模型内部思考 → 工具复核」事实底座，所有移植代码按 MIT/Apache-2.0 要求保留来源说明，AGPL 根应用（taibu）不复制代码。
+>
+> 后续全部剩余待办、自主执行队列与验收标准见总计划书 [`docs/AI-CONSULT-MASTER-PLAN.md`](./AI-CONSULT-MASTER-PLAN.md)。
 
 ## 1. 上游关键源码与 Augur 对照
 
