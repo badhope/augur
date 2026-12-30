@@ -70,10 +70,16 @@ export const ConsultFeedbackMapSchema = z
   .record(z.string().max(160), ConsultFeedbackValueSchema)
   .refine((value) => Object.keys(value).length <= 80, { message: '反馈条数不能超过 80 条' })
 
-/** 服务端保存 AI 会诊多轮对话与反馈（仅本人报告可读写，加密存储） */
+/** AI 会诊回答历史版本（key=该回答前一条 user 消息 id；最多 8 版/组、16 组） */
+export const ConsultBranchMapSchema = z
+  .record(z.string().max(160), z.array(ConsultUiMessageSchema).max(8))
+  .refine((value) => Object.keys(value).length <= 16, { message: '历史版本最多保留 16 组' })
+
+/** 服务端保存 AI 会诊多轮对话、反馈与历史回答版本（仅本人报告可读写，加密存储） */
 export const ReadingAiConsultSaveSchema = z.object({
   messages: z.array(ConsultUiMessageSchema).max(80),
   feedback: ConsultFeedbackMapSchema.optional(),
+  branches: ConsultBranchMapSchema.optional(),
 })
 export type ReadingAiConsultSaveInput = z.infer<typeof ReadingAiConsultSaveSchema>
 

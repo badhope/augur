@@ -2976,6 +2976,65 @@ ol {
   animation: aiConsultPulse 1.2s ease-in-out infinite;
 }
 
+/* 回答版本切换（branch picker） */
+.ai-branch-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 4px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.ai-branch-label {
+  min-width: 58px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.ai-branch-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.ai-branch-btn:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: var(--card-strong);
+  color: var(--red-deep);
+}
+
+.ai-branch-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ai-past-turn .ai-branch-picker {
+  margin-top: -2px;
+}
+
+.ai-action-speak.is-active {
+  border-color: var(--jade);
+  background: var(--jade-soft);
+  color: var(--jade-deep);
+}
+
 /* 选中回答文字后的「引用追问」浮钮（portal 到 body，固定定位） */
 .ai-quote-select {
   position: fixed;

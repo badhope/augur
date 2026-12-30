@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Copy, RefreshCw, Square, ThumbsDown, ThumbsUp } from 'lucide-vue-next'
+import { Check, Copy, RefreshCw, Square, ThumbsDown, ThumbsUp, Volume2 } from 'lucide-vue-next'
 
 withDefaults(
   defineProps<{
@@ -9,11 +9,23 @@ withDefaults(
     canRegenerate?: boolean
     canFeedback?: boolean
     feedback?: 'up' | 'down' | null
+    canSpeak?: boolean
+    speaking?: boolean
     compact?: boolean
   }>(),
-  { streaming: false, copied: false, canCopy: false, canRegenerate: true, canFeedback: false, feedback: null, compact: false },
+  {
+    streaming: false,
+    copied: false,
+    canCopy: false,
+    canRegenerate: true,
+    canFeedback: false,
+    feedback: null,
+    canSpeak: false,
+    speaking: false,
+    compact: false,
+  },
 )
-defineEmits<{ copy: []; stop: []; regenerate: []; vote: [value: 'up' | 'down'] }>()
+defineEmits<{ copy: []; stop: []; regenerate: []; vote: [value: 'up' | 'down']; speak: [] }>()
 </script>
 
 <template>
@@ -25,6 +37,20 @@ defineEmits<{ copy: []; stop: []; regenerate: []; vote: [value: 'up' | 'down'] }
       <Check v-if="copied" :size="13" aria-hidden="true" />
       <Copy v-else :size="13" aria-hidden="true" />
       {{ copied ? '已复制' : (compact ? '复制' : '复制会诊意见') }}
+    </button>
+    <button
+      v-if="canSpeak"
+      type="button"
+      class="ai-action-btn ai-action-speak"
+      :class="{ 'is-active': speaking }"
+      :disabled="streaming"
+      :aria-pressed="speaking"
+      :title="speaking ? '停止朗读' : '朗读这条回答（浏览器中文语音）'"
+      @click="$emit('speak')"
+    >
+      <Square v-if="speaking" :size="13" aria-hidden="true" />
+      <Volume2 v-else :size="13" aria-hidden="true" />
+      {{ speaking ? '停止朗读' : (compact ? '朗读' : '朗读回答') }}
     </button>
     <template v-if="canFeedback">
       <button

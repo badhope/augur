@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { appendConsultQuote, consultToolLabel, extractQuotedFollowup, normalizeConsultQuote, parseConsultError, sliceConsultPartsAfterReset } from '../app/utils/aiConsult'
+import { appendConsultQuote, consultToolLabel, extractQuotedFollowup, mergeConsultBranchVersion, normalizeConsultQuote, parseConsultError, replaceConsultBranchMessage, sliceConsultPartsAfterReset, stripMarkdownForSpeech } from '../app/utils/aiConsult'
 import { aiConsultExportFilename, buildAiConsultExportJson, buildAiConsultExportMarkdown, type ConsultExportMessage } from '../app/utils/aiConsultExport'
 import { ConsultUiRequestSchema, ReadingAiConsultSaveSchema } from '../../../packages/shared/src/index'
 
@@ -77,6 +77,11 @@ describe('AI 会诊多轮请求与服务端保存契约', () => {
     expect(ReadingAiConsultSaveSchema.safeParse({ messages: [], feedback: { 'a1': 'up', 'a2': 'down' } }).success).toBe(true)
     expect(ReadingAiConsultSaveSchema.safeParse({ messages: [], feedback: { 'a1': 'meh' } }).success).toBe(false)
     expect(ReadingAiConsultSaveSchema.safeParse({ messages: [], feedback: Object.fromEntries(Array.from({ length: 81 }, (_, i) => [`m${i}`, 'up'])) }).success).toBe(false)
+    const v1 = { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: '旧版' }] }
+    const v2 = { id: 'a2', role: 'assistant', parts: [{ type: 'text', text: '新版' }] }
+    expect(ReadingAiConsultSaveSchema.safeParse({ messages: [], branches: { u1: [v1, v2] } }).success).toBe(true)
+    expect(ReadingAiConsultSaveSchema.safeParse({ messages: [], branches: { u1: Array.from({ length: 9 }, (_, i) => ({ ...v1, id: `a${i}` })) } }).success).toBe(false)
+    expect(ReadingAiConsultSaveSchema.safeParse({ messages: [], branches: Object.fromEntries(Array.from({ length: 17 }, (_, i) => [`u${i}`, [v1]])) }).success).toBe(false)
   })
 })
 
@@ -175,5 +180,47 @@ describe('选中引用追问与导出记录', () => {
     expect(detailed.messages[1].evidence.budget.estimatedTokens).toBe(900)
     expect(aiConsultExportFilename('md', '2026-12-30T16:30:00Z')).toBe('augur-ai-consult-2026-12-31.md')
     expect(aiConsultExportFilename('json', '2026-12-30T02:00:00Z')).toBe('augur-ai-consult-2026-12-30.json')
+  })
+})
+
+describe('回答版本分支与朗读文本清洗', () => {
+  it('mergeConsultBranchVersion 去重追加并在超过 8 版时丢弃最旧版本', () => {
+    const a1 = { id: 'a1' }
+    const a2 = { id: 'a2' }
+    const map0 = mergeConsultBranchVersion({}, 'u1', a1)
+    expect(map0.u1?.map((item) => item.id)).toEqual(['a1'])
+    const mapDup = mergeConsultBranchVersion(map0, 'u1', a1)
+    expect(mapDup).toBe(map0)
+    const map2 = mergeConsultBranchVersion(map0, 'u1', a2)
+    expect(map2.u1?.map((item) => item.id)).toEqual(['a1', 'a2'])
+    expect(map0.u1?.map((item) => item.id)).toEqual(['a1'])
+    let many: Record<string, Array<{ id: string }>> = {}
+    for (let index = 1; index <= 9; index += 1) many = mergeConsultBranchVersion(many, 'u1', { id: `a${index}` })
+    expect(many.u1?.map((item) => item.id)).toEqual(['a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9'])
+    expect(mergeConsultBranchVersion(many, '', { id: 'x' })).toBe(many)
+  })
+
+  it('replaceConsultBranchMessage 只替换指定消息，找不到时原样返回', () => {
+    const messages = [{ id: 'u1' }, { id: 'a1' }, { id: 'u2' }, { id: 'a2' }]
+    const replaced = replaceConsultBranchMessage(messages, 'a1', { id: 'a1-old' })
+    expect(replaced.map((item) => item.id)).toEqual(['u1', 'a1-old', 'u2', 'a2'])
+    expect(messages.map((item) => item.id)).toEqual(['u1', 'a1', 'u2', 'a2'])
+    expect(replaceConsultBranchMessage(messages, 'nope', { id: 'x' })).toBe(messages)
+  })
+
+  it('stripMarkdownForSpeech 去掉 Markdown 标记并保留可朗读正文', () => {
+    const md = '## 处境判断\n\n先核对 **盘面事实** 与 `用神`，再看[原文](https://example.com)。\n\n> 古籍说：刚柔之道\n\n- 第一条\n- 第二条\n\n```json\n{"secret":1}\n```\n\n| 列一 | 列二 |\n| --- | --- |\n| 甲 | 乙 |'
+    const speech = stripMarkdownForSpeech(md)
+    expect(speech).toContain('处境判断')
+    expect(speech).toContain('先核对 盘面事实 与 用神')
+    expect(speech).toContain('原文')
+    expect(speech).toContain('古籍说：刚柔之道')
+    expect(speech).toContain('第一条')
+    expect(speech).not.toContain('##')
+    expect(speech).not.toContain('**')
+    expect(speech).not.toContain('```')
+    expect(speech).not.toContain('https://example.com')
+    expect(speech).not.toContain('secret')
+    expect(speech).not.toContain('|')
   })
 })
