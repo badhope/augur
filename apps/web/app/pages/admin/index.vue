@@ -81,7 +81,7 @@ interface AgentHarnessMetrics {
     { attempts: number; successes: number; failures: number; timeouts: number; empties: number; avgDurationMs: number }
   >
   promptVersions?: Record<string, { runs: number; success: number; degraded: number; avgDurationMs: number }>
-  modelHealth?: Array<{ model: string; status: string; cooldownUntil: number | null; failures: number }>
+  modelHealth?: Array<{ model: string; status: string; cooldownUntil: number | null; failures: number; stats?: { attempts: number; successes: number; failures: number; avgDurationMs: number; successRate: number } | null }>
   recent: AgentHarnessRecent[]
   modelPlan?: string[]
   tools?: string[]
@@ -517,7 +517,7 @@ async function saveRole(row: AdminUserRow) {
               class="tag"
               :class="item.status === 'cooldown' ? 'tag-red' : item.status === 'ready' ? 'tag-jade' : ''"
             >
-              {{ item.model.split('/').pop() || item.model }} · {{ modelHealthLabel(item.status) }}
+              {{ item.model.split('/').pop() || item.model }} · {{ modelHealthLabel(item.status) }}<template v-if="item.stats?.attempts"> · 均 {{ formatMs(item.stats.avgDurationMs) }} / {{ Math.round((item.stats.successRate || 0) * 100) }}%</template>
             </span>
           </div>
           <div class="ai-admin-feedback-head">

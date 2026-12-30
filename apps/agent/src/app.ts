@@ -9,7 +9,7 @@ import {
   resolveAgentBaseUrl,
 } from './agents.ts'
 import { listConsultToolIds } from './tools.ts'
-import { getHarnessMetrics } from './metrics.ts'
+import { getHarnessMetrics, getModelRuntimeSummary } from './metrics.ts'
 import { createConsultStream } from './stream.ts'
 import { createConsultUiResponse, extractConsultFollowUp } from './ui-stream.ts'
 import { getModelHealthSnapshot } from './model-health.ts'
@@ -18,13 +18,18 @@ import { PROMPT_VERSIONS, DEFAULT_PROMPT_VERSION } from './prompts.ts'
 
 export const app = new Hono()
 
+function modelHealthWithStats(models: string[]) {
+  const stats = getModelRuntimeSummary()
+  return getModelHealthSnapshot(models).map((item) => ({ ...item, stats: stats[item.model] ?? null }))
+}
+
 app.get('/health', (c) => {
   const models = getAdvisorModelIds()
   const ready = getAdvisorAgents().length > 0
   return c.json({
     ok: true,
     service: 'augur-agent',
-    version: '2.0.1',
+    version: '2.1.0',
     mode: ready ? 'mastra' : 'local',
     model: ready ? agentModelId : null,
     models,
@@ -33,7 +38,7 @@ app.get('/health', (c) => {
     maxSteps: resolveAgentMaxSteps(),
     baseUrlConfigured: Boolean(resolveAgentBaseUrl()),
     protocol: resolveConsultProtocol(process.env),
-    modelHealth: getModelHealthSnapshot(models),
+    modelHealth: modelHealthWithStats(models),
     promptVersions: [...PROMPT_VERSIONS],
     defaultPromptVersion: DEFAULT_PROMPT_VERSION,
     timestamp: Date.now(),
@@ -50,7 +55,7 @@ app.get('/api/harness/metrics', (c) => {
       tools: listConsultToolIds(),
       maxSteps: resolveAgentMaxSteps(),
       protocol: resolveConsultProtocol(process.env),
-      modelHealth: getModelHealthSnapshot(getAdvisorModelIds()),
+      modelHealth: modelHealthWithStats(getAdvisorModelIds()),
       ...getHarnessMetrics(),
     },
   })

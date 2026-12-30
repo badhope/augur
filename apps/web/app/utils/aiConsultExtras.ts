@@ -169,3 +169,64 @@ export function parseConsultQuotesWithSource(text: string): { items: Array<{ sou
   }
   return { items, body: parsed.body }
 }
+
+/** K1（Astra 吸收）：模型实测表现简短标签；无样本或冷却中不展示速度，避免误导 */
+export function formatConsultModelStats(state?: {
+  status?: string
+  stats?: { attempts?: number; avgDurationMs?: number; successRate?: number } | null
+} | null): string {
+  if (!state) return ''
+  if (state.status === 'cooldown') return '冷却中 · 可选强制重试'
+  const attempts = Number(state.stats?.attempts ?? 0)
+  if (!Number.isFinite(attempts) || attempts <= 0) return ''
+  const avg = Math.max(0, Number(state.stats?.avgDurationMs ?? 0))
+  const rate = Math.min(1, Math.max(0, Number(state.stats?.successRate ?? 0)))
+  const seconds = avg >= 1000 ? `${(avg / 1000).toFixed(1)}s` : `${Math.round(avg)}ms`
+  return `实测均 ${seconds} · 成功率 ${Math.round(rate * 100)}%`
+}
+
+/** K3（Badseed offlineCache）：追问草稿按报告缓存在 sessionStorage，刷新可恢复 */
+export function consultDraftStorageKey(readingId: string): string {
+  return `augur-ai-consult-draft:${String(readingId || '').slice(0, 120)}`
+}
+
+/** K4（Badseed Memory / StudyFlow 长期记忆）：本机长期背景速记 */
+export const CONSULT_CONTEXT_NOTE_MAX = 500
+export const CONSULT_CONTEXT_NOTES_MAX = 8
+
+export interface ConsultContextNote {
+  id: string
+  text: string
+  enabled: boolean
+}
+
+export function consultContextNotesStorageKey(): string {
+  return 'augur-ai-consult-context-notes'
+}
+
+/** 清洗本机背景速记：最多 8 条、每条 ≤500 字，去重去空，非法数据静默丢弃 */
+export function sanitizeConsultContextNotes(raw: unknown): ConsultContextNote[] {
+  if (!Array.isArray(raw)) return []
+  const seen = new Set<string>()
+  const out: ConsultContextNote[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const record = item as Record<string, unknown>
+    const text = String(record.text ?? '').replace(/\s+/g, ' ').trim().slice(0, CONSULT_CONTEXT_NOTE_MAX)
+    if (!text || seen.has(text)) continue
+    seen.add(text)
+    const id = String(record.id ?? '').trim().slice(0, 80) || `note-${out.length + 1}`
+    out.push({ id, text, enabled: record.enabled !== false })
+    if (out.length >= CONSULT_CONTEXT_NOTES_MAX) break
+  }
+  return out
+}
+
+/** 把已启用的背景速记拼成模型 context 片段；没有启用项或空文本返回 '' */
+export function buildConsultContextNotesText(notes: ConsultContextNote[], maxChars = 1600): string {
+  if (!Array.isArray(notes)) return ''
+  const enabled = notes.filter((note) => note.enabled !== false && String(note.text ?? '').trim())
+  if (!enabled.length) return ''
+  const joined = enabled.map((note, index) => `${index + 1}. ${String(note.text).trim()}`).join('\n')
+  return joined.length > maxChars ? `${joined.slice(0, maxChars)}…` : joined
+}
