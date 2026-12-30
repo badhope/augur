@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { appendConsultQuote, consultToolLabel, extractQuotedFollowup, mergeConsultBranchVersion, normalizeConsultQuote, parseConsultError, replaceConsultBranchMessage, sliceConsultPartsAfterReset, stripMarkdownForSpeech } from '../app/utils/aiConsult'
+import { MAX_CONSULT_QUEUE, appendConsultQuote, consultToolLabel, dequeueConsultQueue, enqueueConsultQueue, extractQuotedFollowup, mergeConsultBranchVersion, normalizeConsultQuote, parseConsultError, removeConsultQueueItem, replaceConsultBranchMessage, sliceConsultPartsAfterReset, stripMarkdownForSpeech } from '../app/utils/aiConsult'
 import { aiConsultExportFilename, buildAiConsultExportJson, buildAiConsultExportMarkdown, type ConsultExportMessage } from '../app/utils/aiConsultExport'
-import { ConsultUiRequestSchema, ReadingAiConsultSaveSchema } from '../../../packages/shared/src/index'
+import { AI_CONSULT_SHARE_TTL_HOURS, ConsultUiRequestSchema, ReadingAiConsultSaveSchema, ReadingAiConsultShareCreateSchema } from '../../../packages/shared/src/index'
+import { buildConsultSnapshot } from '../server/utils/ai-consult-share'
 
 const mainCssPath = fileURLToPath(new URL('../app/assets/css/main.css', import.meta.url))
 
@@ -222,5 +223,137 @@ describe('回答版本分支与朗读文本清洗', () => {
     expect(speech).not.toContain('https://example.com')
     expect(speech).not.toContain('secret')
     expect(speech).not.toContain('|')
+  })
+})
+
+
+describe('流式期间追问排队（复用 Badseed 排队设计）', () => {
+  it('入队、上限、出队与移除保持不可变数组', () => {
+    const empty: Array<{ id: string; text: string }> = []
+    const q1 = enqueueConsultQueue(empty, { id: 'q1', text: '第一条追问' })
+    const q2 = enqueueConsultQueue(q1, { id: 'q2', text: '第二条追问' })
+    const q3 = enqueueConsultQueue(q2, { id: 'q3', text: '第三条追问' })
+    const q4 = enqueueConsultQueue(q3, { id: 'q4', text: '第四条追问' })
+    expect(empty).toEqual([])
+    expect(q1).toHaveLength(1)
+    expect(q3).toHaveLength(MAX_CONSULT_QUEUE)
+    expect(q4).toBe(q3)
+    const removed = removeConsultQueueItem(q3, 'q2')
+    expect(removed.map((item) => item.id)).toEqual(['q1', 'q3'])
+    expect(removeConsultQueueItem(q3, 'missing')).toBe(q3)
+    const first = dequeueConsultQueue(removed)
+    expect(first.next?.id).toBe('q1')
+    expect(first.rest.map((item) => item.id)).toEqual(['q3'])
+    const last = dequeueConsultQueue([])
+    expect(last.next).toBeNull()
+    expect(last.rest).toEqual([])
+  })
+})
+
+describe('只读会诊快照分享', () => {
+  const messages = [
+    { id: 'u0', role: 'user', parts: [{ type: 'text', text: '我今年该不该换工作？' }] },
+    {
+      id: 'a0',
+      role: 'assistant',
+      parts: [
+        { type: 'text', text: '## 处境\n先看盘面，再看时机。' },
+        {
+          type: 'tool-calculate-bazi',
+          state: 'output-available',
+          input: { birth: { date: '1999-08-18', time: '06:30' } },
+          output: { summary: '公历 1999-08-18 06:30', pillars: ['己卯', '壬申'] },
+        },
+        {
+          type: 'data-consult-evidence',
+          data: {
+            mode: 'initial',
+            evidence: {
+              facts: [{ kind: 'bazi', title: '八字', summary: '日主己土，生于申月' }],
+              masters: [{ masterId: 'ziping', excerpt: '公历1999-08-18 06:30 生' }],
+              passages: [{ book: '滴天髓', loc: '刚柔篇', text: '刚柔之道，可刚则刚，可柔则柔。' }],
+              context: '命主出生于 1999-08-18 06:30',
+            },
+            budget: { questionChars: 10, totalChars: 120, estimatedTokens: 90 },
+            question: '我今年该不该换工作？',
+          },
+        },
+        {
+          type: 'data-consult-done',
+          data: { mode: 'mastra', model: 'openai/agnes-3.0-flash-AG', durationMs: 3200, passageCount: 1 },
+        },
+      ],
+    },
+    { id: 'u1', role: 'user', parts: [{ type: 'text', text: '如果三个月内没有明确消息，我第一步先做什么？' }] },
+    {
+      id: 'a1',
+      role: 'assistant',
+      parts: [
+        { type: 'text', text: '先稳住主业，再投递两条线。' },
+        { type: 'tool-corpusTool', state: 'output-error', input: {}, output: 'error' },
+        { type: 'data-consult-done', data: { mode: 'followup', model: 'openai/glm-4-flash-BI', durationMs: 1800 } },
+      ],
+    },
+  ]
+
+  it('默认快照跳过首条原问题，只保留正文/模型/工具名，不含证据与输入输出', () => {
+    const snapshot = buildConsultSnapshot(messages, '我今年该不该换工作？', false)
+    expect(snapshot.version).toBe(1)
+    expect(snapshot.question).toBe('我今年该不该换工作？')
+    expect(snapshot.includeEvidence).toBe(false)
+    expect(snapshot.turns.map((turn) => turn.role)).toEqual(['assistant', 'user', 'assistant'])
+    const first = snapshot.turns[0]!
+    expect(first.text).toContain('先看盘面')
+    expect(first.meta?.model).toBe('openai/agnes-3.0-flash-AG')
+    expect(first.meta?.durationMs).toBe(3200)
+    expect(first.tools?.[0]).toEqual({ name: 'calculate-bazi', label: '复核子平八字', state: 'output-available' })
+    expect(first.evidence).toBeUndefined()
+    const second = snapshot.turns[2]!
+    expect(second.tools?.[0]).toEqual({ name: 'corpusTool', label: '查阅古籍原文', state: 'output-error' })
+    const raw = JSON.stringify(snapshot)
+    expect(raw).not.toContain('1999-08-18')
+    expect(raw).not.toContain('06:30')
+    expect(raw).not.toContain('"input"')
+    expect(raw).not.toContain('"output"')
+    expect(raw).not.toContain('feedback')
+    expect(raw).not.toContain('masters')
+  })
+
+  it('显式 includeEvidence 仅保留盘面事实/古籍片段/预算，不带两师生辰摘要与上下文', () => {
+    const snapshot = buildConsultSnapshot(messages, '我今年该不该换工作？', true)
+    const first = snapshot.turns[0]!
+    expect(first.evidence?.evidence?.facts?.[0]?.summary).toContain('日主己土')
+    expect(first.evidence?.evidence?.passages?.[0]?.book).toBe('滴天髓')
+    expect(first.evidence?.budget?.estimatedTokens).toBe(90)
+    const raw = JSON.stringify(snapshot)
+    expect(raw).not.toContain('masters')
+    expect(raw).not.toContain('1999-08-18')
+    expect(raw).not.toContain('06:30')
+    expect(raw).not.toContain('命主出生于')
+    expect(JSON.stringify(first.evidence)).not.toContain('我今年该不该换工作？')
+  })
+
+  it('分享创建 schema 强制显式确认并限制有效期选项', () => {
+    expect(AI_CONSULT_SHARE_TTL_HOURS).toEqual([24, 168, 720, 0])
+    const ok = ReadingAiConsultShareCreateSchema.safeParse({ confirm: true })
+    expect(ok.success).toBe(true)
+    if (ok.success) {
+      expect(ok.data.ttlHours).toBe(168)
+      expect(ok.data.includeEvidence).toBe(false)
+    }
+    expect(ReadingAiConsultShareCreateSchema.safeParse({ confirm: false }).success).toBe(false)
+    expect(ReadingAiConsultShareCreateSchema.safeParse({ confirm: true, ttlHours: 12 }).success).toBe(false)
+    expect(ReadingAiConsultShareCreateSchema.safeParse({ confirm: true, ttlHours: 0, includeEvidence: true }).success).toBe(true)
+  })
+
+  it('公开快照页对 robots 与页面缓存做限制', () => {
+    const page = readFileSync(new URL('../app/pages/consult/s/[token].vue', import.meta.url), 'utf8')
+    expect(page).toContain('noindex, nofollow, noarchive')
+    expect(page).not.toContain('<textarea')
+    expect(page).not.toContain('@click="runAiConsult')
+    const config = readFileSync(new URL('../nuxt.config.ts', import.meta.url), 'utf8')
+    expect(config).toContain("'/consult/s/**': { swr: false, headers: { 'cache-control': 'private, no-store' } }")
+    const robots = readFileSync(new URL('../server/routes/robots.txt.ts', import.meta.url), 'utf8')
+    expect(robots).toContain("'Disallow: /consult/s/'")
   })
 })

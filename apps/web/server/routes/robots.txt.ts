@@ -14,6 +14,7 @@ export default defineEventHandler((event) => {
     'Disallow: /library/notes',
     'Disallow: /reading/',
     'Disallow: /s/',
+    'Disallow: /consult/s/',
     '',
     `Sitemap: ${base}/sitemap.xml`,
     '',

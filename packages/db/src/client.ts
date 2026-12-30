@@ -112,6 +112,18 @@ CREATE TABLE IF NOT EXISTS "ai_consults" (
 );
 CREATE INDEX IF NOT EXISTS "ai_consults_user_idx" ON "ai_consults" ("user_id", "updated_at");
 
+CREATE TABLE IF NOT EXISTS "ai_consult_shares" (
+  "id" text PRIMARY KEY NOT NULL,
+  "reading_id" text NOT NULL REFERENCES "readings"("id") ON DELETE cascade,
+  "user_id" text REFERENCES "user"("id") ON DELETE set null,
+  "visitor_id" text NOT NULL,
+  "payload_enc" text NOT NULL,
+  "created_at" integer NOT NULL,
+  "expires_at" integer
+);
+CREATE INDEX IF NOT EXISTS "ai_consult_shares_reading_idx" ON "ai_consult_shares" ("reading_id", "created_at");
+CREATE INDEX IF NOT EXISTS "ai_consult_shares_user_idx" ON "ai_consult_shares" ("user_id", "created_at");
+
 CREATE TABLE IF NOT EXISTS "claims" (
   "id" text PRIMARY KEY NOT NULL,
   "reading_id" text NOT NULL REFERENCES "readings"("id") ON DELETE cascade,
