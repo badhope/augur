@@ -66,7 +66,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: 'chart',
     label: '排盘',
-    tagline: '三套系统，各有边界',
+    tagline: '六套系统，各有边界',
     glyph: '盘',
     items: [
       {
@@ -158,18 +158,18 @@ export const NAV_GROUPS: NavGroup[] = [
         to: '/graph',
         path: '/graph',
         glyph: '图',
-        desc: '把词条、典籍、三师与文章连成一张可缩放、可筛选、可点击的关系地图',
+        desc: '把词条、典籍、六师与文章连成一张可缩放、可筛选、可点击的关系地图',
         keywords: ['图谱', '知识图谱', '关系', '网络', '节点', '连线', 'graph'],
       },
       {
         id: 'masters',
         group: 'canon',
-        label: '三师榜',
+        label: '六师榜',
         to: '/masters',
         path: '/masters',
         glyph: '师',
-        desc: '三派先生的方法与边界，以及按威尔逊下界展示的公开榜单',
-        keywords: ['三师', '先生', '榜单', '大师', '排名'],
+        desc: '六位先生的方法与边界，以及按威尔逊下界展示的公开榜单',
+        keywords: ['六师', '先生', '榜单', '大师', '排名'],
       },
     ],
   },

@@ -22,7 +22,7 @@ export const KNOWLEDGE_CATEGORIES: KnowledgeCategory[] = [
   { id: 'bazi', label: '子平八字', glyph: '命', description: '月令、用神与格局的入口' },
   { id: 'ziwei', label: '紫微斗数', glyph: '紫', description: '星曜、宫位与四化的流动' },
   { id: 'meihua', label: '梅花易数', glyph: '梅', description: '体用、动爻与心易触机' },
-  { id: 'sanshi', label: '三式占法', glyph: '式', description: '六壬四课三传与奇门三奇六仪' },
+  { id: 'sanshi', label: '三式与相法', glyph: '式', description: '六壬四课三传、奇门三奇六仪与相法观行' },
   { id: 'yili', label: '医理养生', glyph: '医', description: '治未病与情志调摄的古典智慧' },
 ]
 
@@ -321,7 +321,7 @@ export const KNOWLEDGE_ENTRIES: KnowledgeEntry[] = [
         highlight: '须求三传以为发用',
       },
     ],
-    misread: '六壬流派多，取用神与判断差异大。Augur 只做术语入门，当前不提供六壬排盘结论。',
+    misread: '六壬流派多，取用神与判断差异大。Augur 现在提供月将加时的天地盘、四课与三传盘面事实，只列结构，不输出绝对吉凶判词。',
     searchTerms: ['四课', '三传', '发用'],
     related: ['qimen-sanqi', 'meihua-tiyong'],
     articleSlugs: ['three-systems-boundaries'],
@@ -354,9 +354,36 @@ export const KNOWLEDGE_ENTRIES: KnowledgeEntry[] = [
         highlight: '甲子戊',
       },
     ],
-    misread: '奇门不是“吉门万能”；门吉宫凶仍需细看。Augur 当前不提供奇门排盘，只提供原文与术语入门。',
+    misread: '奇门不是“吉门万能”；门吉宫凶仍需细看。Augur 现在提供时家转盘拆补法的九宫、门星神与值符值使盘面事实，不输出吉凶格局断语。',
     searchTerms: ['乙为日奇', '甲子戊', '三奇六仪'],
     related: ['liuren-sike', 'wuxing-shengke'],
+    articleSlugs: ['three-systems-boundaries'],
+  },
+  {
+    slug: 'guanxing-buguanxiang',
+    title: '观行不观相',
+    subtitle: '相法只读行动与处境，不从外貌定人',
+    category: 'sanshi',
+    aliases: ['观行', '相法', '相行动秘诀', '铁关刀'],
+    oneLine: '先看一个人怎么行动、受什么处境约束，而不是先给外貌排高低。',
+    summary:
+      '《神相铁关刀·相行动秘诀》说「行乃一身之举动，形为之所流露也」，把行动放在形貌之前。Augur 的相法席只读你主动写下的文字自述，抽取时间限定、现实约束、已有资源、已做动作、关系主体与信息缺口，不接照片、不做人脸识别，也不判外貌与健康。',
+    keyPoints: [
+      '观行动：已经做过什么、准备做什么，比静态的「像不像」更能核对。',
+      '观处境：时间、预算、关系与信息缺口会改变一个选择的可行范围。',
+      '守边界：不读取或分析面部图像，不用外貌推断品格、婚姻、疾病或命运。',
+    ],
+    quotes: [
+      {
+        bookId: 'shenxiang-tieguandao',
+        chapterId: 'ch1',
+        text: '行乃一身之举动，形为之所流露也。',
+        highlight: '行乃一身之举动',
+      },
+    ],
+    misread: '相法不是看脸打分，更不是体检或人脸识别；它只把文字自述拆成可复核的行动与处境事实，不构成医疗或心理诊断。',
+    searchTerms: ['行乃一身之举动', '相行动秘诀', '观行不观相'],
+    related: ['yili-tiandan', 'liuren-sike'],
     articleSlugs: ['three-systems-boundaries'],
   },
   {

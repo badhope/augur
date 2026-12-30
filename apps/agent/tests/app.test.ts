@@ -18,11 +18,11 @@ describe('Augur AI 会诊模块 HTTP 接口', () => {
     }
     expect(body.ok).toBe(true)
     expect(body.service).toBe('augur-agent')
-    expect(body.version).toBe('2.1.1')
+    expect(body.version).toBe('2.2.0')
     expect(['local', 'mastra']).toContain(body.mode)
     expect(Array.isArray(body.models)).toBe(true)
     expect(body.fallbackCount).toBe(Math.max(0, body.models.length - 1))
-    expect(body.tools).toEqual(['calculate-bazi', 'calculate-ziwei', 'calculate-meihua', 'search-classics'])
+    expect(body.tools).toEqual(['calculate-bazi', 'calculate-ziwei', 'calculate-meihua', 'calculate-qimen', 'calculate-liuren', 'calculate-xiangfa', 'search-classics'])
     expect(body.maxSteps).toBe(3)
   })
 
@@ -36,7 +36,7 @@ describe('Augur AI 会诊模块 HTTP 接口', () => {
     }
     expect(body.ok).toBe(true)
     expect(body.data.total).toBe(0)
-    expect(body.data.tools).toHaveLength(4)
+    expect(body.data.tools).toHaveLength(7)
     expect(body.data.maxSteps).toBe(3)
     expect(body.data.models).toEqual({})
     expect(body.data.recent).toEqual([])
@@ -201,7 +201,7 @@ describe('Augur AI 会诊模块 HTTP 接口', () => {
     resetConsultMetrics()
   })
 
-  it('有生辰时走入八字与紫微会诊', async () => {
+  it('有生辰时走入六师选对会诊', async () => {
     const res = await app.request('/api/consult', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -214,7 +214,9 @@ describe('Augur AI 会诊模块 HTTP 接口', () => {
     expect(res.status).toBe(200)
     const body = (await res.json()) as { ok: boolean; data: { match: { masterIds: string[] } } }
     expect(body.ok).toBe(true)
-    expect([...body.data.match.masterIds].sort()).toEqual(['ziping', 'ziwei'])
+    expect(body.data.match.masterIds).toHaveLength(2)
+    expect(new Set(body.data.match.masterIds).size).toBe(2)
+    for (const id of body.data.match.masterIds) expect(['ziping', 'ziwei', 'meihua', 'qimen', 'liuren', 'xiangfa']).toContain(id)
   })
 
   it('非法输入返回 400', async () => {

@@ -29,7 +29,7 @@ app.get('/health', (c) => {
   return c.json({
     ok: true,
     service: 'augur-agent',
-    version: '2.1.1',
+    version: '2.2.0',
     mode: ready ? 'mastra' : 'local',
     model: ready ? agentModelId : null,
     models,

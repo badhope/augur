@@ -1,7 +1,7 @@
 export type MasterId = 'ziping' | 'ziwei' | 'meihua' | 'qimen' | 'liuren' | 'xiangfa'
 
 export type MasterStatus = 'active' | 'planned'
-type MasterKernel = 'bazi' | 'meihua' | 'ziwei' | 'none'
+export type MasterKernel = 'bazi' | 'meihua' | 'ziwei' | 'qimen' | 'liuren' | 'xiangfa' | 'none'
 
 export interface Master {
   id: MasterId

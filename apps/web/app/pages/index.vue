@@ -523,9 +523,9 @@ const bookSeals = ['三', '滴', '紫', '梅']
     <section class="section" data-reveal>
       <div class="container">
         <div class="home-head-center">
-          <p class="eyebrow">三套语言 · 各有边界</p>
-          <h2 class="home-h2">三副镜片，看同一件事</h2>
-          <p class="section-desc">不是三张彩票。先固定每套系统算出来的事实，再讨论怎么读。</p>
+          <p class="eyebrow">六套语言 · 各有边界</p>
+          <h2 class="home-h2">六副镜片，看同一件事</h2>
+          <p class="section-desc">不是六张彩票。先固定每套系统算出来的事实，再讨论怎么读。奇门、大六壬与相法观察也已开放。</p>
         </div>
         <div class="systems-grid">
           <article v-for="item in systems" :key="item.title" class="system-card" :data-glyph="item.glyph" :data-accent="item.accent" data-tilt>
@@ -655,7 +655,7 @@ const bookSeals = ['三', '滴', '紫', '梅']
     <section class="section" data-reveal>
       <div class="container">
         <div class="home-head-center">
-          <p class="eyebrow">三师 · 三种门派</p>
+          <p class="eyebrow">六师 · 六种门派</p>
           <h2 class="home-h2">不争谁最准，先让各自把话说完</h2>
         </div>
         <div class="home-masters">
@@ -668,7 +668,7 @@ const bookSeals = ['三', '滴', '紫', '梅']
             </div>
           </NuxtLink>
         </div>
-        <p class="home-swipe-hint">← 左右滑动 · 三位老师 →</p>
+        <p class="home-swipe-hint">← 左右滑动 · 六位老师 →</p>
       </div>
     </section>
 

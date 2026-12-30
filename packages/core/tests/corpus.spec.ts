@@ -58,10 +58,10 @@ describe('典籍阅览室数据层', () => {
     expect(resolveBooks(m, '不存在的书')).toEqual([])
   })
 
-  it('三门本门总纲引文都能在其标定的书里逐字搜到', async () => {
+  it('六门本门总纲引文都能在其标定的书里逐字搜到', async () => {
     const m = await getManifest()
     const missing: string[] = []
-    for (const kernel of ['bazi', 'meihua', 'ziwei'] as const) {
+    for (const kernel of ['bazi', 'meihua', 'ziwei', 'qimen', 'liuren', 'xiangfa'] as const) {
       const citation = citationFor(kernel)!
       const books = resolveBooks(m, citation.book)
       if (!books.length) {

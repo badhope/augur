@@ -86,6 +86,9 @@ const FACT_LABEL: Record<string, string> = {
   bazi: '四柱八字',
   ziwei: '紫微斗数',
   meihua: '梅花易数',
+  qimen: '奇门遁甲',
+  liuren: '大六壬',
+  xiangfa: '相法观察',
 }
 
 const CLAIM_STATUS: Record<PosterClaim['status'], string> = {

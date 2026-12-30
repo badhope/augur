@@ -5,6 +5,8 @@ import {
   SafetyBlockError,
   checkSafety,
   composeBlindMatch,
+  pickMasterPair,
+  masterById,
   isBlocking,
   passagesForPrompt,
   retrievePassages,
@@ -193,9 +195,8 @@ const prepareStep = createStep({
       ...(inputData.birth ? { birth: inputData.birth } : {}),
       askedAt: inputData.askedAt ?? Date.now(),
     }
-    const masterA: MasterId = 'ziping'
-    const masterB: MasterId = request.birth ? 'ziwei' : 'meihua'
-    const books = request.birth ? ['滴天髓', '三命通会', '紫微斗数全书'] : ['梅花易数', '京氏易传', '滴天髓']
+    const [masterA, masterB] = pickMasterPair(request)
+    const books = [...new Set([masterA, masterB].flatMap((id) => masterById(id)?.books ?? []))]
     const passages = await safeRetrieve(request.question, request.domain, books)
     return {
       request: {

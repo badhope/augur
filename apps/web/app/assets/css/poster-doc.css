@@ -308,6 +308,18 @@
   background: #b9a6e0;
 }
 
+.p-master-qimen .p-master-bar {
+  background: #d7b56d;
+}
+
+.p-master-liuren .p-master-bar {
+  background: #9db4cc;
+}
+
+.p-master-xiangfa .p-master-bar {
+  background: #9fc08f;
+}
+
 .p-master-head {
   display: flex;
   align-items: flex-start;

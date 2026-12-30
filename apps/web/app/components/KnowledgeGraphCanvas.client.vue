@@ -217,7 +217,7 @@ async function initGraph() {
           getContent: async (event: { target?: { id?: string } }) => {
             const node = props.nodes.find((item) => item.id === event.target?.id)
             if (!node) return ''
-            return `<div class="kg-tooltip"><strong>${node.label}</strong><span>${node.sublabel}</span><em>${node.kind === 'concept' ? '词条' : node.kind === 'book' ? '典籍' : node.kind === 'master' ? '三师' : '文章'}</em></div>`
+            return `<div class="kg-tooltip"><strong>${node.label}</strong><span>${node.sublabel}</span><em>${node.kind === 'concept' ? '词条' : node.kind === 'book' ? '典籍' : node.kind === 'master' ? '六师' : '文章'}</em></div>`
           },
           enableSeries: false,
         },

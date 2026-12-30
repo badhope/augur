@@ -11,7 +11,25 @@ const props = defineProps<{ facts: ChartFact[] }>()
 const baziFact = computed(() => props.facts.find((fact) => fact.kind === 'bazi') ?? null)
 const ziweiFact = computed(() => props.facts.find((fact) => fact.kind === 'ziwei') ?? null)
 const meihuaFact = computed(() => props.facts.find((fact) => fact.kind === 'meihua') ?? null)
-const otherFacts = computed(() => props.facts.filter((fact) => !['bazi', 'ziwei', 'meihua'].includes(fact.kind)))
+const qimenFact = computed(() => props.facts.find((fact) => fact.kind === 'qimen') ?? null)
+const liurenFact = computed(() => props.facts.find((fact) => fact.kind === 'liuren') ?? null)
+const xiangfaFact = computed(() => props.facts.find((fact) => fact.kind === 'xiangfa') ?? null)
+const otherFacts = computed(() =>
+  props.facts.filter((fact) => !['bazi', 'ziwei', 'meihua', 'qimen', 'liuren', 'xiangfa'].includes(fact.kind)),
+)
+const xiangfaGroups = computed(() => {
+  const fact = xiangfaFact.value
+  if (!fact) return []
+  return [
+    { key: 'horizon', label: '时间限定' },
+    { key: 'constraints', label: '现实约束' },
+    { key: 'resources', label: '已有资源' },
+    { key: 'actions', label: '已做动作' },
+    { key: 'relations', label: '关系主体' },
+    { key: 'gaps', label: '信息缺口' },
+    { key: 'pressure', label: '压力词' },
+  ].map((group) => ({ ...group, items: fieldArray(fact, group.key) }))
+})
 
 function fieldText(fact: ChartFact | null, key: string): string {
   if (!fact) return ''
@@ -329,6 +347,79 @@ function isMovingLine(indexFromTop: number, total: number): boolean {
       <p class="report-fact-footnote">本卦看当下，互卦看过程，变卦看趋势；红线为动爻。卦象只描述结构，不替代现实判断。</p>
     </article>
 
+    <!-- 奇门遁甲 -->
+    <article v-if="qimenFact" class="report-fact-card">
+      <header class="report-fact-head">
+        <div>
+          <h3 class="report-fact-title">{{ kindLabel('qimen') }}</h3>
+          <p class="report-fact-summary">{{ qimenFact.summary }}</p>
+        </div>
+        <span class="tag tag-gold">{{ fieldText(qimenFact, 'dunJu') }}</span>
+      </header>
+      <div class="report-fact-chip-row">
+        <span>四柱 <strong>{{ fieldText(qimenFact, 'pillars') }}</strong></span>
+        <span>值符 <strong>{{ fieldText(qimenFact, 'zhiFu') }}</strong></span>
+        <span>值使 <strong>{{ fieldText(qimenFact, 'zhiShi') }}</strong></span>
+        <span>旬首 <strong>{{ fieldText(qimenFact, 'xunShou') }}</strong></span>
+        <span>旬空 <strong>{{ fieldText(qimenFact, 'kongWang') }}</strong></span>
+        <span>驿马 <strong>{{ fieldText(qimenFact, 'yiMa') }}</strong></span>
+      </div>
+      <ul class="report-fact-list">
+        <li v-for="(line, idx) in fieldArray(qimenFact, 'ninePalaces')" :key="idx">{{ line }}</li>
+      </ul>
+      <p class="report-fact-footnote">{{ fieldText(qimenFact, 'basis') }}</p>
+    </article>
+
+    <!-- 大六壬 -->
+    <article v-if="liurenFact" class="report-fact-card">
+      <header class="report-fact-head">
+        <div>
+          <h3 class="report-fact-title">{{ kindLabel('liuren') }}</h3>
+          <p class="report-fact-summary">{{ liurenFact.summary }}</p>
+        </div>
+        <span class="tag tag-jade">{{ fieldText(liurenFact, 'keTi') }}</span>
+      </header>
+      <div class="report-fact-chip-row">
+        <span>四柱 <strong>{{ fieldText(liurenFact, 'pillars') }}</strong></span>
+        <span>月将 <strong>{{ fieldText(liurenFact, 'yueJiang') }}</strong></span>
+        <span>旬首 <strong>{{ fieldText(liurenFact, 'xun') }}</strong></span>
+        <span>驿马 <strong>{{ fieldText(liurenFact, 'yiMa') }}</strong></span>
+      </div>
+      <div class="report-fact-two-col">
+        <div>
+          <h4>四课</h4>
+          <ul class="report-fact-list">
+            <li v-for="(line, idx) in fieldArray(liurenFact, 'siKe')" :key="idx">{{ line }}</li>
+          </ul>
+        </div>
+        <div>
+          <h4>三传</h4>
+          <ul class="report-fact-list">
+            <li v-for="(line, idx) in fieldArray(liurenFact, 'sanChuan')" :key="idx">{{ line }}</li>
+          </ul>
+        </div>
+      </div>
+      <p class="report-fact-footnote">{{ fieldText(liurenFact, 'basis') }}</p>
+    </article>
+
+    <!-- 相法与现代观察 -->
+    <article v-if="xiangfaFact" class="report-fact-card">
+      <header class="report-fact-head">
+        <div>
+          <h3 class="report-fact-title">{{ kindLabel('xiangfa') }}</h3>
+          <p class="report-fact-summary">{{ xiangfaFact.summary }}</p>
+        </div>
+        <span class="tag tag-gold">{{ fieldText(xiangfaFact, 'materials') }}</span>
+      </header>
+      <div class="xiangfa-grid">
+        <div v-for="group in xiangfaGroups" :key="group.key" class="xiangfa-cell">
+          <h4>{{ group.label }}</h4>
+          <p>{{ group.items.join('；') }}</p>
+        </div>
+      </div>
+      <p class="report-fact-footnote">{{ fieldText(xiangfaFact, 'boundary') }}</p>
+    </article>
+
     <!-- 其他事实兜底 -->
     <article v-for="fact in otherFacts" :key="fact.kind" class="report-fact-card">
       <header class="report-fact-head">
@@ -346,3 +437,54 @@ function isMovingLine(indexFromTop: number, total: number): boolean {
     </article>
   </div>
 </template>
+
+<style scoped>
+.report-fact-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.report-fact-chip-row span {
+  padding: 5px 9px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  color: var(--text-soft);
+}
+.report-fact-chip-row strong { color: var(--text-main); font-weight: 600; }
+.report-fact-list {
+  display: grid;
+  gap: 6px;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.report-fact-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 8px;
+}
+.report-fact-two-col h4, .xiangfa-cell h4 {
+  margin: 0 0 6px;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+.xiangfa-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+.xiangfa-cell {
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+}
+.xiangfa-cell p { margin: 0; font-size: 14px; line-height: 1.65; color: var(--text-soft); }
+@media (max-width: 640px) {
+  .report-fact-two-col, .xiangfa-grid { grid-template-columns: 1fr; }
+}
+</style>
