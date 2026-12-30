@@ -69,3 +69,5 @@
 - **回答版本分支**：`AiBranchPicker.vue`（历史与最新回答均可切换「第 N / M 版 ◀ ▶」）+ `aiConsult.ts` 的 `mergeConsultBranchVersion`（去重、8 版上限）/ `replaceConsultBranchMessage`（按 id 替换）；`ai_consults` payload 加密保存 `{messages, feedback, branches}`（每组 ≤8 版、≤16 组、450KB）；GET/PUT、本机缓存、账号导出、编辑重发裁剪、重新会诊清空全部联动；「重新会诊」先归档旧回答，流完成后自动并入新回答；切换版本后按当前选中版本继续追问、导出与刷新恢复。
 - **中文语音朗读**：`AiMessageActions` 增加「朗读回答 / 停止朗读」（历史轮紧凑版「朗读」），`stripMarkdownForSpeech` 清洗 Markdown 标记/代码块/链接/表格为可朗读纯文本，`speechSynthesis` 优先中文语音；流式开始、切换版本、卸载自动停止。
 - **仍为 P2 的边界（如实记录）**：`@mastra/ai-sdk` 官方 `handleChatStream` 直连评估；`@assistant-ui/vue`（0.0.10 早期）/`@copilotkit/vue`（重 peer）不引入生产依赖；共享 AI 会话链接（涉及 AI 对话隐私，默认不开放，后续若做须独立只读快照与二次确认）。回答分支 picker 已在本版补齐。
+
+- **v1.9.1 增补**：分支版本切换后保留各历史版本自身的反馈（`activeAiConsultFeedback` 同时收集 `branches` 内所有版本 id），避免切换分支把未选中版本的赞/踩从服务端滤掉。

@@ -299,3 +299,8 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 - **语音朗读**：`AiMessageActions` 新增 `canSpeak/speaking/@speak`，历史轮与最新轮都有「朗读 / 朗读回答」，播放中变「停止朗读」；`stripMarkdownForSpeech` 清洗 Markdown 为纯文本（6000 字上限），`speechSynthesis` 优先选择中文语音；流式开始/切换版本/卸载自动停止。
 - **测试**：web `ai-consult.test.ts` 新增分支合并/去重/8 版上限、替换消息、schema branches 边界、朗读文本清洗共 3 例；`npm run check` 通过 **393 tests（core 221 / web 126 / agent 46）**+typecheck/边界/内容/build。
 - **本地验收**（生产构建 Playwright + 假 SpeechSynthesis）：初始无 branch picker；点最新「重新会诊」后出现「第 2 / 2 版」，服务端 `branches` 1 组 2 版（旧/新 id 均在）；切上一版 →「第 1 / 2 版」且服务端当前 assistant id 等于旧版 id；切回下一版 →「第 2 / 2 版」；朗读按钮点击后 `__spoken` 文本 1120 字（`lang=zh-CN`、使用中文语音、无 `##/**/``` 标记`），`aria-pressed=true`，700ms 后自动恢复「朗读回答」；再次点击可中途停止；发送建议追问后历史轮仍显示分支切换「第 2 / 2 版」，历史轮「朗读」按钮存在；历史轮切上一版后服务端对应历史 assistant id 更新且 `branches` 仍 2 版；新标签页从服务端恢复 1 气泡/1 历史/历史分支「第 1 / 2 版」且 0 次 `/api/consult/ui`；390px 无横向溢出、0 pageerror/0 console error。
+
+## 22. v1.9.1 分支版本反馈保留修复（2026-12-30）
+
+- 线上 v1.9.0 验收发现：在最新版回答点赞后，切换历史回答分支（消息 id 变化）再保存，`activeAiConsultFeedback()` 只保留当前 assistant id 的反馈导致服务端 `feedback` 被清空（`feedbackKeys: 0`）；改为把 `aiConsultBranches` 中所有历史版本 id 纳入保留集合，切回旧版本点赞状态仍可恢复，编辑重发截断分支/清空重开时仍会清理。
+- 本地/线上复测：最新版点赞 → 重新会诊得到第 2 版 → 切换第 1 版 → 服务端 feedback 仍保留第 2 版 key → 切回第 2 版 `aria-pressed=true`；`npm run check` 通过 **393 tests（core 221 / web 126 / agent 46）**+typecheck/边界/内容/build。
