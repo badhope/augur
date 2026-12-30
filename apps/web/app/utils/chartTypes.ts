@@ -213,3 +213,79 @@ export interface ZiweiCompareResponse {
 }
 
 export type CompareResponse = BaziCompareResponse | ZiweiCompareResponse
+
+export interface QimenPalace {
+  palace: string
+  number: number
+  diPan: string
+  tianPan: string
+  door: string
+  star: string
+  deity: string
+}
+
+export interface QimenResult {
+  at: number
+  beijing: string
+  hourInput: string
+  pillars: { year: string; month: string; day: string; hour: string; hourStem: string }
+  dun: '阳遁' | '阴遁'
+  ju: number
+  jieQi: string
+  yuan: string
+  dingJu: string
+  xunShou: string
+  fuShou: string
+  zhiFu: string
+  zhiFuPalace: string
+  zhiShi: string
+  zhiShiPalace: string
+  kongWang: string
+  yiMa: string
+  palaces: QimenPalace[]
+  tianQinPalace: string
+  bases: { time: string; calendar: string }
+  fact: { kind: string; title: string; summary: string; fields: Record<string, string | number | string[]> }
+}
+
+export interface LiurenSiKe {
+  name: string
+  lower: string
+  upper: string
+  general: string
+  line: string
+}
+
+export interface LiurenSanChuan {
+  stage: '初传' | '中传' | '末传'
+  branch: string
+  general: string
+  relation: string
+  dunGan: string
+  line: string
+}
+
+export interface LiurenResult {
+  at: number
+  beijing: string
+  dateInfo: { bazi: string; date: string; kong: string[]; yima: string; yuejiang: string; xun: string; dingma: string; tianma: string }
+  pillars: { year: string; month: string; day: string; hour: string }
+  zhanShi: string
+  tianDiPan: { diPan: Record<string, string>; tianPan: Record<string, string>; tianJiang: Record<string, string> }
+  siKe: LiurenSiKe[]
+  sanChuan: LiurenSanChuan[]
+  keTi: string
+  fact: { kind: string; title: string; summary: string; fields: Record<string, string | number | string[]> }
+}
+
+export interface XiangfaResult {
+  at: number
+  text: string
+  length: number
+  signals: { horizon: string[]; constraints: string[]; resources: string[]; actions: string[]; relations: string[]; gaps: string[]; pressure: string[] }
+  counts: Record<string, number>
+  materials: '条件较齐' | '部分清楚' | '仍待补充'
+  appearanceMentioned: boolean
+  fact: { kind: string; title: string; summary: string; fields: Record<string, string | number | string[]> }
+  notes: string[]
+}

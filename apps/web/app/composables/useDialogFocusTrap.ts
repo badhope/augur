@@ -16,7 +16,6 @@ const FOCUSABLE = [
 export function useDialogFocusTrap(container: Ref<HTMLElement | null>, active: () => boolean) {
   let previous: HTMLElement | null = null
   let listening = false
-  let wasOpen = false
 
   function focusables(): HTMLElement[] {
     const root = container.value
@@ -56,34 +55,43 @@ export function useDialogFocusTrap(container: Ref<HTMLElement | null>, active: (
     window.removeEventListener('keydown', onKeydown, true)
   }
 
+  function restoreFocus() {
+    const restore = previous
+    previous = null
+    if (!restore || typeof document === 'undefined' || typeof restore.focus !== 'function') return
+    // 等父组件的 v-if 补丁完成后再还焦点；触发按钮若仍在文档里就归还，否则不抢焦点。
+    nextTick(() => {
+      if (document.contains(restore) && restore.isConnected) restore.focus({ preventScroll: true })
+    })
+  }
+
   watch(
     active,
     async (open) => {
-      wasOpen = Boolean(open)
       if (open) {
-        previous = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null
+        if (typeof document !== 'undefined' && !previous) {
+          previous = (document.activeElement as HTMLElement | null) ?? null
+        }
         attach()
         await nextTick()
+        // 打开后立刻又被 v-if 卸载：不再往已卸载的弹窗里塞焦点。
+        if (!active()) return
         const root = container.value
+        if (!root) return
         const items = focusables()
         const target = items.find((el) => !el.hasAttribute('data-focus-skip')) ?? items[0] ?? root
         target?.focus?.({ preventScroll: true })
       } else {
         detach()
-        const restore = previous
-        previous = null
-        if (restore && typeof restore.focus === 'function' && document.contains(restore)) {
-          nextTick(() => restore.focus({ preventScroll: true }))
-        }
+        restoreFocus()
       }
     },
     { immediate: true },
   )
 
+  // 组件被父级 v-if 直接卸载（而不是 open 变 false）时，同样归还焦点。
   onBeforeUnmount(() => {
     detach()
-    if (wasOpen && previous && typeof document !== 'undefined' && document.contains(previous)) {
-      previous.focus({ preventScroll: true })
-    }
+    restoreFocus()
   })
 }

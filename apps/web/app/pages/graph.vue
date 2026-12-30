@@ -24,12 +24,12 @@ import type {
 import type { GraphLayoutKey } from '~/components/KnowledgeGraphCanvas.client.vue'
 
 useHead({
-  title: '知识图谱 · 词条、典籍、三师与文章的关系网络',
+  title: '知识图谱 · 词条、典籍、六师与文章的关系网络',
   meta: [
     {
       name: 'description',
       content:
-        'Augur 知识图谱：把十三则词条、十二部古籍、三派先生与七篇方法论文章连成一张可缩放、可筛选、可点击的关系地图，每条连线都有真实出处。',
+        'Augur 知识图谱：把十四则词条、十二部古籍、六位先生与七篇方法论文章连成一张可缩放、可筛选、可点击的关系地图，每条连线都有真实出处。',
     },
     { property: 'og:title', content: '知识图谱 · Augur' },
     { property: 'og:description', content: '从一个词走到一部书、一位先生、一篇文章：一张可探索的玄学知识关系地图。' },
@@ -39,15 +39,15 @@ useHead({
 const KIND_META: Record<GraphNodeKind, { label: string; desc: string; glyph: string }> = {
   concept: { label: '词条', desc: '术语白话与古籍引证', glyph: '知' },
   book: { label: '典籍', desc: '十二部公版古籍原文', glyph: '典' },
-  master: { label: '三师', desc: '三派先生的方法与边界', glyph: '师' },
+  master: { label: '六师', desc: '六门先生的方法与边界', glyph: '师' },
   article: { label: '文章', desc: '方法论、阅读指南与边界', glyph: '文' },
 }
 
 const EDGE_LABEL: Record<GraphEdgeKind, string> = {
   related: '相关词条',
   quotes: '古籍引证',
-  'master-concept': '三师主理',
-  'master-book': '三师宗法',
+  'master-concept': '六师主理',
+  'master-book': '六师宗法',
   'article-concept': '文章延伸',
   'article-book': '典籍导读',
 }
@@ -98,7 +98,7 @@ const kindTabs = computed(() => {
     { value: 'all' as const, label: '全部', count: stats?.nodes ?? 0 },
     { value: 'concept' as const, label: '词条', count: stats?.concepts ?? 0 },
     { value: 'book' as const, label: '典籍', count: stats?.books ?? 0 },
-    { value: 'master' as const, label: '三师', count: stats?.masters ?? 0 },
+    { value: 'master' as const, label: '六师', count: stats?.masters ?? 0 },
     { value: 'article' as const, label: '文章', count: stats?.articles ?? 0 },
   ]
 })
@@ -278,9 +278,9 @@ watch(canvasReady, (ready) => {
       <div class="kg-hero-copy">
         <p class="breadcrumb"><NuxtLink to="/">首页</NuxtLink><span>/</span><span>知识图谱</span></p>
         <p class="eyebrow">知识图谱 · 关系总览</p>
-        <h1 class="kg-title">把词条、典籍与三师，<em>织成一张可走的地图。</em></h1>
+        <h1 class="kg-title">把词条、典籍与六师，<em>织成一张可走的地图。</em></h1>
         <p class="page-desc kg-lead">
-          十三则词条、十二部古籍、三派先生与七篇文章，不再各读各的。顺着一条连线，从「用神」走到《滴天髓》，再走到沈砚舟的方法与边界。
+          十四则词条、十二部古籍、六位先生与七篇文章，不再各读各的。顺着一条连线，从「用神」走到《滴天髓》，再走到六位先生的方法与边界。
         </p>
         <div v-if="payload" class="kg-hero-stats" aria-label="知识图谱数据概览">
           <span><strong>{{ payload.stats.nodes }}</strong> 个节点</span>
@@ -318,7 +318,7 @@ watch(canvasReady, (ready) => {
                 v-model="query"
                 type="search"
                 class="kg-search-input"
-                placeholder="搜词条、典籍、三师、文章…"
+                placeholder="搜词条、典籍、六师、文章…"
                 aria-label="搜索图谱节点"
                 @keydown.enter.prevent="onSearchEnter"
               />
@@ -498,7 +498,7 @@ watch(canvasReady, (ready) => {
         <div v-else class="kg-overview">
           <p class="eyebrow">图谱总览</p>
           <h2>从哪一条线开始走？</h2>
-          <p class="kg-overview-lead">点任意节点，看它和词条、古籍、三师、文章如何相连；也可以在左边搜索，或按类型聚焦。</p>
+          <p class="kg-overview-lead">点任意节点，看它和词条、古籍、六师、文章如何相连；也可以在左边搜索，或按类型聚焦。</p>
 
           <div class="kg-legend-grid">
             <div v-for="(meta, kind) in KIND_META" :key="kind" class="kg-legend-item" :class="kindClass(kind)">

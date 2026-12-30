@@ -1,7 +1,7 @@
 import type { Master } from '../contract/master'
 import type { AskRequest, ChartFact, MasterAnswer } from '../contract/reading'
 import { retrievePassages } from '../knowledge/retrieve'
-import { readBazi, readMeihua, readZiwei, termsOf } from '../engine/voices'
+import { readBazi, readMeihua, readZiwei, readQimen, readLiuren, readXiangfa, termsOf } from '../engine/voices'
 import { readQuestion } from '../engine/understand'
 import { localAnswer, type ComposeOptions } from './offline'
 
@@ -37,7 +37,13 @@ export async function generateLocalAnswer(
           ? readMeihua(charts.meihua, q)
           : master.kernel === 'ziwei' && charts?.ziwei
             ? readZiwei(charts.ziwei, q)
-            : []
+            : master.kernel === 'qimen' && charts?.qimen
+              ? readQimen(charts.qimen, q)
+              : master.kernel === 'liuren' && charts?.liuren
+                ? readLiuren(charts.liuren, q)
+                : master.kernel === 'xiangfa' && charts?.xiangfa
+                  ? readXiangfa(charts.xiangfa, q)
+                  : []
     const terms = termsOf(lines)
 
     for (const term of terms) {

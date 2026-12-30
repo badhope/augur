@@ -96,7 +96,7 @@ await check('/api/graph 输出可验证的知识关系图', async () => {
   expect(body.data.edges.length >= 50, '图谱关系过少')
   expect(body.data.edges.every((edge) => ids.has(edge.source) && ids.has(edge.target)), '存在悬空边')
   expect(body.data.nodes.some((node) => node.id === 'concept:yongshen'), '缺少用神词条')
-  expect(body.data.nodes.some((node) => node.id === 'master:ziping'), '缺少三师节点')
+  expect(body.data.nodes.some((node) => node.id === 'master:ziping'), '缺少六师节点')
 })
 
 await check('不存在的内容返回真实 404', async () => {

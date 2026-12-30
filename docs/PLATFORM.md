@@ -1,8 +1,8 @@
 # Augur 平台设计
 
-> 状态：v2.1.1 正式版（2026-12-30）· 在线入口 <https://augur.badhope.top>
+> 状态：v2.2.0 正式版（2026-12-31）· 在线入口 <https://augur.badhope.top>
 
-Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的先生各自给出本门读象，标注分歧、古籍引证与可验证断言；报告就绪后自动由独立 Mastra AI 会诊模块读取完整问题与上下文，真实思考、调用只读工具并以 Markdown 流式输出第三位会诊意见。
+Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的先生各自给出本门读象，标注分歧、古籍引证与可验证断言；报告就绪后自动由独立 Mastra AI 会诊模块读取完整问题与上下文，真实思考、调用只读工具并以 Markdown 流式输出独立的会诊意见。
 
 平台不是 IM 聊天机器人，不是「输入生日判吉凶」的恐吓式算命站，也不提供改运、法事、医疗、法律或投资结论。
 
@@ -15,7 +15,7 @@ Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性
 | Web 全栈 | Nuxt 4（Vue 3 + Nitro）+ TypeScript | SSR 页面、`/api` 接口、SEO 与静态资源统一在 `apps/web` |
 | 账号体系 | Better Auth 1.7 | 邮箱 + 密码注册登录；匿名访客用 `tj_vid` 安全 Cookie 关联本机记录 |
 | 数据存储 | SQLite + Drizzle ORM + better-sqlite3 | 单机部署，WAL 模式、外键开启、`busy_timeout` |
-| 确定性内核 | `@augur/core` | 八字、紫微、梅花、历法、安全网关、古籍检索与盲测流程 |
+| 确定性内核 | `@augur/core` | 八字、紫微、梅花、奇门、大六壬、相法、历法、安全网关、古籍检索与盲测流程 |
 | AI 流式会诊 | Mastra + Hono（`apps/agent`）+ `@ai-sdk/vue` `useChat` | 独立服务，可选配置模型；AI SDK v7 UIMessage Stream（SSE + 心跳），旧 NDJSON 保留兼容，不承担平台职责，不依赖平台数据库 |
 | 古籍语料 | 12 部公版古籍全文（1,870,466 字） | 随静态资源发布到 `apps/web/public/corpus`，繁简归一检索与章节阅读 |
 | 前端公共工具 | `@vueuse/core`、`lucide-vue-next`、`lru-cache`、`sitemap`、`modern-screenshot`、`motion-v`、`vue-sonner`、`@number-flow/vue`、`@antv/g6`、`@fontsource/lxgw-wenkai`、`marked`、`escape-html`、`escape-string-regexp`、`browser` | 组件事件/防抖走 VueUse，图标走 Lucide，站点地图走 sitemap，服务端缓存走 lru-cache，长图用 HTML/CSS 模板 + modern-screenshot；弹窗/抽屉/下拉走 Motion 弹簧动效，轻提示走 Sonner，数字滚动走 NumberFlow，知识图谱走 AntV G6 5，全站楷体走 Fontsource 霞鹜文楷，页面过渡走原生 View Transitions |
@@ -35,12 +35,12 @@ augur/
 │  │  ├─ app/                  # 页面、组件、composables、utils、插件与 9 份样式
 │  │  ├─ public/               # 古籍语料 corpus、3D 贴图/回退图、字体、OG 图
 │  │  ├─ server/               # Nitro 接口、认证、加密、缓存与安全中间件
-│  │  └─ tests/                # 115 条 Web 单测（Vitest）
+│  │  └─ tests/                # Web 单测（Vitest）
 │  └─ agent/                   # Mastra + Hono 独立 AI 会诊服务
 ├─ packages/
-│  ├─ core/                    # 排盘 / 历法 / 安全网关 / 古籍检索 / 两师读象（221 条单测）
+│  ├─ core/                    # 排盘 / 历法 / 安全网关 / 古籍检索 / 六师读象（233 条单测）
 │  ├─ db/                      # Drizzle schema、幂等 DDL 与管理员脚本
-│  └─ shared/                  # Zod 共享契约、领域常量、13 条知识库词条
+│  └─ shared/                  # Zod 共享契约、领域常量、14 条知识库词条
 ├─ scripts/                    # 边界门禁、内容门禁、部署后冒烟 smoke.mjs
 ├─ docs/                       # PLATFORM / PRODUCT-AUDIT / QUALITY-AUDIT / ECOSYSTEM-AUDIT / 品牌与截图素材
 ├─ CHANGELOG.md                # 版本沿革
@@ -53,17 +53,17 @@ augur/
 
 | 路由 | 作用 | 关键实现 |
 | --- | --- | --- |
-| `/` | 首页 | 玄穹观星台 3D（真实 WebGL + 轻量档）、今日节气/四柱/日主 HUD、问事入口、今日一卦、流程演示、三师与典籍文章入口 |
+| `/` | 首页 | 玄穹观星台 3D（真实 WebGL + 轻量档）、今日节气/四柱/日主 HUD、问事入口、今日一卦、流程演示、六师与典籍文章入口 |
 | `/divine` | 问事 | 问题、领域与可选生辰/档案；安全阻断提示；提交防抖 |
 | `/reading/:id` | 报告 | 盘面速览、两师页签、**同一盘追问（最多 3 次，加密存 `reading_followups`）**、双栏引文、断言、投票、自动触发的 AI 流式会诊（隐藏思考/展示工具步骤）、只读分享管理与脱敏长图 |
 | `/s/:token` | 只读分享 | 凭随机令牌阅读脱敏报告，跳过出生信息、时刻与真太阳时；不开放投票与修改；可导出长图 |
-| `/chart` | 排盘工作台 | 八字 / 紫微 / 梅花 / 合盘对比四页签（`?tab=` 直达）；八字大运 × 十年流年时间轴、紫微十二宫大限联动、八字/紫微双盘结构对照；支持保存与载入 |
+| `/chart` | 排盘工作台 | 八字 / 紫微 / 梅花 / 奇门 / 大六壬 / 相法 / 合盘对比七页签（`?tab=` 直达）；奇门时家转盘拆补定局九宫、六壬月将加时四课三传天地盘、相法文字自述七类信号；八字大运 × 十年流年时间轴、紫微十二宫大限联动、八字/紫微双盘结构对照；支持保存与载入 |
 | `/oracle` | 摇签小玩 | 16 支原创签文 + 梅花报数起卦；按主题/问法匹配签池与可行一步；不登录、不存记录；可选问题过安全网关 |
 | `/library`、`/library/:book/:chapter` | 典籍阅览室与章节阅读 | 12 部古籍全文检索、书目筛选、热门词、引文回链；本机/云端书架；章节三色划线、写笔记、本章笔记抽屉、搜索高亮叠加、`?note=` 深链定位 |
 | `/library/notes` | 我的笔记 | 跨书划线笔记总览（noindex，`private, no-store`）；搜索、书目/类型筛选、排序同步 URL；编辑/删除/回原文；Markdown 与 1080px 长图导出 |
-| `/knowledge`、`/knowledge/:slug` | 知识库 | 13 条术语词条、6 大分类、白话解释、三点要点、常见误读与古籍原文；详情支持复制链接与 `/graph?node=concept:<slug>` 直达关系图 |
-| `/graph` | 知识图谱 | AntV G6 渲染 35 节点 / 81 条关系（词条、古籍、三师、文章）；力导向/环形/同心/网格四布局，搜索高亮、按类型筛选并保留直接关联、缩放/适应/重置/全屏、节点详情侧栏、`?node=` 深链分享；服务端 `GET /api/graph` 由真实词条/典籍/文章/三师数据组装（10 分钟缓存） |
-| `/masters` | 三师榜 | 三位先生方法与边界；ELO + 威尔逊下界榜单与样本不足提示 |
+| `/knowledge`、`/knowledge/:slug` | 知识库 | 14 条术语词条、6 大分类、白话解释、三点要点、常见误读与古籍原文；详情支持复制链接与 `/graph?node=concept:<slug>` 直达关系图 |
+| `/graph` | 知识图谱 | AntV G6 渲染 39 节点 / 94 条关系（词条、古籍、六师、文章）；力导向/环形/同心/网格四布局，搜索高亮、按类型筛选并保留直接关联、缩放/适应/重置/全屏、节点详情侧栏、`?node=` 深链分享；服务端 `GET /api/graph` 由真实词条/典籍/文章/六师数据组装（10 分钟缓存） |
+| `/masters` | 六师榜 | 六位先生方法与边界；ELO + 威尔逊下界榜单与样本不足提示 |
 | `/articles`、`/articles/:slug` | 方法论文章 | 7 篇原创文章，经内容门禁；`marked` + 安全 Renderer 渲染 |
 | `/ledger` | 应验簿 | 断言列表与命中/未中/说不清回填；近 7 天到期/逾期导航提醒 |
 | `/me` | 个人中心 | 问事记录、加密出生档案、统计；JSON 数据导出与确认口令注销 |
@@ -78,7 +78,7 @@ augur/
 ## 4. 核心流程与边界
 
 1. **安全网关前置**：`createReading`、Agent HTTP 入口与 Mastra Workflow 三处都调用 `checkSafety` / `isBlocking`；阻断级问题不排盘、不生成断言、不写问题原文。
-2. **选择两位不同门派**：按问题、领域与日期稳定选择；未填生辰时不会抽到「子平 + 紫微」双缺盘组合；缺盘席明确说明无法排盘并引用本门总纲。
+2. **六师选对**：按问题、领域与日期用同一 `pickMasterPair` 稳定选两位（有生辰 15 对、无生辰在梅花/奇门/六壬/相法 6 对中选）；未填生辰时不会抽到「子平 + 紫微」双缺盘组合。
 3. **确定性排盘**：`@augur/core` 计算盘面事实，不经过模型。
 4. **两师独立回答**：两位先生基于本门派规则分别作答，输出分歧、行动建议与可验证断言。
 5. **古籍检索与引证**：只列本次盘面或本门方法论实际用到的原文；引文可回到章节并定位。引文层过滤凶断/恐吓片段。
@@ -104,7 +104,7 @@ augur/
 
 独立 Hono 服务，内置 Mastra，完全可选：
 
-- `src/tools.ts`：4 个只读会诊工具（八字、紫微、梅花、语料检索），只调用 `@augur/core`；
+- `src/tools.ts`：7 个只读会诊工具（八字、紫微、梅花、奇门、大六壬、相法、语料检索），只调用 `@augur/core`；
 - `src/agents.ts`：配置模型后创建 `augur-advisor` Agent，OpenAI 兼容网关强制 `chat/completions`；主模型 + 备用模型最多 4 个候选，单候选超时按预算均分，工具步数 1–6；
 - `src/harness.ts`：`runAdvisorHarness` 按候选顺序尝试，每次独立 AbortController 与超时，记录 `success / timeout / error / empty`；全部失败返回本地模式、`degraded: true`，不抛异常；
 - `src/metrics.ts`：进程内环形观测（默认 200 条，不存问题原文与身份），统计成功率、回退/降级、平均/P95 耗时、模型与工具使用；
@@ -135,7 +135,7 @@ HTTP：`GET /health`（版本、模式、模型候选、工具、步数、协议
 ## 8. 站点发现与 SEO
 
 - 全站默认 canonical、`og:site_name`、`og:locale`、`og:type`、`og:url`、`og:image`（`/images/og-cover.jpg`，1200×630）、`og:image:width/height/alt`、`og:description` 与 `twitter:card=summary_large_image`；规范域名取自 `NUXT_PUBLIC_SITE_URL`。
-- `/robots.txt` 禁止抓取 `/api/`、`/admin`、`/me`、`/ledger`、`/login`、`/library/notes`、`/reading/`、`/s/` 并声明 sitemap；`/sitemap.xml` 由 `sitemap` 流式生成，覆盖静态入口、已发布文章、12 部典籍与全部章节、13 条知识词条。
+- `/robots.txt` 禁止抓取 `/api/`、`/admin`、`/me`、`/ledger`、`/login`、`/library/notes`、`/reading/`、`/s/` 并声明 sitemap；`/sitemap.xml` 由 `sitemap` 流式生成，覆盖静态入口、已发布文章、12 部典籍与全部章节、14 条知识词条。
 - 不存在的文章、报告、书目、章节、知识词条均返回真实 404 状态；错误页带 `noindex`；私密页面额外设置 `noindex`。
 
 ---

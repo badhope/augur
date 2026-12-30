@@ -1,6 +1,7 @@
 import {
   calculateGanzhiAt,
   composeBlindMatch,
+  pickMasterPair,
   checkSafety,
   isBlocking,
   type AskRequest,
@@ -15,23 +16,6 @@ import { decryptJson, encryptJson, hashIdentity, newId } from './crypto'
 import { getSessionUser, isAdminRole, type SessionUser } from './auth'
 import { apiFail, getVisitorId, voterKeyOf } from './response'
 import type { ReadingCreateInput } from '@augur/shared'
-
-/** 依据是否提供生辰，选择不同门派的组合；同一问题 + 日期得到稳定结果，便于复盘 */
-function pickMasterPair(request: AskRequest, dateKey = new Date().toISOString().slice(0, 10)): [MasterId, MasterId] {
-  const pool: Array<[MasterId, MasterId]> = request.birth
-    ? [
-        ['ziping', 'ziwei'],
-        ['ziping', 'meihua'],
-        ['meihua', 'ziwei'],
-      ]
-    : [
-        ['ziping', 'meihua'],
-        ['meihua', 'ziwei'],
-      ]
-  let sum = 0
-  for (const ch of `${request.question}|${request.domain}|${dateKey}`) sum = (sum * 31 + ch.charCodeAt(0)) % 9973
-  return pool[sum % pool.length]!
-}
 
 export interface ReadingDetail {
   id: string

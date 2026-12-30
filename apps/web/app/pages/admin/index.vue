@@ -331,7 +331,7 @@ async function saveRole(row: AdminUserRow) {
         <div class="stat-card">
           <span class="stat-label">报告投票</span>
           <strong class="stat-value">{{ overview.counts.votes }}</strong>
-          <span class="stat-note">用于三师榜单 ELO</span>
+          <span class="stat-note">用于六师榜单 ELO</span>
         </div>
         <div class="stat-card">
           <span class="stat-label">安全拦截事件</span>

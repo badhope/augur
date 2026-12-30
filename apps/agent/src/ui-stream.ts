@@ -89,6 +89,9 @@ const TOOL_ID_BY_KEY: Record<string, string> = {
   baziTool: 'calculate-bazi',
   ziweiTool: 'calculate-ziwei',
   meihuaTool: 'calculate-meihua',
+  qimenTool: 'calculate-qimen',
+  liurenTool: 'calculate-liuren',
+  xiangfaTool: 'calculate-xiangfa',
   corpusTool: 'search-classics',
 }
 

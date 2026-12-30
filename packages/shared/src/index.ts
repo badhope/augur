@@ -128,6 +128,19 @@ export const ChartMeihuaSchema = z.object({
   at: z.number().int().optional(),
 })
 
+export const ChartQimenSchema = z.object({
+  at: z.number().int().optional(),
+})
+
+export const ChartLiurenSchema = z.object({
+  at: z.number().int().optional(),
+})
+
+export const ChartXiangfaSchema = z.object({
+  text: z.string().trim().min(4).max(2000),
+  at: z.number().int().optional(),
+})
+
 export const ChartCompareSchema = z.object({
   mode: z.enum(['bazi', 'ziwei']).default('bazi'),
   a: ChartBaziSchema,

@@ -6,7 +6,7 @@ import { apiFail, apiOk, readValidatedJson } from '../utils/response'
 
 const SaveChartSchema = z.object({
   title: z.string().trim().min(1).max(40),
-  kind: z.enum(['bazi', 'ziwei', 'meihua']),
+  kind: z.enum(['bazi', 'ziwei', 'meihua', 'qimen', 'liuren', 'xiangfa']),
   input: z.record(z.string(), z.unknown()),
   result: z.record(z.string(), z.unknown()),
 })

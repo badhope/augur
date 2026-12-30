@@ -1,6 +1,6 @@
 {
   "name": "@augur/web",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "private": true,
   "description": "Augur Nuxt 4 全栈 Web 端：SSR 页面、Nitro API、Better Auth 账号与本地典籍检索",
   "keywords": [
@@ -24,9 +24,9 @@
   "dependencies": {
     "@ai-sdk/vue": "^4.0.212",
     "@antv/g6": "^5.1.1",
-    "@augur/core": "2.1.1",
-    "@augur/db": "2.1.1",
-    "@augur/shared": "2.1.1",
+    "@augur/core": "2.2.0",
+    "@augur/db": "2.2.0",
+    "@augur/shared": "2.2.0",
     "@fontsource/lxgw-wenkai": "^6.0.0",
     "@number-flow/vue": "^0.5.2",
     "@vueuse/core": "^15.1.0",

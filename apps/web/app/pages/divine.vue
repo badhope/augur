@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { parseLongitudeInput } from '~/utils/form'
 useHead({
-  title: '问事 · 两师独立会诊',
-  meta: [{ name: 'description', content: '写下你正在权衡的具体处境，Augur 按确定性盘面生成两师独立会诊、古籍引文与可验证断言。' }],
+  title: '问事 · 六师选对 · 两师独立会诊',
+  meta: [{ name: 'description', content: '写下你正在权衡的具体处境，Augur 从六师中选对，生成两师独立会诊、古籍引文与可验证断言。' }],
 })
 
 const route = useRoute()
@@ -117,7 +117,7 @@ async function submit() {
     return
   }
   if (includeBirth.value && (!birthDate.value || !birthTime.value)) {
-    errorText.value = '如果选择补充出生信息，需要同时填写出生日期与时间；也可以不填，只按梅花易数看当下之势。'
+    errorText.value = '如果选择补充出生信息，需要同时填写出生日期与时间；也可以不填，从梅花、奇门、大六壬与相法文字观察中选对；不编造八字紫微。'
     return
   }
   const longitudeResult = parseLongitudeInput(longitude.value)
@@ -162,7 +162,7 @@ async function submit() {
       <p class="breadcrumb"><NuxtLink to="/">首页</NuxtLink><span>/</span><span>问事</span></p>
       <h1 class="page-title">把处境写具体，答案才会有用</h1>
       <p class="page-desc">
-        不用把问题想成一道选择题的题干。说清时间范围、现实约束，以及你已经试过什么。不填出生信息也能以梅花易数看当下之势；补充生辰后可加入八字与紫微盘面。
+        不用把问题想成一道选择题的题干。说清时间范围、现实约束，以及你已经试过什么。不填出生信息也能排梅花、奇门、大六壬与相法文字观察；补充生辰后六师都可参与选对。
       </p>
     </div>
 
@@ -212,10 +212,10 @@ async function submit() {
         <div style="margin-top: 22px; padding-top: 18px; border-top: 1px dashed var(--line-soft)">
           <label class="option-toggle">
             <input v-model="includeBirth" type="checkbox" />
-            <span>补充出生信息（可选，用于排八字与紫微盘）</span>
+            <span>补充出生信息（可选，开启八字与紫微盘）</span>
           </label>
           <p class="form-hint" style="margin-top: 6px">
-            出生信息属于敏感个人信息，会加密保存。不填写也能生成梅花卦与两师会诊。
+            出生信息属于敏感个人信息，会加密保存。不填写也能生成梅花/奇门/六壬/相法盘面与两师会诊。
           </p>
 
           <div v-if="includeBirth" class="birth-box">
@@ -297,7 +297,7 @@ async function submit() {
         <div class="tip-card">
           <h4>报告里会有什么</h4>
           <ul>
-            <li>可复核的盘面事实：四柱、紫微十二宫、梅花本互变卦；</li>
+            <li>可复核的盘面事实：四柱、紫微十二宫、梅花本互变卦、奇门九宫、六壬四课三传与文字观察信号；</li>
             <li>两师独立回答，各用本门体系，不串词；</li>
             <li>古籍引文与核验状态；</li>
             <li>行动建议与带截止日期的应验断言。</li>
