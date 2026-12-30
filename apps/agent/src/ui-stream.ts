@@ -27,6 +27,9 @@ export interface ConsultDoneData {
   tokens?: number | null
   passageCount?: number
   fallbackUsed?: boolean
+  promptVersion?: string
+  rewriteMode?: string
+  coolingSkipped?: string[]
 }
 
 export type ConsultUiDataTypes = {
@@ -39,6 +42,10 @@ export type ConsultUiDataTypes = {
     passageCount?: number
     configuredModels?: string[]
     preferredModel?: string | null
+    promptVersion?: string
+    rewriteMode?: string
+    coolingSkipped?: string[]
+    forcedModel?: string | null
   }
   'consult-reset': { message: string }
   'consult-done': ConsultDoneData
@@ -61,9 +68,18 @@ export type ConsultUiDataTypes = {
       masterChars?: number
       passageChars?: number
       historyChars?: number
+      attachmentChars?: number
       totalChars?: number
       estimatedTokens?: number
+      historyRawCount?: number
+      historyRawChars?: number
+      historyCompressed?: boolean
+      truncated?: boolean
     }
+    promptVersion?: string
+    rewriteMode?: string
+    attachments?: Array<{ name: string; chars: number }>
+    historyCompressed?: boolean
   }
 }
 
@@ -199,6 +215,10 @@ export function createConsultUiStream(
               ...(typeof ev.passageCount === 'number' ? { passageCount: ev.passageCount } : {}),
               ...(Array.isArray(ev.configuredModels) ? { configuredModels: ev.configuredModels.map(String) } : {}),
               preferredModel: options.preferredModel ?? null,
+              ...(typeof ev.promptVersion === 'string' ? { promptVersion: ev.promptVersion } : {}),
+              ...(typeof ev.rewriteMode === 'string' ? { rewriteMode: ev.rewriteMode } : {}),
+              ...(Array.isArray(ev.coolingSkipped) ? { coolingSkipped: ev.coolingSkipped.map(String) } : {}),
+              ...(typeof ev.forcedModel === 'string' ? { forcedModel: ev.forcedModel } : {}),
             },
             transient: true,
           } as never)
@@ -211,6 +231,8 @@ export function createConsultUiStream(
                 mode: String(ev.turn ?? (ev.evidence as { mode?: unknown }).mode ?? 'initial'),
                 evidence: ev.evidence,
                 ...(ev.budget && typeof ev.budget === 'object' ? { budget: ev.budget } : {}),
+                ...(typeof ev.promptVersion === 'string' ? { promptVersion: ev.promptVersion } : {}),
+                ...(typeof ev.rewriteMode === 'string' ? { rewriteMode: ev.rewriteMode } : {}),
               },
               transient: false,
             } as never)
@@ -309,6 +331,9 @@ export function createConsultUiStream(
               ...(typeof ev.tokens === 'number' || ev.tokens === null ? { tokens: ev.tokens as number | null } : {}),
               ...(typeof ev.passageCount === 'number' ? { passageCount: ev.passageCount } : {}),
               fallbackUsed: Boolean(ev.fallbackUsed),
+              ...(typeof ev.promptVersion === 'string' ? { promptVersion: ev.promptVersion } : {}),
+              ...(typeof ev.rewriteMode === 'string' ? { rewriteMode: ev.rewriteMode } : {}),
+              ...(Array.isArray(ev.coolingSkipped) ? { coolingSkipped: ev.coolingSkipped.map(String) } : {}),
             },
             transient: false,
           } as never)

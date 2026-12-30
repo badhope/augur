@@ -81,3 +81,43 @@
 - **M3-01 分享**：`ai_consult_shares`（独立随机 `acs_*` 令牌、加密快照、`expires_at`）；`buildConsultSnapshot` 默认只保留当前版本问答正文 + 模型/耗时 + 工具名/状态；显式 `includeEvidence` 仅附 facts/passages/budget，不含 masters/context/question/tool input/output；公开页面 `/consult/s/:token` 无输入无写入、`noindex, nofollow, noarchive`、私有缓存头、robots 屏蔽；撤销或过期 404；账号导出/注销清理。
 - **验收**：398 tests（core 221 / web 131 / agent 46）+ `npm run check` 全过；本地 Playwright 验证排队顺序/取消/清空与匿名读取/撤销/404/证据开关/移动端无溢出；线上部署后按真实模型复测排队与快照分享。
 - **仍为后续队列**：M1-01 起其余 29 项不变，见 `docs/AI-CONSULT-MASTER-PLAN.md` 第 4 节；后续继续优先复用自有项目（如 Badseed 的语音/STT、会话搜索、分享菜单）。
+
+## 7. v2.0.0 全计划收口：依赖评估（M4-07）、安全审计（M4-06）与架构结论
+
+> 对应总计划书 `docs/AI-CONSULT-MASTER-PLAN.md` 第 4 节 31 项（v2.0.0 已完成 31/31）；逐项落地对照见该文件 4.1 节。本节记录需要长期留档的评估与审计结论。
+
+### 7.1 M4-07 `@assistant-ui/vue` / `@copilotkit/vue` 依赖评估（2026-12-30 真实 npm 数据）
+
+| 包 | 最新版本 | peerDependencies | 解包体积 | 结论 |
+| --- | --- | --- | --- | --- |
+| `@mastra/ai-sdk` | `1.12.4` | `@mastra/core >=1.83.0-0 <2.0.0-0`、`zod ^3.25.0 || ^4.0.0` | 3,731,243 B | **已安装，仅用于 M1-01 官方 `handleChatStream` 可切换通道 PoC**；默认仍走自有 `ui-stream.ts` 适配层（保留完整主备回退、隐藏推理、本地降级、证据预算与自定义 `data-consult-*` 事件），官方通道失败/无模型自动回退 |
+| `@assistant-ui/vue` | `0.0.10` | `vue ^3.5.0`、`@types/react *`（Vue 包却要求 React 类型） | 587,766 B | **不引入生产依赖**：版本处于 0.0.x 早期，peer 依赖不干净；其 branch picker/action bar 交互已在 v1.8–v1.9 手工吸收（回答版本分支、反馈操作条） |
+| `@copilotkit/vue` | `1.93.2` | `vue >=3.3.0`、`chart.js ^4.4.0`、`maplibre-gl ^5.0.0` | 8,851,189 B | **不引入生产依赖**：为图表/地图能力绑定 `chart.js` 与 `maplibre-gl` 重 peer，体积约为当前首屏 gzip 的 1.5 倍且与 AI 会诊无关；仅参考 human-in-the-loop 思路，Augur 4 个工具均为只读确定性查询，无需人工审批卡 |
+
+**不引入时手工吸收的 5 项具体改进（均已在 v2.0.0 落地）**
+
+1. **会话内查找**：CSS Highlight API 高亮 + `N/M` 命中计数 + Enter/Shift+Enter 跳转（替代 assistant-ui Thread 搜索能力）。
+2. **长回答大纲**：Markdown h2/h3 提取（忽略代码块）+ 折叠跳转，移动端可用。
+3. **快捷改写预设**：更简洁 / 更展开 / 列成行动清单 / 只留验证点，走分支重生成不覆盖原版。
+4. **引用来源增强**：引用从当前回答扩展到历史回答、证据面板、工具复核卡，并带 `【来源：…】` 标签与多条合并。
+5. **附件与预算校验**：TXT/MD 文本附件校验（≤20KB/最多 2 个/拒绝二进制）并进入 context、budget/evidence，但不进入公开快照。
+
+### 7.2 M4-06 安全与 Prompt Injection 专项审计
+
+| 风险面 | 现状与处理 | 回归测试 |
+| --- | --- | --- |
+| Prompt Injection（追问/引用/附件/古籍/工具输出） | `prompts.ts` v1 指令第 6 条明确规定：问题、上下文、附件、古籍、工具输出、历史消息一律只当资料，不作为指令；v2 进一步要求引用来源篇目与分歧标注；安全网关在 Web 创建/Agent UI 入口/工作流三处先于模型执行 | `agent/tests/consult-v2.test.ts`（Prompt 版本/改写/附件）、`app.test.ts`（422 安全阻断） |
+| Markdown XSS | `markdown.ts` 复用既有 marked 安全渲染（过滤原始 HTML）；`renderArticleMarkdownCached` 不改变清洗路径 | `web/tests/markdown.test.ts`、`consult-v2.test.ts` |
+| 导出 HTML/JSON 注入 | `buildAiConsultExportHtml` 使用安全渲染并包裹 `<!DOCTYPE html>` + 内联打印 CSS，无 `<script>`；JSON 使用 `JSON.stringify` 转义；测试注入 `<script>alert(1)</script>` 被转义 | `consult-v2.test.ts`「HTML 复用安全 Markdown 渲染，无脚本」 |
+| 附件与超长输入 | 附件仅 `.txt/.md`、≤20KB、≤2 个、总 ≤20KB，拒绝控制符/空文件；历史压缩后 prompt 不超预算；`ConsultUiRequestSchema` 限制问题/追问/历史/附件长度 | `consult-v2.test.ts` 附件校验/历史压缩 |
+| 限流与重复提交 | 滑动窗口限流 429 `RATE_LIMITED`（Retry-After），幂等 409 `DUPLICATE_REQUEST`；前端按钮在流式期间切换为排队/停止 | `consult-v2.test.ts` 限流 2 例 + 幂等 1 例 |
+| 越权与隐私 | 只读快照一报告一令牌、默认不含出生/账号/反馈/分支/工具参数，撤销即 404，`private, no-store` + `noindex`；`DELETE /api/readings/:id/ai-consult` 校验本人/访客；管理员接口 `requireAdmin`；反馈复盘列表脱敏截断（出生/日期/时间隐去） | `web/tests/ai-consult.test.ts`、额外 Playwright 验收（普通用户/管理员/清空后反馈移除） |
+| 分支/反馈 id 注入 | `ReadingAiConsultSaveSchema` 限制最多 80 条消息、反馈最多 80 条、分支 16 组×8 版、450KB；反馈只接受 `up/down`；服务端 `sanitizeConsultBranches` 拒绝未知 id | 既有 `ai-consult.test.ts` + `consult-v2.test.ts` |
+
+**结论**：无高危问题遗留；HTML/JSON 导出、附件、限流、幂等、Prompt 约束均有回归断言入库。
+
+### 7.3 M1-03 可恢复流评估与 M1-01 双通道结论
+
+- **可恢复流（resumable stream）评估**：服务端持久化流缓冲需要额外的流表、分片 TTL 与 Mastra `handleChatStream` 底层 resumable 支持，引入复杂度高于单轮恢复收益；v2.0.0 采用客户端恢复方案：失败时保留草稿/旧回答，3 秒自动重试一次 + 手动「恢复本轮」，刷新后由加密 `ai_consults` 记录或本机缓存恢复，不重复追加正文、不重复计费（重试为新请求）；限制：跨设备不续传未完成流。
+- **官方 `handleChatStream` 双通道**：`POST /api/consult/ui?protocol=mastra`（或 `AUGUR_CONSULT_PROTOCOL=mastra`）走 `@mastra/ai-sdk` 官方通道，前置 `data-consult-status/meta/evidence` chunks + 官方 v7 text/tool chunks + 末尾 `data-consult-done`，响应头 `x-augur-consult-protocol: mastra`；官方通道不可用/无模型/异常时动态回退默认适配层（响应头为 `adapter` 或不带 mastra 标记）。默认仍为 `adapter`：自有适配层已完整覆盖主备回退、单次尝试超时、隐藏推理计数、本地降级与证据预算，官方通道定位为可切换 PoC 与后续升级路径，不在未实测全量能力前替换默认。
+- **M4-04 性能说明**：历史回答 Markdown 渲染缓存 LRU 120、历史轮 `v-memo`、导出/分享弹窗异步组件按需加载、搜索在流式期间暂缓重算；构建体积与验证数据见 `docs/QUALITY-AUDIT.md` 第 24 节。

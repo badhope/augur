@@ -2,9 +2,48 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v1.10.0**（2026-12-30）
+当前正式版本：**v2.0.0**（2026-12-30）
 
 ---
+
+## v2.0.0 · AI 会诊总计划 31 项全部完成：协议可靠性、会话增强、导出管理、观测评测与 v2 收口（2026-12-30）
+
+> 本版本把 `docs/AI-CONSULT-MASTER-PLAN.md` 第 4 节 31 项计划从 2/31 推进到 31/31（剩余 0）。逐项落地对照见计划书 4.1 节，安全/依赖评估见 `docs/AI-CONSULT-AUDIT.md` 第 7 节。
+
+- **Agent 协议与可靠性（M1）**
+  - **M1-01 官方 Mastra 直连 PoC**：新增 `apps/agent/src/mastra-channel.ts`，使用 `@mastra/ai-sdk@1.12.4` 的 `handleChatStream({version:'v7', sendStart:true, sendFinish:true, sendReasoning:false})` 建一条可切换通道（`AUGUR_CONSULT_PROTOCOL=mastra` 或 `?protocol=mastra`），把既有 `data-consult-status/meta/evidence` 前置 chunks 与官方 text/tool chunks 合并透传并记录 metrics；失败或无模型自动回退默认适配层，响应头 `x-augur-consult-protocol` 标明实际通道；默认仍为 adapter（完整主备回退/隐藏推理/本地降级/证据预算在外层，原因记录在 QUALITY-AUDIT）。
+  - **M1-02 幂等与软限流**：`server/utils/consult-guard.ts` 实现滑动窗口限流（默认 6 次/10s，`AUGUR_CONSULT_RATE_LIMIT`/`AUGUR_CONSULT_RATE_WINDOW_MS` 可调）与幂等守卫（活跃请求 + 2.5s 最近窗口，`Idempotency-Key` 头优先、否则 `messageId+trigger`）；Web 代理返回 429 `RATE_LIMITED`（带 Retry-After）与 409 `DUPLICATE_REQUEST`，前端中文提示。
+  - **M1-03 断线恢复**：报告页在模型错误/中断时保留当前轮草稿与旧回答，有草稿时 3 秒自动重试一次，也可手动「恢复本轮」按原问题重新请求并合并；刷新由服务端加密记录/本机缓存恢复；不引入服务端 resumable stream（评估：需额外持久流存储与 Mastra 侧深度改造，客户端恢复已覆盖单轮断线，限制写入 AUDIT）。
+  - **M1-04 上下文预算强制压缩**：新增 `context-budget.ts` `compressConsultHistory`（>8 条或 >9000 字时保留最近 3 条，更早消息压成 ≤1200 字确定性要点）；`meta/evidence/budget` 增加压缩前后计数与 `historyCompressed/truncated`，证据面板显示「历史已压缩/证据已截断」与附件预算。
+  - **M1-05 模型健康冷却**：新增 `model-health.ts`，失败模型冷却默认 60s（`AUGUR_AGENT_MODEL_COOLDOWN_MS` 5s–600s）；`/health`、`/api/harness/metrics`、`/api/consult/models` 返回 `modelHealth/modelStates/protocol`；冷却模型排后并在下拉标注「冷却中」，用户显式偏好强制重试该模型（`forcedModel`），全部冷却保留原序；meta 记录 `coolingSkipped`。
+  - **M1-07 失败回滚旧回答**：`regenerateAiAnswer` 归档旧 messages/feedback/branches，遇到错误 part 或异常时恢复旧消息并提示「已恢复上一版回答」；8 秒内还可通过撤销条恢复重新会诊前的对话与版本。
+- **会话交互与内容（M2）**
+  - **M2-01 会话内查找**：头部「查找」按钮 / 会话内 Ctrl/⌘+F 打开搜索栏，CSS Highlight API 高亮全部命中，显示 `N/M` 计数，Enter/Shift+Enter 上下跳转，Esc 关闭；纯函数 `normalizeConsultSearchQuery`/`countConsultMatches`/`findConsultSearchTurnIndexes`。
+  - **M2-02 长回答大纲**：`extractMarkdownHeadings` 提取 h2/h3（忽略代码块），满足 ≥600 字或 ≥2 标题时显示可折叠大纲，点击平滑跳转对应标题；移动端同样可用。
+  - **M2-03 快捷改写**：四个预设「更简洁 / 更展开 / 列成行动清单 / 只留验证点」通过受控改写指令重新生成并进入分支，不覆盖旧版；`rewriteMode/rewriteSource` 进入请求、prompt、meta/evidence/done、导出与快照元信息；本地 fallback 也按改写模式输出。
+  - **M2-04 引用能力增强**：`AiQuoteSelection` 目标扩展到当前/历史回答、证据面板、工具复核卡；`appendConsultQuote`/`parseConsultQuotesWithSource` 支持 `> 【来源：…】` 首行与多条引用合并（共用 1000 字上限）；证据面板事实/古籍每条带「引用」按钮，历史追问引用气泡标注来源。
+  - **M2-05 背景资料附件**：追问区支持 `.txt/.md` 附件（≤20KB、最多 2 个、总 ≤20KB、拒绝二进制控制符与空文件，中文报错）；附件纯文本进入 context 与 budget/evidence（仅记录文件名与字数，不进入公开快照），证据面板显示附件清单。
+  - **M2-06 摘要与主题标签**：`buildConsultSummary` 确定性生成 ≤18 字标题与 2–4 个主题标签，显示在 AI 会诊头部与只读快照 summary。
+  - **M2-07 多标签页同步**：`BroadcastChannel('augur-ai-consult:<readingId>')` 广播 messages/feedback/branches；接收方 450ms 防回环标记跳过持久化，避免旧标签页防抖写覆盖新状态；不支持时静默降级。
+  - **M2-08 移动端快捷条与长按引用**：390px 下报告页底部出现 AI 快捷条（语音/附件/引用提示/查找/发送），引用选区兼容移动选择菜单；横向溢出检查通过。
+- **导出、账号与会诊管理（M3）**
+  - **M3-02 可打印 HTML 与全版本导出**：导出弹窗新增「下载 HTML」（marked 安全渲染 + 内联打印 CSS，无 `<script>`）与「导出全部历史版本」（Markdown 追加「其他历史版本」分节，JSON 带 `branches` 与 `includeAllVersions`）。
+  - **M3-03 `/me` AI 会诊记录管理**：新增 `DELETE /api/readings/:id/ai-consult`（同时清理 `ai_consults`/`ai_consult_shares`/`ai_feedback_reviews` 并返回撤销快照数）；报告列表返回 `aiConsult` 摘要（轮数/分支/反馈/更新时间/占用字节），`/me` 显示摘要并提供二次确认「清空 AI 会诊」。
+  - **M3-04 清空/重新会诊撤销**：点「重新会诊」前暂存当前 messages/feedback/branches，显示 8 秒撤销条；撤销后恢复旧对话并重新保存，超时后不可撤销。
+- **观测、评测、性能、无障碍与安全（M4）**
+  - **M4-01 后台观测**：agent metrics 新增 `promptVersions` 聚合（按版本 runs/success/degraded/平均耗时），`/health` 增 `protocol/modelHealth/promptVersions`；新增 `ai-consult-admin.ts` 与 `GET /api/admin/ai-consult`（仅管理员），聚合加密会诊记录/消息/轮次/分支/反馈/字节/模型与最近更新，`/admin` 新增「AI 会诊 · 观测与反馈复盘」面板；本地规则兜底也会记录 metrics。
+  - **M4-02 黄金评测**：新增 `scripts/ai-consult-eval.mjs`（G01–G20 共 20 条：事业/家庭/感情/学业/钱财/身心/八字/紫微/梅花/多轮/引用/超长上下文/安全阻断），支持 `--base --delay --online --json --limit --threshold --report-only`，校验正文长度、SSE done/evidence/promptVersion/budget、工具边界与无脚本；本地 Agent local 模式 20/20 通过；根包新增 `eval:consult`。
+  - **M4-03 E2E 脚本**：新增 `scripts/e2e-ai-consult.mjs`（Playwright 动态加载不入生产依赖），覆盖问事自动会诊、查找、流式排队入队/自动发送、大纲、快捷改写分支、TXT 附件、HTML 导出、只读快照匿名读取与撤销 404、多标签同步、重新会诊 8 秒撤销、390px 无溢出与零 console/page error；本地 15/15。
+  - **M4-04 前端性能**：`renderArticleMarkdownCached`（LRU 120）复用历史回答渲染；历史轮 `v-memo`；导出/分享弹窗改 `defineAsyncComponent` 按需加载；搜索流式期间暂缓重算；构建首屏客户端 11.66MB（8.93MB gzip），Nitro 29.22MB，Agent 18.1MB（构建数据写入 QUALITY-AUDIT）。
+  - **M4-05 无障碍**：新增 `useDialogFocusTrap`（打开聚焦首个非 `data-focus-skip` 元素、Tab 循环、关闭/卸载归还焦点）接入导出与分享弹窗；AI 状态改用节流 `aria-live` 区域（节点/错误/完成播报）；查找/改写/附件/大纲按钮补齐 `aria-label`。
+  - **M4-06 安全审计**：Prompt v1 指令新增第 6 条防 Prompt Injection（问题/上下文/附件/古籍/工具/历史只当资料）；附件校验拒绝二进制与超限；HTML 导出安全渲染无脚本；分享/清空越权与管理员权限回归；429/409 边界；新增 `consult-v2.test.ts` 安全与限流用例。
+  - **M4-07 依赖评估**：真实 npm 数据（2026-12-30）：`@mastra/ai-sdk@1.12.4`（peer `@mastra/core >=1.83<2`、`zod ^3.25||^4`，unpacked 3.73MB）已装仅作 PoC；`@assistant-ui/vue@0.0.10`（peer `vue ^3.5` + `@types/react`，0.59MB，版本过早）与 `@copilotkit/vue@1.93.2`（peer `chart.js`/`maplibre-gl`，8.85MB）不引生产依赖；手工吸收 5 项：搜索高亮/大纲/改写预设/引用来源/附件校验。详见 `docs/AI-CONSULT-AUDIT.md` 第 7 节。
+- **Prompt 与产品收口（M5）**
+  - **M5-01 Prompt 版本化与 A/B**：`prompts.ts` 定义 `v1/v2`（v2 强化复述约束/引文篇目/明确分歧），`AUGUR_CONSULT_PROMPT_VERSION` 固定版本，`AUGUR_CONSULT_PROMPT_AB=0..100` 按 traceId 稳定分流，默认 v1 可一键回滚；`meta/evidence/done/证据面板/导出/快照/后台` 全链路透出 `promptVersion`。
+  - **M5-02 帮助与隐私说明**：`/about#ai-consult-help` 新增会诊依据、非专业建议、隐藏推理、反馈/导出/分享默认私密、语音/附件、删除方式说明；报告页提示直达。
+  - **M5-03 反馈复盘队列**：点踩回答进入管理员脱敏复盘列表（问题/回答截断、日期时间替换为已隐去、无用户标识），支持「标记已看/已处理」与恢复待复盘；清空 AI 会诊与账号注销同步清理复盘记录；普通用户访问 403。
+  - **M5-04 收口发布**：README / PLATFORM / PRODUCT-AUDIT / QUALITY-AUDIT / AI-CONSULT-AUDIT / 总计划书全部刷新至 v2.0.0；计划书 31/31 勾选。
+- **测试与验证**：`npm run check` 通过 **425 tests（core 221 / web 144 / agent 60）** + typecheck + 边界/内容门禁 + build；本地黄金评测 **20/20**、本地 Playwright E2E **15/15**、后台观测/反馈复盘/清空额外验收 **14/14**；截图与日志在验收目录（不入库）。
 
 ## v1.10.0 · 流式追问排队 + 只读会诊快照分享（复用自有项目 Badseed 设计）（2026-12-30）
 

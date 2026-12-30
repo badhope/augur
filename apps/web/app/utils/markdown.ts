@@ -38,3 +38,23 @@ const articleMarkdown = new Marked({
 export function renderArticleMarkdown(markdown: string): string {
   return articleMarkdown.parse(markdown) as string
 }
+/** AI 会诊长对话 Markdown 渲染缓存（M4-04）：有界 LRU，避免多轮/重渲染重复解析 */
+const consultMarkdownCache = new Map<string, string>()
+const CONSULT_MARKDOWN_CACHE_MAX = 120
+
+export function renderArticleMarkdownCached(markdown: string): string {
+  const key = String(markdown ?? '')
+  const cached = consultMarkdownCache.get(key)
+  if (cached !== undefined) {
+    consultMarkdownCache.delete(key)
+    consultMarkdownCache.set(key, cached)
+    return cached
+  }
+  const html = renderArticleMarkdown(key)
+  consultMarkdownCache.set(key, html)
+  if (consultMarkdownCache.size > CONSULT_MARKDOWN_CACHE_MAX) {
+    const oldest = consultMarkdownCache.keys().next().value
+    if (oldest !== undefined) consultMarkdownCache.delete(oldest)
+  }
+  return html
+}

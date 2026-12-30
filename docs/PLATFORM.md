@@ -1,6 +1,6 @@
 # Augur 平台设计
 
-> 状态：v1.10.0 正式版（2026-12-30）· 在线入口 <https://augur.badhope.top>
+> 状态：v2.0.0 正式版（2026-12-30）· 在线入口 <https://augur.badhope.top>
 
 Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的先生各自给出本门读象，标注分歧、古籍引证与可验证断言；报告就绪后自动由独立 Mastra AI 会诊模块读取完整问题与上下文，真实思考、调用只读工具并以 Markdown 流式输出第三位会诊意见。
 
@@ -83,7 +83,7 @@ augur/
 4. **两师独立回答**：两位先生基于本门派规则分别作答，输出分歧、行动建议与可验证断言。
 5. **古籍检索与引证**：只列本次盘面或本门方法论实际用到的原文；引文可回到章节并定位。引文层过滤凶断/恐吓片段。
 6. **加密入库**：完整报告、出生信息、盘面、云端书架与笔记以 AES-256-GCM 入库。
-7. **自动 AI 流式会诊（v1.9.1）**：报告页进入后经 `useChat` + `DefaultChatTransport` 调用 `/api/consult/ui` → `apps/agent` 返回标准 AI SDK v7 UIMessage Stream SSE：`text-start/text-delta/text-end`、`tool-input-available/tool-output-available/tool-output-error` 与 `data-consult-status/thinking/meta/reset/done/error` parts，`keepAliveMs=15000` 心跳保活；完整读取问题（≤4000 字）、最多 3 条追问上下文（≤4000 字）与盘面/古籍片段，由 Mastra Agent 内部思考并最多调用 3 次只读工具，原始推理文本绝不发往前端，只上报隐藏字数；前端按 parts 渲染「隐藏思考块（自动展开/收起 + 耗时）」「工具复核卡（状态徽章 + 传入参数 + 结果摘要/古籍原文）」「Markdown 正文」与「停止生成 / 复制 / 重新会诊」操作条；主模型失败用非 transient `data-consult-reset` part 切分旧 parts 后回退备用模型；`sessionStorage` 缓存 UIMessage 数组（v2）；旧 `/api/consult/stream`（NDJSON）保留兼容；支持同一报告内的**多轮 AI 追问**（`messages` 解析历史 + 当前追问，沿用原报告证据）与**模型偏好**（`model`，只重排 agent 已配置候选，失败仍回退其余候选）；渲染「本次证据与上下文」折叠面板（盘面事实 / 两师摘要 / 古籍片段 / 上下文与上下文预算条）；支持选中回答文字引用追问（Markdown 引用块）、浏览器中文语音输入与中文语音朗读、每条回答「有用/需要改进」反馈、同一追问多次重新会诊的历史版本切换（branch picker，前后切换并持久化，导出按当前选中版本）、客户端导出 Markdown/JSON（可选含工具参数/证据，不导出隐藏推理）；**v1.10.0** 增加流式期间追问排队（最多 3 条、逐条取消/清空、当前轮完成自动顺序发送，复用自有项目 Badseed 排队设计）与只读会诊快照分享（显式确认 + 有效期 + 可选证据 + 二次确认撤销，独立随机令牌、加密脱敏快照、`/consult/s/:token` 只读页，无输入/无写入/noindex/no-store）。
+7. **自动 AI 流式会诊（v2.0.0）**：报告页进入后经 `useChat` + `DefaultChatTransport` 调用 `/api/consult/ui` → `apps/agent` 返回标准 AI SDK v7 UIMessage Stream SSE：`text-start/text-delta/text-end`、`tool-input-available/tool-output-available/tool-output-error` 与 `data-consult-status/thinking/meta/reset/done/error` parts，`keepAliveMs=15000` 心跳保活；完整读取问题（≤4000 字）、最多 3 条追问上下文（≤4000 字）与盘面/古籍片段，由 Mastra Agent 内部思考并最多调用 3 次只读工具，原始推理文本绝不发往前端，只上报隐藏字数；前端按 parts 渲染「隐藏思考块（自动展开/收起 + 耗时）」「工具复核卡（状态徽章 + 传入参数 + 结果摘要/古籍原文）」「Markdown 正文」与「停止生成 / 复制 / 重新会诊」操作条；主模型失败用非 transient `data-consult-reset` part 切分旧 parts 后回退备用模型；`sessionStorage` 缓存 UIMessage 数组（v2）；旧 `/api/consult/stream`（NDJSON）保留兼容；支持同一报告内的**多轮 AI 追问**（`messages` 解析历史 + 当前追问，沿用原报告证据）与**模型偏好**（`model`，只重排 agent 已配置候选，失败仍回退其余候选）；渲染「本次证据与上下文」折叠面板（盘面事实 / 两师摘要 / 古籍片段 / 上下文与上下文预算条）；支持选中回答文字引用追问（Markdown 引用块）、浏览器中文语音输入与中文语音朗读、每条回答「有用/需要改进」反馈、同一追问多次重新会诊的历史版本切换（branch picker，前后切换并持久化，导出按当前选中版本）、客户端导出 Markdown/JSON（可选含工具参数/证据，不导出隐藏推理）；**v1.10.0** 增加流式期间追问排队（最多 3 条、逐条取消/清空、当前轮完成自动顺序发送，复用自有项目 Badseed 排队设计）与只读会诊快照分享（显式确认 + 有效期 + 可选证据 + 二次确认撤销，独立随机令牌、加密脱敏快照、`/consult/s/:token` 只读页，无输入/无写入/noindex/no-store）。
 
 ---
 
@@ -111,7 +111,9 @@ augur/
 - `src/workflow.ts`：`prepare-consult`（安全网关、选两师、检索古籍）→ `compose-blind-match`（确定性两师回答）→ `advisor-note`（可选模型补充，失败回退本地）；
 - `src/evals.ts` / `src/eval.ts`：离线评测 7 例（`npm run eval -w @augur/agent`）。
 
-HTTP：`GET /health`（版本、模式、模型候选、工具、步数）、`GET /api/harness/metrics`、`POST /api/consult`（旧非流式补充，安全阻断 422 `SAFETY_BLOCK`）、`POST /api/consult/stream`（旧 NDJSON 流式接口，保留兼容）、`POST /api/consult/ui`（v1.9.1 标准 AI SDK UIMessage Stream，`text/event-stream` + `x-vercel-ai-ui-message-stream: v1` + `keepAliveMs: 15000`）。`src/stream.ts` 负责准备上下文、模板指令（450–900 字四段 Markdown）、隐藏推理、工具 input/output 摘要、主备回退与本地规则整理；`src/ui-stream.ts` 只做 NDJSON → AI SDK parts 协议翻译；Web 端 `/api/consult/ui` 仅在配置 `AUGUR_AGENT_URL` 时转发并透传 SSE 头（支持 `messages` 多轮追问）。AI 会诊对话、反馈与历史回答版本（`{messages, feedback, branches}`，反馈最多 80 条 up/down；branches 每组最多 8 版、最多 16 组，加密前上限 450KB）通过 `GET/PUT /api/readings/:id/ai-consult` 加密保存到 SQLite `ai_consults` 表（仅本人账号/当前访客可读写，删除报告级联删除、账号注销清理并计入导出），跨标签页恢复；`GET /api/consult/models` 只读代理 agent `/health` 的模型候选（agent 不可用返回空列表，页面隐藏模型选择器）；Agent 不可用不影响主问事流程。运营后台通过 `/api/admin/agent-harness` 读取观测。**v1.10.0 分享**：`GET/POST/DELETE /api/readings/:id/ai-consult/share`（仅本人账号/当前访客；POST body `{ttlHours, includeEvidence, confirm:true}`，一报告一快照自动替换）与公开 `GET /api/consult/shares/:id`（无账号信息、无出生日期、`private, no-store` + `x-robots-tag: noindex, nofollow, noarchive`）；快照存 `ai_consult_shares`（加密 payload，报告级联删除、账号注销清理并计入导出元数据），公开页 `/consult/s/:token` 渲染问答正文、引用、工具名/状态与可选证据，不展示输入框或任何写操作。
+**v2.0.0 增补**：`src/prompts.ts`（Prompt v1/v2、`AUGUR_CONSULT_PROMPT_VERSION` 固定、`AUGUR_CONSULT_PROMPT_AB=0..100` 稳定分流、防 Prompt Injection 第 6 条）；`src/context-budget.ts`（>8 条或 >9000 字历史压缩，预留最近 3 条与摘要 ≤1200 字）；`src/model-health.ts`（失败冷却 60s、`modelStates`、偏好强制重试）；`src/mastra-channel.ts`（`@mastra/ai-sdk@1.12.4` `handleChatStream v7` 可切换通道，失败回退 adapter）；`/health` 增 `protocol/modelHealth/promptVersions/defaultPromptVersion`；`/api/consult/ui` 支持 `rewriteMode/rewriteSource/attachments` 与 `?protocol=mastra`。
+
+HTTP：`GET /health`（版本、模式、模型候选、工具、步数、协议、模型健康、Prompt 版本）、`GET /api/harness/metrics`、`POST /api/consult`（旧非流式补充，安全阻断 422 `SAFETY_BLOCK`）、`POST /api/consult/stream`（旧 NDJSON 流式接口，保留兼容）、`POST /api/consult/ui`（v1.9.1 标准 AI SDK UIMessage Stream，`text/event-stream` + `x-vercel-ai-ui-message-stream: v1` + `keepAliveMs: 15000`）。`src/stream.ts` 负责准备上下文、模板指令（450–900 字四段 Markdown）、隐藏推理、工具 input/output 摘要、主备回退与本地规则整理；`src/ui-stream.ts` 只做 NDJSON → AI SDK parts 协议翻译；Web 端 `/api/consult/ui` 仅在配置 `AUGUR_AGENT_URL` 时转发并透传 SSE 头（支持 `messages` 多轮追问）。AI 会诊对话、反馈与历史回答版本（`{messages, feedback, branches}`，反馈最多 80 条 up/down；branches 每组最多 8 版、最多 16 组，加密前上限 450KB）通过 `GET/PUT /api/readings/:id/ai-consult` 加密保存到 SQLite `ai_consults` 表（仅本人账号/当前访客可读写，删除报告级联删除、账号注销清理并计入导出），跨标签页恢复；`GET /api/consult/models` 只读代理 agent `/health` 的模型候选（agent 不可用返回空列表，页面隐藏模型选择器）；Agent 不可用不影响主问事流程。运营后台通过 `/api/admin/agent-harness` 读取观测。**v1.10.0 分享**：`GET/POST/DELETE /api/readings/:id/ai-consult/share`（仅本人账号/当前访客；POST body `{ttlHours, includeEvidence, confirm:true}`，一报告一快照自动替换）与公开 `GET /api/consult/shares/:id`（无账号信息、无出生日期、`private, no-store` + `x-robots-tag: noindex, nofollow, noarchive`）；快照存 `ai_consult_shares`（加密 payload，报告级联删除、账号注销清理并计入导出元数据），公开页 `/consult/s/:token` 渲染问答正文、引用、工具名/状态与可选证据，不展示输入框或任何写操作。
 
 当前实现是**确定性两师会诊 + 一个 Mastra Agent 补充**；多 Agent 并行辩论、跨进程持久化指标、计费与额度系统不在范围内，文档不把它们写成已有能力。
 
@@ -143,7 +145,7 @@ HTTP：`GET /health`（版本、模式、模型候选、工具、步数）、`GE
 ```bash
 npm run typecheck        # core / shared / db / agent / web 全部类型检查
 npm run check:boundaries # 客户端越权、机器人渠道、密钥、安全网关、版本号与文档版本一致性
-npm run test             # core 221 + web 131 + agent 46 = 398 条单测
+npm run test             # core 221 + web 144 + agent 60 = 425 条单测
 npm run check:content    # 文章字数、结构、引用与禁用词门禁
 npm run build            # 构建 Web 与 Agent
 npm run check            # 以上全部串行执行，CI 必需检查
@@ -162,3 +164,13 @@ CI 为 `.github/workflows/ci.yml`，必需检查名 `Type check & build`；`main
 - **发布流程**：GitHub PR + CI → squash 合并 → cherry-pick 同步 Gitee/GitCode `main` → 通过 OpsHub SSH 隧道登录腾讯云源站，在 `/opt/augur/app` 执行 `git fetch gitee main && git reset --hard FETCH_HEAD && npm ci --no-audit --no-fund && npm run build && sudo -n systemctl restart augur-web augur-agent`，后台执行并轮询日志；完成后清理远程临时脚本与日志。
 - **部署后验收**：`npm run smoke` 指向线上；确认源站与线上 `/api/health`、Agent `/health` 版本均为当前版本；必要时用浏览器复验首页 3D、文章 Markdown 渲染、404 与移动端无横向溢出。
 - **回滚**：保留上一版可用构建与 SQLite 备份；数据库迁移仅使用幂等 DDL，回滚只需 `git reset --hard <上一提交>` 后重新构建并重启两项服务。
+---
+
+## 11. v2.0.0 AI 会诊全计划收口（2026-12-30）
+
+- **Web 服务端新增**：`server/utils/consult-guard.ts`（滑动窗口限流 6 次/10s → 429 `RATE_LIMITED` + Retry-After；幂等活跃+2.5s 窗口 → 409 `DUPLICATE_REQUEST`）；`server/utils/ai-consult-admin.ts`（脱敏摘要：日期/时间替换为已隐去、问题 42 字/回答 160 字截断；`GET /api/admin/ai-consult` 聚合统计与反馈队列、`POST /api/admin/ai-consult/review` 标记已看/待复盘）；`DELETE /api/readings/:id/ai-consult`（清理加密记录、快照与反馈复盘）；`/api/consult/ui` 透传 `?protocol` 与 `x-augur-consult-protocol`；`/api/consult/models` 返回 `modelStates/protocol`。
+- **数据表**：新增 `ai_feedback_reviews`（id=md5(readingId:messageId) 主键、readingId 外键级联、messageId、status=pending|reviewed、reviewedAt、reviewedBy、索引）；幂等 DDL 在 `packages/db/src/client.ts`；账号导出/注销清理同步；`ai_consult_shares` 快照携带 summary 标签、promptVersion/rewriteMode 元信息。
+- **前端能力**：会话内查找（CSS Highlight API、N/M、Enter/Shift+Enter/Esc）、长回答大纲（≥600 字或 ≥2 标题）、四种快捷改写（分支版本）、证据/工具/历史引用与来源标签、TXT/MD 附件（≤20KB×2）、确定性摘要与主题标签、多标签 `BroadcastChannel` 同步（450ms 防回环）、8 秒撤销、断线恢复与失败回滚、可打印 HTML 与全版本导出、`/me` AI 会诊摘要与清空、`/admin` 观测面板、`/about#ai-consult-help` 帮助说明、移动快捷条。
+- **性能**：`renderArticleMarkdownCached`（LRU 120）、历史轮 `v-memo`、导出/分享弹窗 `defineAsyncComponent`、流式期间搜索暂缓；当前构建首屏客户端 11.66MB（gzip 8.93MB），Nitro 29.22MB，Agent 18.1MB。
+- **质量脚本**：`npm run eval:consult`（`scripts/ai-consult-eval.mjs`，G01–G20 黄金问题，本地 20/20）；`node scripts/e2e-ai-consult.mjs --base ... --screenshots ...`（15 项 Playwright 场景，按需加载不入生产依赖）；本地后台/清空额外验收 14/14。
+- **验收数据**：`npm run check` 425 tests（core 221 / web 144 / agent 60）；安全审计、依赖评估（M4-07）与可恢复流结论见 `docs/AI-CONSULT-AUDIT.md` 第 7 节；本地/线上验收记录见 `docs/QUALITY-AUDIT.md` 第 24 节。

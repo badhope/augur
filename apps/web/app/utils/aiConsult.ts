@@ -52,22 +52,24 @@ export function normalizeConsultQuote(raw: string, maxChars = 300): string {
   return text
 }
 
-export function formatConsultQuoteBlock(quote: string): string {
-  return quote
+export function formatConsultQuoteBlock(quote: string, source = ''): string {
+  const block = quote
     .split('\n')
     .map((line) => (line.trim() ? `> ${line.trim()}` : '>'))
     .join('\n')
+  const label = normalizeConsultQuote(source, 40).replace(/\n/g, ' ')
+  return label ? `> 【来源：${label}】\n${block}` : block
 }
 
 /**
  * 把选中的会诊原文以 Markdown 引用块追加到追问输入框。
  * 超过 1000 字上限时自动缩短引用；仍放不下返回 null（由页面提示用户精简）。
  */
-export function appendConsultQuote(current: string, rawQuote: string, maxLength = 1000): string | null {
+export function appendConsultQuote(current: string, rawQuote: string, maxLength = 1000, source = ''): string | null {
   const quote = normalizeConsultQuote(rawQuote)
   if (!quote) return current
   const prefix = current.trim() ? `${current.replace(/\s+$/g, '')}\n\n` : ''
-  const build = (text: string) => `${prefix}${formatConsultQuoteBlock(text)}`
+  const build = (text: string) => `${prefix}${formatConsultQuoteBlock(text, source)}`
   let candidate = build(quote)
   if (candidate.length <= maxLength) return candidate
   let shortened = quote

@@ -12,6 +12,9 @@ import { listConsultToolIds } from './tools.ts'
 import { getHarnessMetrics } from './metrics.ts'
 import { createConsultStream } from './stream.ts'
 import { createConsultUiResponse, extractConsultFollowUp } from './ui-stream.ts'
+import { getModelHealthSnapshot } from './model-health.ts'
+import { createMastraConsultUiResponse, resolveConsultProtocol } from './mastra-channel.ts'
+import { PROMPT_VERSIONS, DEFAULT_PROMPT_VERSION } from './prompts.ts'
 
 export const app = new Hono()
 
@@ -21,7 +24,7 @@ app.get('/health', (c) => {
   return c.json({
     ok: true,
     service: 'augur-agent',
-    version: '1.10.0',
+    version: '2.0.0',
     mode: ready ? 'mastra' : 'local',
     model: ready ? agentModelId : null,
     models,
@@ -29,6 +32,10 @@ app.get('/health', (c) => {
     tools: listConsultToolIds(),
     maxSteps: resolveAgentMaxSteps(),
     baseUrlConfigured: Boolean(resolveAgentBaseUrl()),
+    protocol: resolveConsultProtocol(process.env),
+    modelHealth: getModelHealthSnapshot(models),
+    promptVersions: [...PROMPT_VERSIONS],
+    defaultPromptVersion: DEFAULT_PROMPT_VERSION,
     timestamp: Date.now(),
   })
 })
@@ -38,10 +45,12 @@ app.get('/api/harness/metrics', (c) => {
     ok: true,
     data: {
       service: 'augur-agent',
-      version: '1.10.0',
+      version: '2.0.0',
       modelPlan: getAdvisorModelIds(),
       tools: listConsultToolIds(),
       maxSteps: resolveAgentMaxSteps(),
+      protocol: resolveConsultProtocol(process.env),
+      modelHealth: getModelHealthSnapshot(getAdvisorModelIds()),
       ...getHarnessMetrics(),
     },
   })
@@ -198,11 +207,19 @@ app.post('/api/consult/ui', async (c) => {
     ...(typeof askedAt === 'number' ? { askedAt } : {}),
   }
   const preferredModel = typeof parsed.data.model === 'string' ? parsed.data.model.trim() : ''
-  return createConsultUiResponse(input, {
+  const rewriteMode = parsed.data.rewriteMode
+  const rewriteSource = typeof parsed.data.rewriteSource === 'string' ? parsed.data.rewriteSource : ''
+  const options = {
     signal: c.req.raw.signal,
     ...(followUp ? { followUp } : {}),
     ...(preferredModel ? { preferredModel } : {}),
-  })
+    ...(rewriteMode ? { rewriteMode, rewriteSource } : {}),
+  }
+  const protocol = resolveConsultProtocol(process.env, c.req.query('protocol'))
+  if (protocol === 'mastra') {
+    return createMastraConsultUiResponse(input, options)
+  }
+  return createConsultUiResponse(input, options)
 })
 
 app.notFound((c) => c.json({ ok: false, code: 'NOT_FOUND', message: '接口不存在' }, 404))

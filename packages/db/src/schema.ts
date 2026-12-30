@@ -174,6 +174,25 @@ export const aiConsultShares = sqliteTable(
   ],
 )
 
+/** 管理员对「需要改进」反馈的脱敏复盘状态（M5-03）：只记 readingId + assistant messageId + 状态，不存正文 */
+export const aiFeedbackReviews = sqliteTable(
+  'ai_feedback_reviews',
+  {
+    id: text('id').primaryKey(),
+    readingId: text('reading_id')
+      .notNull()
+      .references(() => readings.id, { onDelete: 'cascade' }),
+    messageId: text('message_id').notNull(),
+    status: text('status', { enum: ['pending', 'reviewed'] }).notNull().default('pending'),
+    reviewedAt: integer('reviewed_at', { mode: 'timestamp_ms' }),
+    reviewedBy: text('reviewed_by').references(() => user.id, { onDelete: 'set null' }),
+  },
+  (table) => [
+    index('ai_feedback_reviews_status_idx').on(table.status, table.readingId),
+    index('ai_feedback_reviews_reading_idx').on(table.readingId),
+  ],
+)
+
 /** 应验簿：从报告中抽出的带截止日期断言，到期由用户自行回填 */
 export const claims = sqliteTable(
   'claims',
@@ -336,6 +355,7 @@ export const schema = {
   readingShares,
   readingFollowups,
   aiConsultShares,
+  aiFeedbackReviews,
   claims,
   votes,
   savedCharts,
