@@ -370,4 +370,4 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
   - `/masters` 六师介绍 6 张卡、无「规划中/尚未开放」；`/api/graph` 为 39 节点 / 94 条关系（14 词条 / 12 古籍 / 6 师 / 7 文章），`/graph?node=master:qimen` 侧栏展示云台先生与 3 个概念 + 1 部典籍，全站无「三派先生」残留；移动端无横向溢出。
   - `/divine` 六师文案与无生辰/有生辰问事流程正常；报告页 `ReportFacts` 显示奇门九宫、六壬四课三传与相法七类信号事实卡，移动端无横向溢出。
 - **遗留修复**：`useDialogFocusTrap` 在 `v-if` 卸载/立即关闭时延迟到 DOM 补丁后归还焦点且确认元素仍在文档；第 27 节未实际拍摄的线上截图记录已改为如实说明。
-- **线上验收**：待 v2.2.0 部署后补记。
+- **线上验收（v2.2.0 部署后，`https://augur.badhope.top`）**：`/api/health`=2.2.0，`npm run smoke` **11/11**；线上 Playwright（`ignoreHTTPSErrors`）通过：奇门指定 `2024-01-15 10:00` 显示「阳遁8局」与九宫（截图 `online-v220-qimen.png`）、大六壬四课 4 张三传 3 张（`online-v220-liuren.png`）、相法七卡且动作含「正在投简历」约束含「只够三个月」（`online-v220-xiangfa.png`）、六师榜 6 张卡（`online-v220-masters.png`）、`/api/graph` 39 节点 / 94 关系且 `?node=master:qimen` 侧栏云台先生（`online-v220-graph.png`）、真实问事报告盘面速览出紫微+奇门事实卡（`online-v220-reading-facts.png`）、移动端 390px 奇门/六师榜无横向溢出（`online-v220-mobile-qimen.png`、`online-v220-mobile-masters.png`）、0 pageerror / 0 console error。截图在 `Augur全计划验收/online-v220/`，不入库。
