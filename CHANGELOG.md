@@ -16,6 +16,7 @@
 - **K4 长期背景速记（吸收自 Badseed `Memory.tsx` 与 StudyFlow 长期记忆思路）**：`sanitizeConsultContextNotes` / `buildConsultContextNotesText`（最多 8 条、每条 ≤500 字、去重、启用开关、总长 1600 字截断）；追问区「背景」按钮展开本机管理面板（仅存浏览器 localStorage，可勾选启用/删除，提示勿写敏感隐私）；启用条目拼入每次会诊 `context` 并展示在证据面板/导出中，**不写服务端、不进入公开快照**。
 - **测试/验收**：`npm run check` 通过 **433 tests（core 221 / web 151 / agent 61）** + typecheck + 边界/内容门禁 + build；新增 agent `getModelRuntimeSummary` 测试 1 例，web `consult-v2.test.ts` 新增 K1 标签、K2 SSE/请求/错误解析 3 例、K3 草稿键 1 例、K4 洗清/拼接 2 例；本地生产构建 Playwright 验收 **22/22 通过**（背景速记保存/进入请求 context 与证据面板、草稿 sessionStorage 写入/刷新恢复/清空移除、mock 双模型并发流式并排、实际模型/耗时/Prompt/工具展示、请求模型与 messageId 唯一、复制、单侧错误隔离、不改变当前会诊、Esc 关闭、390px 单列无溢出、0 console/page error；截图 `local-v210-context-notes.png`、`local-v210-compare.png`、`local-v210-compare-mobile.png`，不入库）。
 - **未吸收与边界**：Badseed 实时语音通话/工作区产物/自定义助手角色/多会话管理、StudyFlow 教师 AI 动作写操作、Astra 价格/计费/渠道探活、参考仓工具审批/生成式 UI/多 Agent 网络路由均属当前产品边界外，已记录在计划书第 7 节，不是遗漏。
+- **线上真实模型验收（v2.1.0 部署后补记）**：`npm run smoke` 11/11；线上 Playwright 验收 14/14 通过：真实问事自动回退备用模型后 `/api/consult/models` 返回实测统计（agnes 25.0s 失败冷却 / glm 12.8s 成功 100%），模型下拉显示冷却与实测标签；长期背景速记进入线上真实追问 `context` 与证据面板；草稿刷新恢复；双模型对照真实并发完成（agnes 13.5s/1074 字 vs glm 20.4s/758 字，Prompt v1，不改变当前会诊），0 console/page error；截图 `online-v210-ai-header.png`、`online-v210-context-notes.png`、`online-v210-compare.png`（验收目录，不入库）。
 
 ## v2.0.1 · 线上真实模型验收补记与证据面板/移动端视觉补丁（2026-12-30）
 
