@@ -36,9 +36,22 @@ export const ReadingCreateSchema = z.object({
 export type ReadingCreateInput = z.infer<typeof ReadingCreateSchema>
 
 /** AI 流式会诊：在问事基础上可附带补充上下文（追问、背景说明等），完整送入模型 */
+export const ConsultAttachmentSchema = z.object({
+  name: z.string().trim().min(1, '附件名不能为空').max(120, '附件名过长'),
+  text: z.string().max(20_000, '单个附件请控制在 20KB 以内'),
+})
+
 export const ConsultStreamSchema = ReadingCreateSchema.extend({
   context: z.string().trim().max(4000, '补充上下文请控制在 4000 字以内').optional(),
   askedAt: z.number().int().positive().optional(),
+  /** TXT/MD 纯文本附件（≤20KB/个、最多 2 个，总计 ≤20KB） */
+  attachments: z
+    .array(ConsultAttachmentSchema)
+    .max(2)
+    .refine((items) => items.reduce((sum, item) => sum + item.text.length, 0) <= 20_000, {
+      message: '附件总大小请控制在 20KB 以内',
+    })
+    .optional(),
 })
 
 export type ConsultStreamInput = z.infer<typeof ConsultStreamSchema>
@@ -60,6 +73,9 @@ export const ConsultUiRequestSchema = ConsultStreamSchema.extend({
   id: z.string().max(160).optional(),
   /** 用户偏好的模型（仅允许 agent 已配置的候选；未知值忽略并保持主备回退） */
   model: z.string().trim().max(120).optional(),
+  /** 受控改写预设（M2-03）：基于上一版回答生成新版本，不覆盖原回答 */
+  rewriteMode: z.enum(['concise', 'expand', 'actions', 'verify']).optional(),
+  rewriteSource: z.string().max(12_000).optional(),
 })
 export type ConsultUiRequestInput = z.infer<typeof ConsultUiRequestSchema>
 
@@ -82,6 +98,14 @@ export const ReadingAiConsultSaveSchema = z.object({
   branches: ConsultBranchMapSchema.optional(),
 })
 export type ReadingAiConsultSaveInput = z.infer<typeof ReadingAiConsultSaveSchema>
+
+/** 管理员反馈复盘标记（M5-03）：只更新脱敏复盘状态，不读取/不保存正文 */
+export const AiFeedbackReviewUpdateSchema = z.object({
+  readingId: z.string().min(4).max(120),
+  messageId: z.string().min(1).max(160),
+  status: z.enum(['pending', 'reviewed']).default('reviewed'),
+})
+export type AiFeedbackReviewUpdateInput = z.infer<typeof AiFeedbackReviewUpdateSchema>
 
 /** 只读会诊快照分享：有效期选项（小时，0=永久）与显式确认 */
 export const AI_CONSULT_SHARE_TTL_HOURS = [24, 168, 720, 0] as const
@@ -220,3 +244,48 @@ export const FollowUpCreateSchema = z.object({
 /* 知识库词条与分类：前端可直接用于筛选，服务端用于 sitemap 与测试 */
 export * from './knowledge'
 export * from './graph'
+
+
+/** 确定性 AI 会诊摘要（M2-06）：≤18 字标题 + 2–4 个主题标签，不调用模型 */
+export interface ConsultSummary {
+  title: string
+  tags: string[]
+}
+
+const CONSULT_DOMAIN_TAG: Record<string, string> = {
+  career: '事业',
+  love: '感情',
+  study: '学业',
+  health: '身心',
+  wealth: '钱财',
+  family: '家庭',
+  general: '综合',
+}
+
+const CONSULT_KEYWORD_TAGS: Array<{ pattern: RegExp; tag: string }> = [
+  { pattern: /换工作|跳槽|离职|岗位|晋升|工作|offer/i, tag: '工作' },
+  { pattern: /搬家|城市|异地|迁居|居住/, tag: '迁居' },
+  { pattern: /家里|家人|父母|孩子|家庭/, tag: '家庭' },
+  { pattern: /考试|备考|学业|毕业|论文|升学/, tag: '学业' },
+  { pattern: /钱|收入|投资|预算|财务|薪/, tag: '财务' },
+  { pattern: /感情|关系|沟通|婚姻|恋爱/, tag: '关系' },
+  { pattern: /三个月|半年|今年|明年|时间|期限/, tag: '时机' },
+  { pattern: /选择|要不要|该不该|纠结|决定/, tag: '抉择' },
+]
+
+export function buildConsultSummary(question: string, answerTexts: string[] = [], domain?: string): ConsultSummary {
+  const clean = String(question ?? '').replace(/\s+/g, ' ').trim()
+  const title = clean.length > 18 ? `${clean.slice(0, 18).trimEnd()}…` : clean || 'AI 会诊'
+  const source = `${clean}\n${answerTexts.join('\n').slice(0, 3000)}`
+  const tags: string[] = []
+  const push = (tag: string) => {
+    if (tag && !tags.includes(tag) && tags.length < 4) tags.push(tag)
+  }
+  if (domain && CONSULT_DOMAIN_TAG[domain]) push(CONSULT_DOMAIN_TAG[domain])
+  for (const item of CONSULT_KEYWORD_TAGS) {
+    if (item.pattern.test(source)) push(item.tag)
+    if (tags.length >= 4) break
+  }
+  if (tags.length < 2) push('会诊')
+  return { title, tags: tags.slice(0, 4) }
+}

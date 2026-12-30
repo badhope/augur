@@ -149,11 +149,30 @@ const flow = [
       </div>
     </section>
 
+    <section id="ai-consult-help" class="section-tight" style="padding-top: 0; scroll-margin-top: 96px">
+      <div class="card card-pad">
+        <p class="eyebrow">AI 会诊说明与隐私</p>
+        <h2 style="font-family: var(--font-serif); font-size: 24px; letter-spacing: 0.05em; margin: 6px 0 12px">第三位会诊者如何工作，以及你的对话放在哪里</h2>
+        <div class="about-ai-help">
+          <p><strong>会诊依据：</strong>先由确定性内核排盘、生成两师会诊与古籍检索，再把完整问题、补充上下文、附件纯文本与证据预算送入已配置的会诊模型；模型只读工具复核盘面与古籍，不修改盘面事实，也不替代两师报告。</p>
+          <p><strong>不是专业意见：</strong>AI 会诊只供传统文化研究与个人反思，不构成医疗、法律、投资或人身安全结论；涉及现实风险请优先寻求相应专业人员与身边支持。</p>
+          <p><strong>隐藏推理：</strong>模型内部思考过程不发送到浏览器、不写入缓存与导出；页面只展示思考状态、耗时、隐藏字数与可核对结论及工具步骤。</p>
+          <p><strong>反馈、导出与分享：</strong>全部问答、反馈与历史版本默认仅本人账号/当前访客可见并加密保存；导出文件由浏览器本地生成；只读快照必须显式勾选确认后才会生成随机链接，默认不含出生日期、反馈、历史版本与账号信息，可随时撤销。</p>
+          <p><strong>语音与附件：</strong>语音输入/朗读使用浏览器自带能力，不上传音频到 Augur 服务器；TXT/MD 附件只提取纯文本，最多 2 个、单个不超过 20KB，随本轮请求送入模型并计入证据预算，不进入公开快照。</p>
+          <p><strong>删除方式：</strong>在个人中心可导出完整账号数据或注销账号；在「我的」问事列表中也可单独清空某份报告的 AI 会诊记录（同时撤销该报告的只读快照），两师正文不受影响。</p>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px">
+          <NuxtLink to="/me" class="btn btn-outline btn-sm">管理我的 AI 会诊记录 →</NuxtLink>
+          <NuxtLink to="/divine" class="btn btn-ghost btn-sm">去问一件事</NuxtLink>
+        </div>
+      </div>
+    </section>
+
     <section class="section-tight" style="padding-top: 0; padding-bottom: 64px">
       <div class="card card-pad" style="display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap">
         <div>
           <h3 style="font-family: var(--font-serif); font-size: 22px; letter-spacing: 0.04em">从读一本书，或者问一件具体的事开始</h3>
-          <p class="form-hint" style="margin-top: 4px">当前为 Augur v1.10.0 正式版，核心功能免费，不设付费排序。</p>
+          <p class="form-hint" style="margin-top: 4px">当前为 Augur v2.0.0 正式版，核心功能免费，不设付费排序。</p>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap">
           <NuxtLink to="/divine" class="btn btn-primary">开始问事 →</NuxtLink>

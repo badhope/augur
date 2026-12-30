@@ -1,5 +1,7 @@
+import escapeHtmlLib from 'escape-html'
 import { notesDateParts } from './notesExport'
 import { extractQuotedFollowup } from './aiConsult'
+import { renderArticleMarkdown } from './markdown'
 
 export const AI_CONSULT_EXPORT_SCHEMA = 'augur.ai-consult.export.v1'
 
@@ -31,11 +33,22 @@ export interface ConsultExportMessage {
   feedback?: 'up' | 'down' | null
 }
 
+export interface ConsultExportBranchVersion {
+  /** 该版本对应的用户问题（截断展示） */
+  question: string
+  /** 第 N 版等标签 */
+  label: string
+  message: ConsultExportMessage
+}
+
 export interface ConsultExportOptions {
   question: string
   feedback?: Record<string, 'up' | 'down'>
   exportedAt?: Date | string | number
   includeDetails?: boolean
+  /** 导出全部历史版本（M3-02） */
+  includeAllVersions?: boolean
+  branches?: ConsultExportBranchVersion[]
 }
 
 function feedbackLabel(value?: 'up' | 'down' | null): string {
@@ -150,6 +163,21 @@ export function buildAiConsultExportMarkdown(messages: ConsultExportMessage[], o
       if (evLines.length) lines.push('### 本次证据与上下文', '', ...evLines, '')
     }
   })
+
+  if (options.includeAllVersions && options.branches?.length) {
+    lines.push('---', '', '## 其他历史版本', '')
+    for (const branch of options.branches) {
+      lines.push(`### ${branch.label} · ${branch.question.slice(0, 40)}`, '')
+      const meta = branch.message.meta ?? null
+      const metaBits: string[] = []
+      const model = modelLabel(meta)
+      if (model) metaBits.push(model)
+      if (typeof meta?.durationMs === 'number' && meta.durationMs > 0) metaBits.push(`用时 ${(meta.durationMs / 1000).toFixed(1)}s`)
+      if (metaBits.length) lines.push(`> ${metaBits.join(' · ')}`, '')
+      lines.push(branch.message.text.trim() || '（无正文）', '')
+    }
+  }
+
   return `${lines.join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n`
 }
 
@@ -164,6 +192,7 @@ export function buildAiConsultExportJson(messages: ConsultExportMessage[], optio
     exportedAtIso: exportedAt instanceof Date ? exportedAt.toISOString() : new Date(exportedAt).toISOString(),
     question: options.question.trim(),
     includeDetails,
+    includeAllVersions: Boolean(options.includeAllVersions && options.branches?.length),
     feedback: options.feedback ?? {},
     messages: messages.map((message) => {
       const base: Record<string, unknown> = { role: message.role, text: message.text }
@@ -175,10 +204,64 @@ export function buildAiConsultExportJson(messages: ConsultExportMessage[], optio
       }
       return base
     }),
+    ...(options.includeAllVersions && options.branches?.length
+      ? {
+          branches: options.branches.map((branch) => ({
+            question: branch.question,
+            label: branch.label,
+            message: {
+              role: 'assistant' as const,
+              text: branch.message.text,
+              ...(includeDetails && branch.message.meta ? { meta: branch.message.meta } : {}),
+              ...(includeDetails && branch.message.evidence ? { evidence: branch.message.evidence } : {}),
+            },
+          })),
+        }
+      : {}),
   }
   return `${JSON.stringify(payload, null, 2)}\n`
 }
 
-export function aiConsultExportFilename(ext: 'md' | 'json', exportedAt: Date | string | number = new Date()): string {
+/** 导出可打印 HTML（M3-02）：复用安全 Markdown 渲染，无脚本，独立打印样式，可直接打印/另存 PDF */
+export function buildAiConsultExportHtml(markdown: string, title = 'Augur AI 会诊记录'): string {
+  const body = renderArticleMarkdown(String(markdown ?? ''))
+  const safeTitle = escapeHtmlLib(String(title || 'Augur AI 会诊记录').slice(0, 120))
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${safeTitle}</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm; }
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 20px 48px; background: #f4efe4; color: #1f2420; font-family: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif; font-size: 15px; line-height: 1.85; }
+  .export-doc { max-width: 820px; margin: 0 auto; padding: 38px 44px 46px; background: #fffdf8; border: 1px solid #ddd3bf; border-radius: 6px; box-shadow: 0 10px 30px rgba(40, 32, 20, 0.08); }
+  h1 { margin: 0 0 18px; padding-bottom: 12px; border-bottom: 2px solid #a43a2c; font-size: 26px; letter-spacing: 0.04em; }
+  h2 { margin: 28px 0 10px; padding-left: 10px; border-left: 4px solid #2e6a59; font-size: 20px; }
+  h3 { margin: 20px 0 8px; font-size: 16.5px; color: #4a3b26; }
+  p { margin: 0 0 10px; }
+  ul, ol { margin: 0 0 12px; padding-left: 24px; }
+  li { margin: 4px 0; }
+  blockquote { margin: 10px 0 14px; padding: 8px 14px; border-left: 3px solid #aa8547; background: #f7f0e2; color: #514633; }
+  hr { margin: 26px 0; border: 0; border-top: 1px dashed #cfc3ad; }
+  code { padding: 1px 4px; border-radius: 3px; background: #f0e8da; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+  pre { padding: 12px; overflow: auto; border: 1px solid #e2d8c5; border-radius: 6px; background: #f8f3e9; }
+  pre code { padding: 0; background: transparent; }
+  a { color: #245d50; }
+  .export-note { margin-top: 28px; padding-top: 10px; border-top: 1px solid #e4dac8; color: #7b7466; font-size: 12px; }
+  @media print { body { padding: 0; background: #fff; } .export-doc { max-width: none; padding: 0; border: 0; box-shadow: none; } h2, h3 { break-after: avoid; } blockquote, pre, li { break-inside: avoid; } }
+  @media (max-width: 640px) { body { padding: 16px 10px 32px; } .export-doc { padding: 22px 18px 28px; } h1 { font-size: 22px; } }
+</style>
+</head>
+<body>
+<article class="export-doc">${body}<p class="export-note">本文件由 Augur 导出，仅供个人研究与反思，不构成医疗、法律或投资建议。</p></article>
+</body>
+</html>
+`
+}
+
+export function aiConsultExportFilename(ext: 'md' | 'json' | 'html', exportedAt: Date | string | number = new Date()): string {
   return `augur-ai-consult-${notesDateParts(exportedAt).isoDate}.${ext}`
 }

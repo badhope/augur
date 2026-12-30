@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useDialogFocusTrap } from '~/composables/useDialogFocusTrap'
 import { onKeyStroke } from '@vueuse/core'
 import { AnimatePresence, Motion } from 'motion-v'
 import { Check, Clock, Copy, Link2, Share2, ShieldCheck, Trash2, X } from 'lucide-vue-next'
@@ -19,6 +20,12 @@ interface ShareView {
 const props = defineProps<{ open: boolean; readingId: string; question?: string }>()
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 const toast = useAppToast()
+const cardRef = ref<HTMLElement | null>(null)
+function setCard(el: unknown) {
+  const node = (el as { $el?: HTMLElement } | null)?.$el ?? (el as HTMLElement | null)
+  cardRef.value = node ?? null
+}
+useDialogFocusTrap(cardRef, () => props.open)
 
 const loading = ref(false)
 const busy = ref(false)
@@ -98,6 +105,7 @@ watch(
     error.value = ''
     void loadShare()
   },
+  { immediate: true },
 )
 
 async function copyLink() {
@@ -188,6 +196,7 @@ onKeyStroke('Escape', () => {
       >
         <Motion
           class="poster-modal-card ai-share-card"
+          :ref="setCard"
           :initial="{ opacity: 0, y: 20, scale: 0.955 }"
           :animate="{ opacity: 1, y: 0, scale: 1 }"
           :exit="{ opacity: 0, y: 12, scale: 0.97 }"
@@ -198,7 +207,7 @@ onKeyStroke('Escape', () => {
               <strong>分享只读会诊快照</strong>
               <span>显式确认后生成独立随机链接，可随时撤销；默认不含出生日期、反馈、历史版本与账号信息</span>
             </div>
-            <button type="button" class="poster-close" aria-label="关闭分享" @click="close"><X :size="16" /></button>
+            <button type="button" class="poster-close" data-focus-skip aria-label="关闭分享" @click="close"><X :size="16" /></button>
           </header>
 
           <div class="poster-modal-body ai-share-body">

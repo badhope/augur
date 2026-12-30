@@ -124,6 +124,17 @@ CREATE TABLE IF NOT EXISTS "ai_consult_shares" (
 CREATE INDEX IF NOT EXISTS "ai_consult_shares_reading_idx" ON "ai_consult_shares" ("reading_id", "created_at");
 CREATE INDEX IF NOT EXISTS "ai_consult_shares_user_idx" ON "ai_consult_shares" ("user_id", "created_at");
 
+CREATE TABLE IF NOT EXISTS "ai_feedback_reviews" (
+  "id" text PRIMARY KEY NOT NULL,
+  "reading_id" text NOT NULL REFERENCES "readings"("id") ON DELETE cascade,
+  "message_id" text NOT NULL,
+  "status" text DEFAULT 'pending' NOT NULL,
+  "reviewed_at" integer,
+  "reviewed_by" text REFERENCES "user"("id") ON DELETE set null
+);
+CREATE INDEX IF NOT EXISTS "ai_feedback_reviews_status_idx" ON "ai_feedback_reviews" ("status", "reading_id");
+CREATE INDEX IF NOT EXISTS "ai_feedback_reviews_reading_idx" ON "ai_feedback_reviews" ("reading_id");
+
 CREATE TABLE IF NOT EXISTS "claims" (
   "id" text PRIMARY KEY NOT NULL,
   "reading_id" text NOT NULL REFERENCES "readings"("id") ON DELETE cascade,

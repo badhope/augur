@@ -10,6 +10,7 @@ import {
   readingFollowups,
   aiConsults,
   aiConsultShares,
+  aiFeedbackReviews,
   claims,
   votes,
   savedCharts,
@@ -517,6 +518,7 @@ export function deleteAccountData(user: SessionUser): { counts: AccountDataCount
 
     if (ownedIds.length) tx.delete(readingShares).where(inArray(readingShares.readingId, ownedIds)).run()
     if (ownedIds.length) {
+      tx.delete(aiFeedbackReviews).where(inArray(aiFeedbackReviews.readingId, ownedIds)).run()
       tx.delete(aiConsultShares)
         .where(or(eq(aiConsultShares.userId, user.id), inArray(aiConsultShares.readingId, ownedIds)))
         .run()

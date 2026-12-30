@@ -20,6 +20,7 @@ interface SnapshotView {
   question: string
   createdAt: string
   includeEvidence: boolean
+  summary?: { title: string; tags: string[] }
   turns: SnapshotTurn[]
 }
 interface SharePayload {
@@ -85,6 +86,7 @@ function expiryText(value: string | null): string {
         <div class="reading-meta-row">
           <span class="tag tag-red">只读 AI 会诊快照</span>
           <span class="tag">AI 辅助 · 仅供传统文化研究与个人反思</span>
+          <span v-for="tag in snapshot.summary?.tags ?? []" :key="tag" class="tag tag-jade">{{ tag }}</span>
         </div>
         <h1 class="reading-question">{{ snapshot.question }}</h1>
         <div class="reading-submeta">
