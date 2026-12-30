@@ -80,11 +80,38 @@ interface AgentHarnessMetrics {
     string,
     { attempts: number; successes: number; failures: number; timeouts: number; empties: number; avgDurationMs: number }
   >
+  promptVersions?: Record<string, { runs: number; success: number; degraded: number; avgDurationMs: number }>
+  modelHealth?: Array<{ model: string; status: string; cooldownUntil: number | null; failures: number }>
   recent: AgentHarnessRecent[]
   modelPlan?: string[]
   tools?: string[]
   maxSteps?: number
   version?: string
+}
+interface AiConsultAdminPayload {
+  stats: {
+    records: number
+    messages: number
+    turns: number
+    branches: number
+    feedbackUp: number
+    feedbackDown: number
+    totalBytes: number
+    models: Record<string, number>
+    lastUpdatedAt: string | null
+    feedbackReviews: { pending: number; reviewed: number }
+  }
+  feedbackReviews: Array<{
+    readingId: string
+    messageId: string
+    questionExcerpt: string
+    excerpt: string
+    model: string | null
+    feedback: 'down'
+    updatedAt: string
+    status: 'pending' | 'reviewed'
+    reviewedAt: string | null
+  }>
 }
 interface AgentHarnessPayload {
   available: boolean
@@ -95,6 +122,9 @@ interface AgentHarnessPayload {
 const { data: overviewRes, error: overviewError, refresh: refreshOverview } = await useFetch<{ ok: boolean; data: OverviewPayload }>('/api/admin/overview')
 const { data: harnessRes, refresh: refreshHarness } = await useFetch<{ ok: boolean; data: AgentHarnessPayload }>(
   '/api/admin/agent-harness',
+)
+const { data: aiConsultRes, refresh: refreshAiConsult } = await useFetch<{ ok: boolean; data: AiConsultAdminPayload }>(
+  '/api/admin/ai-consult',
 )
 
 const searchInput = ref('')
@@ -111,6 +141,37 @@ const harnessModels = computed(() =>
   Object.entries(harness.value?.models ?? {}).sort((a, b) => b[1].attempts - a[1].attempts),
 )
 const harnessRecent = computed(() => (harness.value?.recent ?? []).slice(0, 5))
+const aiConsultAdmin = computed(() => aiConsultRes.value?.data ?? null)
+const aiConsultPromptVersions = computed(() => Object.entries(harness.value?.promptVersions ?? {}))
+const aiConsultModelHealth = computed(() => harness.value?.modelHealth ?? [])
+const aiReviewBusy = ref('')
+const aiReviewMessage = ref('')
+const aiReviewError = ref('')
+function modelHealthLabel(status: string): string {
+  return status === 'cooldown' ? '冷却中' : status === 'ready' ? '可用' : '尚无记录'
+}
+function aiReviewKey(item: { readingId: string; messageId: string }): string {
+  return `${item.readingId}||${item.messageId}`
+}
+async function markFeedbackReview(item: AiConsultAdminPayload['feedbackReviews'][number], status: 'pending' | 'reviewed') {
+  if (aiReviewBusy.value) return
+  const key = aiReviewKey(item)
+  aiReviewBusy.value = key
+  aiReviewMessage.value = ''
+  aiReviewError.value = ''
+  try {
+    await $fetch('/api/admin/ai-consult/review', {
+      method: 'POST',
+      body: { readingId: item.readingId, messageId: item.messageId, status },
+    })
+    aiReviewMessage.value = status === 'reviewed' ? '已标记为「已看 / 已处理」。' : '已恢复为待复盘。'
+    await refreshAiConsult()
+  } catch (error) {
+    aiReviewError.value = errorMessage(error, '更新复盘状态失败，请稍后再试')
+  } finally {
+    aiReviewBusy.value = ''
+  }
+}
 const attemptStatusLabel: Record<string, string> = { success: '成功', timeout: '超时', error: '异常', empty: '空返回' }
 
 function formatMs(value: number | undefined | null): string {
@@ -391,6 +452,108 @@ async function saveRole(row: AdminUserRow) {
               <p v-else class="form-hint">尚无会诊记录。发出一次问事请求后，这里会出现链路摘要。</p>
             </div>
           </div>
+        </template>
+      </section>
+
+      <!-- AI 会诊观测与反馈复盘（M4-01 / M5-03） -->
+      <section class="card card-pad ai-admin-panel" style="margin-bottom: 26px">
+        <div class="agent-harness-head">
+          <div>
+            <p class="eyebrow">AI 会诊 · 观测与反馈复盘</p>
+            <h2>会诊质量与脱敏复盘</h2>
+            <p class="form-hint">只展示聚合计数与脱敏摘要（问题/回答截断、出生与日期隐去、无用户标识）；隐藏推理与出生信息不进入后台。</p>
+          </div>
+          <div class="agent-harness-actions">
+            <button type="button" class="btn btn-outline btn-sm" @click="refreshAiConsult(); refreshHarness()">刷新会诊观测</button>
+          </div>
+        </div>
+        <template v-if="aiConsultAdmin">
+          <div class="agent-harness-grid ai-admin-grid">
+            <div class="agent-harness-metric">
+              <span>加密会诊记录</span>
+              <strong>{{ aiConsultAdmin.stats.records }}</strong>
+              <small>{{ aiConsultAdmin.stats.messages }} 条消息 · {{ formatNumber(aiConsultAdmin.stats.totalBytes) }} B 加密载荷</small>
+            </div>
+            <div class="agent-harness-metric">
+              <span>有效回答轮次</span>
+              <strong>{{ aiConsultAdmin.stats.turns }}</strong>
+              <small>历史版本 {{ aiConsultAdmin.stats.branches }} 版</small>
+            </div>
+            <div class="agent-harness-metric">
+              <span>反馈分布</span>
+              <strong>{{ aiConsultAdmin.stats.feedbackUp }} / {{ aiConsultAdmin.stats.feedbackDown }}</strong>
+              <small>有用 / 需要改进（待复盘 {{ aiConsultAdmin.stats.feedbackReviews.pending }} · 已处理 {{ aiConsultAdmin.stats.feedbackReviews.reviewed }}）</small>
+            </div>
+            <div class="agent-harness-metric">
+              <span>最近更新</span>
+              <strong>{{ aiConsultAdmin.stats.lastUpdatedAt ? formatDateTime(aiConsultAdmin.stats.lastUpdatedAt) : '—' }}</strong>
+              <small>服务端解密聚合，不返回正文</small>
+            </div>
+            <div class="agent-harness-metric">
+              <span>模型冷却与 Prompt</span>
+              <strong>{{ aiConsultModelHealth.filter((m) => m.status === 'cooldown').length }} 个冷却</strong>
+              <small>
+                <template v-if="aiConsultPromptVersions.length">
+                  {{ aiConsultPromptVersions.map(([v, s]) => `${v}: ${s.runs} 次 / 均 ${formatMs(s.avgDurationMs)}`).join(' · ') }}
+                </template>
+                <template v-else>尚无 Prompt 版本统计</template>
+              </small>
+            </div>
+            <div class="agent-harness-metric">
+              <span>模型使用分布</span>
+              <strong>{{ Object.keys(aiConsultAdmin.stats.models).length }} 个模型</strong>
+              <small>
+                <template v-if="Object.keys(aiConsultAdmin.stats.models).length">
+                  {{ Object.entries(aiConsultAdmin.stats.models).map(([m, n]) => `${m} × ${n}`).join(' · ') }}
+                </template>
+                <template v-else>暂无模型记录</template>
+              </small>
+            </div>
+          </div>
+          <div v-if="aiConsultModelHealth.length" class="ai-admin-health-list">
+            <span
+              v-for="item in aiConsultModelHealth"
+              :key="item.model"
+              class="tag"
+              :class="item.status === 'cooldown' ? 'tag-red' : item.status === 'ready' ? 'tag-jade' : ''"
+            >
+              {{ item.model.split('/').pop() || item.model }} · {{ modelHealthLabel(item.status) }}
+            </span>
+          </div>
+          <div class="ai-admin-feedback-head">
+            <h3 class="agent-harness-subtitle">需要改进的回答 · 复盘队列</h3>
+            <span class="form-hint">共 {{ aiConsultAdmin.feedbackReviews.length }} 条展示（最新在前）</span>
+          </div>
+          <div v-if="aiReviewMessage" class="status-message success" style="margin-bottom: 10px">{{ aiReviewMessage }}</div>
+          <div v-if="aiReviewError" class="status-message error" style="margin-bottom: 10px">{{ aiReviewError }}</div>
+          <div v-if="aiConsultAdmin.feedbackReviews.length" class="ai-admin-feedback-list">
+            <article v-for="item in aiConsultAdmin.feedbackReviews" :key="aiReviewKey(item)" class="ai-admin-feedback-item" :class="{ 'is-reviewed': item.status === 'reviewed' }">
+              <div class="ai-admin-feedback-top">
+                <span class="tag tag-red">需改进</span>
+                <span class="tag" :class="item.status === 'reviewed' ? 'tag-jade' : 'tag-gold'">{{ item.status === 'reviewed' ? '已看 / 已处理' : '待复盘' }}</span>
+                <strong>{{ item.questionExcerpt || '（问题已脱敏）' }}</strong>
+                <small>{{ item.model || '本地规则' }} · {{ formatDateTime(item.updatedAt) }}</small>
+              </div>
+              <p class="ai-admin-feedback-excerpt">{{ item.excerpt || '（回答摘要为空）' }}</p>
+              <div class="ai-admin-feedback-actions">
+                <button
+                  v-if="item.status === 'pending'"
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  :disabled="aiReviewBusy === aiReviewKey(item)"
+                  @click="markFeedbackReview(item, 'reviewed')"
+                >{{ aiReviewBusy === aiReviewKey(item) ? '保存中…' : '标记已看 / 已处理' }}</button>
+                <button
+                  v-else
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  :disabled="aiReviewBusy === aiReviewKey(item)"
+                  @click="markFeedbackReview(item, 'pending')"
+                >恢复待复盘</button>
+              </div>
+            </article>
+          </div>
+          <p v-else class="form-hint">目前没有标记为「需要改进」的回答。用户点踩后会进入此处（仅脱敏摘要）。</p>
         </template>
       </section>
 

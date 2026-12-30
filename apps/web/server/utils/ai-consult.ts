@@ -1,4 +1,4 @@
-import { getDb, aiConsults, eq } from '@augur/db'
+import { getDb, aiConsults, aiConsultShares, aiFeedbackReviews, eq } from '@augur/db'
 import { ReadingAiConsultSaveSchema, type ConsultFeedbackValue } from '@augur/shared'
 import type { H3Event } from 'h3'
 import { decryptJson, encryptJson } from './crypto'
@@ -122,4 +122,23 @@ export async function saveReadingAiConsult(
     branchCount: Object.keys(branches).length,
     updatedAt: now.toISOString(),
   }
+}
+
+
+/** 清空当前报告的 AI 会诊记录（消息/反馈/分支）并撤销其只读快照；仅本人账号/当前访客可操作 */
+export async function deleteReadingAiConsult(
+  event: H3Event,
+  id: string,
+): Promise<{ deleted: boolean; revokedShares: number }> {
+  const { row, user } = await getOwnedReading(event, id)
+  const visitorId = getVisitorId(event)
+  if (!canShareReading(row, user, visitorId)) {
+    apiFail(403, 'READING_READONLY', '这份报告只读，不能清空 AI 会诊记录')
+  }
+  const db = getDb()
+  const existing = db.select({ readingId: aiConsults.readingId }).from(aiConsults).where(eq(aiConsults.readingId, row.id)).get()
+  if (existing) db.delete(aiConsults).where(eq(aiConsults.readingId, row.id)).run()
+  const shareResult = db.delete(aiConsultShares).where(eq(aiConsultShares.readingId, row.id)).run()
+  db.delete(aiFeedbackReviews).where(eq(aiFeedbackReviews.readingId, row.id)).run()
+  return { deleted: Boolean(existing || Number((shareResult as { changes?: number }).changes ?? 0) > 0), revokedShares: Number((shareResult as { changes?: number }).changes ?? 0) }
 }

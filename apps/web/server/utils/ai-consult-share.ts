@@ -1,4 +1,5 @@
 import { getDb, aiConsultShares, aiConsults, eq, desc } from '@augur/db'
+import { buildConsultSummary } from '@augur/shared'
 import type { H3Event } from 'h3'
 import { decryptJson, encryptJson, newId } from './crypto'
 import { apiFail, getVisitorId } from './response'
@@ -20,13 +21,27 @@ export interface ConsultSnapshotEvidence {
     facts?: Array<{ title?: string; summary?: string }>
     passages?: Array<{ book?: string; loc?: string; text?: string }>
   }
-  budget?: { totalChars?: number; estimatedTokens?: number } | null
+  budget?: {
+    totalChars?: number
+    estimatedTokens?: number
+    historyCompressed?: boolean
+    truncated?: boolean
+  } | null
+  promptVersion?: string
 }
 
 export interface ConsultSnapshotTurn {
   role: 'user' | 'assistant'
   text: string
-  meta?: { mode?: string; model?: string | null; durationMs?: number; passageCount?: number; fallbackUsed?: boolean }
+  meta?: {
+    mode?: string
+    model?: string | null
+    durationMs?: number
+    passageCount?: number
+    fallbackUsed?: boolean
+    promptVersion?: string
+    rewriteMode?: string
+  }
   tools?: ConsultSnapshotTool[]
   evidence?: ConsultSnapshotEvidence
 }
@@ -36,6 +51,7 @@ export interface ConsultSnapshot {
   question: string
   createdAt: string
   includeEvidence: boolean
+  summary?: { title: string; tags: string[] }
   turns: ConsultSnapshotTurn[]
 }
 
@@ -84,6 +100,8 @@ function doneMeta(parts: unknown[]): ConsultSnapshotTurn['meta'] | undefined {
   if (typeof data.durationMs === 'number' && Number.isFinite(data.durationMs)) meta.durationMs = Math.max(0, Math.round(data.durationMs))
   if (typeof data.passageCount === 'number' && Number.isFinite(data.passageCount)) meta.passageCount = Math.max(0, Math.round(data.passageCount))
   if (data.fallbackUsed === true) meta.fallbackUsed = true
+  if (typeof data.promptVersion === 'string' && data.promptVersion) meta.promptVersion = data.promptVersion.slice(0, 20)
+  if (typeof data.rewriteMode === 'string' && data.rewriteMode) meta.rewriteMode = data.rewriteMode.slice(0, 20)
   return Object.keys(meta).length ? meta : undefined
 }
 
@@ -138,6 +156,9 @@ function evidenceFromParts(parts: unknown[], includeEvidence: boolean): ConsultS
     ...(typeof data.mode === 'string' ? { mode: data.mode.slice(0, 40) } : {}),
     evidence: { facts, passages },
     budget,
+    ...(typeof (data as { promptVersion?: unknown }).promptVersion === 'string'
+      ? { promptVersion: String((data as { promptVersion?: string }).promptVersion).slice(0, 20) }
+      : {}),
   }
 }
 
@@ -147,7 +168,12 @@ function evidenceFromParts(parts: unknown[], includeEvidence: boolean): ConsultS
  * - 默认不含证据；显式 includeEvidence 也仅带盘面事实/古籍片段/预算，不带两师生辰摘要、上下文与工具参数；
  * - 不含反馈、分支历史、用户/访客 id、出生日期。
  */
-export function buildConsultSnapshot(messages: unknown[], question: string, includeEvidence = false): ConsultSnapshot {
+export function buildConsultSnapshot(
+  messages: unknown[],
+  question: string,
+  includeEvidence = false,
+  domain?: string,
+): ConsultSnapshot {
   const cleanQuestion = String(question ?? '').trim().slice(0, 4000)
   const turns: ConsultSnapshotTurn[] = []
   let skippedInitial = false
@@ -178,11 +204,13 @@ export function buildConsultSnapshot(messages: unknown[], question: string, incl
     }
     if (turns.length >= 80) break
   }
+  const assistantTexts = turns.filter((turn) => turn.role === 'assistant').map((turn) => turn.text)
   return {
     version: 1,
     question: cleanQuestion,
     createdAt: new Date().toISOString(),
     includeEvidence: Boolean(includeEvidence),
+    summary: buildConsultSummary(cleanQuestion, assistantTexts, domain),
     turns,
   }
 }
@@ -238,7 +266,7 @@ export async function createReadingAiConsultShare(
     apiFail(500, 'DECRYPT_FAILED', 'AI 会诊记录无法解密，无法生成只读快照')
   }
   const messages = Array.isArray(payload.messages) ? payload.messages : []
-  const snapshot = buildConsultSnapshot(messages, row.question, Boolean(input.includeEvidence))
+  const snapshot = buildConsultSnapshot(messages, row.question, Boolean(input.includeEvidence), row.domain)
   if (!snapshot.turns.some((turn) => turn.role === 'assistant')) {
     apiFail(400, 'AI_CONSULT_EMPTY', 'AI 会诊尚无可分享的回答，请等待首轮会诊完成')
   }

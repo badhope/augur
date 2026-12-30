@@ -9,7 +9,7 @@ import {
   type ReadingDomain,
   type GanzhiSnapshot,
 } from './core-bridge'
-import { getDb, readings, readingShares, readingFollowups, claims, votes, safetyEvents, usageEvents, eq, or, asc, desc, inArray } from '@augur/db'
+import { getDb, readings, readingShares, readingFollowups, aiConsults, claims, votes, safetyEvents, usageEvents, eq, or, asc, desc, inArray } from '@augur/db'
 import type { H3Event } from 'h3'
 import { decryptJson, encryptJson, hashIdentity, newId } from './crypto'
 import { getSessionUser, isAdminRole, type SessionUser } from './auth'
@@ -551,12 +551,43 @@ export function listReadingsForOwner(event: H3Event, user: SessionUser | null, l
       .all()
     for (const share of shares) sharedIds.add(share.readingId)
   }
+  // M3-03：/me 列表返回 AI 会诊状态摘要（轮数/分支数/反馈数/更新时间/占用字节估算）
+  const aiSummary = new Map<string, { turns: number; branches: number; feedback: number; updatedAt: string; bytes: number }>()
+  if (rows.length) {
+    const consults = db
+      .select({ readingId: aiConsults.readingId, payloadEnc: aiConsults.payloadEnc, updatedAt: aiConsults.updatedAt })
+      .from(aiConsults)
+      .where(inArray(aiConsults.readingId, rows.map((row) => row.id)))
+      .all()
+    for (const consult of consults) {
+      let turns = 0
+      let branches = 0
+      let feedback = 0
+      try {
+        const payload = decryptJson<{ messages?: unknown[]; branches?: Record<string, unknown[]>; feedback?: Record<string, unknown> }>(consult.payloadEnc)
+        const messages = Array.isArray(payload.messages) ? payload.messages : []
+        turns = messages.filter((message) => (message as { role?: string })?.role === 'assistant').length
+        branches = Object.values(payload.branches ?? {}).reduce((sum, versions) => sum + (Array.isArray(versions) ? versions.length : 0), 0)
+        feedback = Object.keys(payload.feedback ?? {}).length
+      } catch {
+        /* 解密失败时只返回 0 计数，不阻断列表 */
+      }
+      aiSummary.set(consult.readingId, {
+        turns,
+        branches,
+        feedback,
+        updatedAt: consult.updatedAt instanceof Date ? consult.updatedAt.toISOString() : new Date(consult.updatedAt).toISOString(),
+        bytes: consult.payloadEnc.length,
+      })
+    }
+  }
   return rows.map((row) => ({
     id: row.id,
     question: row.question,
     domain: row.domain,
     engine: row.engine,
     shared: sharedIds.has(row.id),
+    aiConsult: aiSummary.get(row.id) ?? null,
     createdAt: row.createdAt.toISOString(),
   }))
 }

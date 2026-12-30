@@ -35,12 +35,25 @@ const PassageSchema = z.object({
   text: z.string(),
 })
 
+const AttachmentSchema = z.object({
+  name: z.string().trim().min(1, '附件名不能为空').max(120, '附件名过长'),
+  text: z.string().max(20_000, '单个附件请控制在 20KB 以内'),
+})
+
 export const ConsultInputSchema = z.object({
   question: z.string().trim().min(2, '问题至少写两个字').max(4000, '问题请控制在 4000 字以内'),
   domain: DomainSchema.default('general'),
   birth: BirthSchema.optional(),
   askedAt: z.number().int().positive().optional(),
   context: z.string().trim().max(4000, '补充上下文请控制在 4000 字以内').optional(),
+  /** TXT/MD 纯文本附件（≤20KB/个、最多 2 个，总计 ≤20KB） */
+  attachments: z
+    .array(AttachmentSchema)
+    .max(2)
+    .refine((items) => items.reduce((sum, item) => sum + item.text.length, 0) <= 20_000, {
+      message: '附件总大小请控制在 20KB 以内',
+    })
+    .optional(),
 })
 export type ConsultInput = z.infer<typeof ConsultInputSchema>
 
@@ -51,6 +64,9 @@ export const ConsultUiRequestSchema = ConsultInputSchema.extend({
   messageId: z.string().max(160).optional(),
   id: z.string().max(160).optional(),
   model: z.string().trim().max(120).optional(),
+  /** 受控改写预设（M2-03）与上一版回答素材 */
+  rewriteMode: z.enum(['concise', 'expand', 'actions', 'verify']).optional(),
+  rewriteSource: z.string().max(12_000).optional(),
 })
 
 const RequestSchema = z.object({

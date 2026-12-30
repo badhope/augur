@@ -23,6 +23,8 @@ export interface ConsultRunRecord {
   tokens: number | null
   passageCount: number
   domain: string
+  promptVersion?: string
+  rewriteMode?: string
 }
 
 export interface ModelMetric {
@@ -46,6 +48,8 @@ export interface RecentRunSummary {
   toolCalls: string[]
   tokens: number | null
   domain: string
+  promptVersion?: string
+  rewriteMode?: string
 }
 
 export interface HarnessMetricsSnapshot {
@@ -60,6 +64,8 @@ export interface HarnessMetricsSnapshot {
   tokensUsed: number
   models: Record<string, ModelMetric>
   toolUsage: Record<string, number>
+  /** Prompt 版本聚合（M5-01）：按版本统计请求、成功率与平均耗时 */
+  promptVersions: Record<string, { runs: number; success: number; degraded: number; avgDurationMs: number }>
   recent: RecentRunSummary[]
   generatedAt: number
 }
@@ -107,6 +113,8 @@ function getRecentRuns(limit = 10): RecentRunSummary[] {
       toolCalls: [...run.toolCalls],
       tokens: run.tokens,
       domain: run.domain,
+      ...(run.promptVersion ? { promptVersion: run.promptVersion } : {}),
+      ...(run.rewriteMode ? { rewriteMode: run.rewriteMode } : {}),
     }))
 }
 
@@ -116,6 +124,7 @@ export function getHarnessMetrics(): HarnessMetricsSnapshot {
   const durations: number[] = []
   const models: Record<string, ModelMetric> = {}
   const toolUsage: Record<string, number> = {}
+  const promptVersions: Record<string, { runs: number; success: number; degraded: number; avgDurationMs: number }> = {}
   let fallbackRuns = 0
   let degradedRuns = 0
   let toolErrors = 0
@@ -128,6 +137,12 @@ export function getHarnessMetrics(): HarnessMetricsSnapshot {
     if (run.degraded) degradedRuns += 1
     toolErrors += run.toolErrors
     if (run.tokens) tokensUsed += run.tokens
+    const version = run.promptVersion || 'v1'
+    const pv = (promptVersions[version] ??= { runs: 0, success: 0, degraded: 0, avgDurationMs: 0 })
+    pv.runs += 1
+    if (!run.degraded) pv.success += 1
+    if (run.degraded) pv.degraded += 1
+    pv.avgDurationMs = round((pv.avgDurationMs * (pv.runs - 1) + run.durationMs) / pv.runs)
     for (const name of run.toolCalls) {
       toolUsage[name] = (toolUsage[name] ?? 0) + 1
     }
@@ -165,6 +180,7 @@ export function getHarnessMetrics(): HarnessMetricsSnapshot {
     tokensUsed,
     models,
     toolUsage,
+    promptVersions,
     recent: getRecentRuns(10),
     generatedAt: Date.now(),
   }

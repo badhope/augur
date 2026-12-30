@@ -29,6 +29,13 @@ interface ReadingRow {
   domain: string
   engine: string
   shared: boolean
+  aiConsult?: {
+    turns: number
+    branches: number
+    feedback: number
+    updatedAt: string
+    bytes: number
+  } | null
   createdAt: string
 }
 interface ProfileRow {
@@ -57,6 +64,7 @@ const readingSort = ref<ReadingSort>('newest')
 const shareBusyId = ref('')
 const shareNotice = ref('')
 const shareError = ref('')
+const aiClearBusyId = ref('')
 
 const domainOrder: Array<{ value: string; label: string }> = [
   { value: 'career', label: '前程' },
@@ -330,6 +338,31 @@ async function revokeReadingShare(row: ReadingRow) {
     shareBusyId.value = ''
   }
 }
+
+/** M3-03：清空某份报告的 AI 会诊记录（报告与两师正文保留，只读快照同步撤销） */
+async function clearReadingAiConsult(row: ReadingRow) {
+  if (aiClearBusyId.value) return
+  if (!window.confirm(`确定清空「${row.question}」的 AI 会诊记录？该报告的 AI 对话、反馈、历史版本与其只读快照都会删除，两师会诊正文不受影响。`)) return
+  aiClearBusyId.value = row.id
+  shareNotice.value = ''
+  shareError.value = ''
+  try {
+    await $fetch(`/api/readings/${row.id}/ai-consult`, { method: 'DELETE' })
+    row.aiConsult = null
+    shareNotice.value = `已清空「${row.question.slice(0, 18)}${row.question.length > 18 ? '…' : ''}」的 AI 会诊记录，再次打开报告会重新发起首次会诊。`
+  } catch (error) {
+    shareError.value = errorMessage(error, '清空 AI 会诊记录失败，请稍后再试')
+  } finally {
+    aiClearBusyId.value = ''
+  }
+}
+
+function aiConsultMetaText(row: ReadingRow): string {
+  const info = row.aiConsult
+  if (!info) return ''
+  const kb = Math.max(0.1, info.bytes / 1024).toFixed(1)
+  return `AI 会诊 · ${info.turns} 轮${info.branches ? ` · 历史版本 ${info.branches}` : ''}${info.feedback ? ` · 反馈 ${info.feedback}` : ''} · 约 ${kb} KB · 更新于 ${formatDateTime(info.updatedAt)}`
+}
 </script>
 
 <template>
@@ -439,6 +472,7 @@ async function revokeReadingShare(row: ReadingRow) {
                 <span v-if="row.shared" class="tag tag-jade">已分享</span>
               </div>
               <div class="history-item-meta">{{ domainText(row.domain) }} · {{ formatDateTime(row.createdAt) }}</div>
+              <div v-if="row.aiConsult" class="history-item-ai">{{ aiConsultMetaText(row) }}</div>
               <div class="history-item-actions">
                 <NuxtLink :to="`/reading/${row.id}`" class="btn btn-primary btn-sm">查看报告 →</NuxtLink>
                 <details class="history-share-menu">
@@ -457,6 +491,13 @@ async function revokeReadingShare(row: ReadingRow) {
                       :disabled="shareBusyId === row.id"
                       @click="revokeReadingShare(row)"
                     >停止分享</button>
+                    <button
+                      v-if="row.aiConsult"
+                      type="button"
+                      class="is-danger"
+                      :disabled="aiClearBusyId === row.id"
+                      @click="clearReadingAiConsult(row)"
+                    >{{ aiClearBusyId === row.id ? '清空中…' : '清空 AI 会诊' }}</button>
                   </div>
                 </details>
               </div>

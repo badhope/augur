@@ -8,18 +8,36 @@ import { apiOk } from '../../utils/response'
 export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'cache-control', 'private, max-age=30')
   const agentUrl = (process.env.AUGUR_AGENT_URL || '').replace(/\/$/, '')
-  if (!agentUrl) return apiOk({ available: false, models: [] as string[], defaultModel: null as string | null })
+  if (!agentUrl) return apiOk({ available: false, models: [] as string[], defaultModel: null as string | null, modelStates: [], protocol: 'adapter' })
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 3000)
   try {
     const response = await fetch(`${agentUrl}/health`, { signal: controller.signal, headers: { accept: 'application/json' } })
-    if (!response.ok) return apiOk({ available: false, models: [] as string[], defaultModel: null as string | null })
-    const payload = (await response.json().catch(() => null)) as { models?: unknown; model?: unknown; mode?: unknown } | null
+    if (!response.ok) return apiOk({ available: false, models: [] as string[], defaultModel: null as string | null, modelStates: [], protocol: 'adapter' })
+    const payload = (await response.json().catch(() => null)) as {
+      models?: unknown
+      model?: unknown
+      mode?: unknown
+      modelHealth?: unknown
+      protocol?: unknown
+    } | null
     const models = Array.isArray(payload?.models) ? payload.models.filter((item): item is string => typeof item === 'string' && item.length > 0).slice(0, 12) : []
     const defaultModel = typeof payload?.model === 'string' && payload.model ? payload.model : models[0] ?? null
-    return apiOk({ available: payload?.mode === 'mastra' && models.length > 0, models, defaultModel })
+    const modelStates = Array.isArray(payload?.modelHealth)
+      ? payload.modelHealth
+          .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+          .map((item) => ({
+            model: String(item.model ?? ''),
+            status: item.status === 'cooldown' ? 'cooldown' : item.status === 'ready' ? 'ready' : 'unknown',
+            cooldownUntil: typeof item.cooldownUntil === 'number' ? item.cooldownUntil : null,
+            failures: typeof item.failures === 'number' ? item.failures : 0,
+          }))
+          .filter((item) => item.model)
+      : []
+    const protocol = payload?.protocol === 'mastra' ? 'mastra' : 'adapter'
+    return apiOk({ available: payload?.mode === 'mastra' && models.length > 0, models, defaultModel, modelStates, protocol })
   } catch {
-    return apiOk({ available: false, models: [] as string[], defaultModel: null as string | null })
+    return apiOk({ available: false, models: [] as string[], defaultModel: null as string | null, modelStates: [], protocol: 'adapter' })
   } finally {
     clearTimeout(timer)
   }

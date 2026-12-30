@@ -15,8 +15,12 @@ interface EvidenceData {
     passages?: Array<{ book?: string; loc?: string; text?: string }>
     context?: string
     historyCount?: number
+    historyCompressed?: boolean
     question?: string
     followUpQuestion?: string
+    attachments?: Array<{ name?: string; chars?: number }>
+    rewriteMode?: string
+    promptVersion?: string
   }
   budget?: {
     questionChars?: number
@@ -24,12 +28,20 @@ interface EvidenceData {
     masterChars?: number
     passageChars?: number
     historyChars?: number
+    attachmentChars?: number
     totalChars?: number
     estimatedTokens?: number
+    historyRawCount?: number
+    historyRawChars?: number
+    historyCompressed?: boolean
+    truncated?: boolean
   }
+  promptVersion?: string
+  rewriteMode?: string
 }
 
 const props = defineProps<{ data: EvidenceData }>()
+const emit = defineEmits<{ quote: [text: string, source: string] }>()
 const open = ref(false)
 const evidence = computed(() => props.data?.evidence ?? {})
 const budget = computed(() => props.data?.budget ?? {})
@@ -41,6 +53,7 @@ const segments = computed(() => {
     { key: 'masters', label: '两师摘要', value: b.masterChars ?? 0 },
     { key: 'passages', label: '古籍片段', value: b.passageChars ?? 0 },
     { key: 'history', label: '对话历史', value: b.historyChars ?? 0 },
+    ...(b.attachmentChars ? [{ key: 'attachment', label: '附件', value: b.attachmentChars }] : []),
   ]
 })
 const totalChars = computed(() => {
@@ -53,8 +66,13 @@ const summary = computed(() => {
   if ((evidence.value.passages?.length ?? 0) > 0) parts.push(`古籍 ${evidence.value.passages?.length} 则`)
   if ((evidence.value.masters?.length ?? 0) > 0) parts.push(`两师 ${evidence.value.masters?.length} 位`)
   if (evidence.value.historyCount) parts.push(`历史 ${evidence.value.historyCount} 条`)
+  if (budget.value.historyCompressed || evidence.value.historyCompressed) parts.push('历史已压缩')
+  if (budget.value.truncated) parts.push('证据已截断')
   return parts.join(' · ')
 })
+const promptVersion = computed(() => props.data?.promptVersion || evidence.value.promptVersion || '')
+const rewriteMode = computed(() => props.data?.rewriteMode || evidence.value.rewriteMode || '')
+const REWRITE_LABELS: Record<string, string> = { concise: '更简洁', expand: '更展开', actions: '列成行动清单', verify: '只留验证点' }
 const isFollowUp = computed(() => (props.data?.mode ?? evidence.value.mode) === 'followup')
 </script>
 
@@ -64,6 +82,9 @@ const isFollowUp = computed(() => (props.data?.mode ?? evidence.value.mode) === 
       <Database :size="14" aria-hidden="true" />
       <strong>本次证据与上下文</strong>
       <span v-if="isFollowUp" class="ai-evidence-tag">追问轮</span>
+      <span v-if="rewriteMode" class="ai-evidence-tag">改写 · {{ REWRITE_LABELS[rewriteMode] ?? rewriteMode }}</span>
+      <span v-if="evidence.historyCompressed || budget.historyCompressed" class="ai-evidence-tag is-warn">历史已压缩</span>
+      <span v-if="budget.truncated" class="ai-evidence-tag is-warn">证据已截断</span>
       <span class="ai-evidence-summary">{{ summary }}</span>
       <ChevronDown class="ai-evidence-chevron" :size="15" aria-hidden="true" />
     </button>
@@ -91,6 +112,10 @@ const isFollowUp = computed(() => (props.data?.mode ?? evidence.value.mode) === 
         </ul>
       </div>
 
+      <div v-if="budget.historyCompressed || evidence.historyCompressed" class="ai-evidence-section">
+        <h4>历史压缩说明</h4>
+        <p>对话历史超过多轮预算，已把更早的 {{ budget.historyRawCount ?? evidence.historyCount ?? 0 }} 条消息按确定性规则压缩为要点（压缩前约 {{ budget.historyRawChars ?? 0 }} 字，压缩后 {{ budget.historyChars ?? 0 }} 字），最近几轮保持原文。</p>
+      </div>
       <div v-if="evidence.question" class="ai-evidence-section">
         <h4>送入模型的问题</h4>
         <p>{{ evidence.question }}</p>
@@ -100,12 +125,22 @@ const isFollowUp = computed(() => (props.data?.mode ?? evidence.value.mode) === 
         <h4>补充上下文</h4>
         <p>{{ evidence.context }}</p>
       </div>
+      <div v-if="evidence.attachments?.length" class="ai-evidence-section">
+        <h4>背景资料附件（仅 TXT/MD 纯文本）</h4>
+        <ul class="ai-evidence-list">
+          <li v-for="(attachment, index) in evidence.attachments" :key="index">
+            <strong>附件：{{ attachment.name }}</strong>
+            <span>{{ attachment.chars ?? 0 }} 字</span>
+          </li>
+        </ul>
+      </div>
       <div v-if="evidence.facts?.length" class="ai-evidence-section">
         <h4>盘面事实（确定性内核）</h4>
         <ul class="ai-evidence-list">
           <li v-for="(fact, index) in evidence.facts" :key="index">
             <strong>{{ fact.title || fact.kind }}</strong>
             <span>{{ fact.summary }}</span>
+            <button type="button" class="ai-evidence-quote-btn" @click="emit('quote', `${fact.title || fact.kind}：${fact.summary}`, '证据 · 盘面事实')">引用</button>
           </li>
         </ul>
       </div>
@@ -122,9 +157,11 @@ const isFollowUp = computed(() => (props.data?.mode ?? evidence.value.mode) === 
           <li v-for="(passage, index) in evidence.passages" :key="index">
             <strong>《{{ passage.book }}》{{ passage.loc }}</strong>
             <span>{{ passage.text }}</span>
+            <button type="button" class="ai-evidence-quote-btn" @click="emit('quote', passage.text || '', `证据 · 古籍《${passage.book || '古籍'}》`)">引用</button>
           </li>
         </ul>
       </div>
+      <p v-if="promptVersion" class="ai-evidence-prompt-version">Prompt {{ promptVersion }}</p>
     </div>
   </section>
 </template>

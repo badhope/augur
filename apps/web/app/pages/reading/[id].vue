@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { defineAsyncComponent } from 'vue'
 import { copyText } from '~/utils/browser'
 import { citationBookMap, citationHref } from '~/utils/citation'
 import type { PosterReadingInput } from '~/utils/reportPoster'
-import { renderArticleMarkdown } from '~/utils/markdown'
+import { renderArticleMarkdown, renderArticleMarkdownCached } from '~/utils/markdown'
 import {
   MAX_CONSULT_QUEUE,
   appendConsultQuote,
@@ -20,12 +21,25 @@ import {
 import {
   buildAiConsultExportJson,
   buildAiConsultExportMarkdown,
+  type ConsultExportBranchVersion,
   type ConsultExportMessage,
 } from '~/utils/aiConsultExport'
 import { DefaultChatTransport, getToolName, isTextUIPart, isToolUIPart, type UIMessage } from 'ai'
 import { useChat } from '@ai-sdk/vue'
+import {
+  CONSULT_REWRITE_PRESETS,
+  CONSULT_REWRITE_LABEL,
+  buildConsultSummary,
+  extractMarkdownHeadings,
+  normalizeConsultSearchQuery,
+  parseConsultQuotesWithSource,
+  validateConsultAttachment,
+  type ConsultAttachment,
+  type ConsultRewriteMode,
+  type MarkdownHeading,
+} from '~/utils/aiConsultExtras'
 import { useEventListener } from '@vueuse/core'
-import { ArrowDown, ListOrdered } from 'lucide-vue-next'
+import { ArrowDown, ChevronDown, ChevronUp, ListOrdered, Paperclip, RotateCcw, Search, Undo2, X } from 'lucide-vue-next'
 
 interface ChartFactView {
   kind: string
@@ -260,6 +274,7 @@ onMounted(async () => {
   }
   aiSpeakSupported.value =
     typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined'
+  setupAiConsultChannel()
   void loadAiConsultModels()
   scheduleAiJumpLatestUpdate()
   // 报告就绪后自动发起一次流式 AI 会诊（同一标签页会话内缓存结果，刷新不重复消耗模型）
@@ -288,6 +303,17 @@ onBeforeUnmount(() => {
     aiJumpRaf = 0
   }
   stopAiSpeak()
+  dismissAiConsultUndo()
+  clearAiConsultRecovery()
+  clearAiConsultSearchHighlights()
+  if (aiConsultChannel) {
+    try {
+      aiConsultChannel.close()
+    } catch {
+      /* ignore */
+    }
+    aiConsultChannel = null
+  }
   try {
     aiConsultStop()
   } catch {
@@ -429,12 +455,34 @@ interface ConsultDoneMeta {
   tokens?: number | null
   passageCount?: number
   fallbackUsed?: boolean
+  promptVersion?: string
+  rewriteMode?: string
+  coolingSkipped?: string[]
+  protocol?: string
+}
+
+interface ConsultModelState {
+  model: string
+  status: 'ready' | 'cooldown' | 'unknown'
+  cooldownUntil: number | null
+  failures?: number
 }
 
 type ConsultUiData = {
   'consult-status': { stage: string; message: string; model?: string | null }
   'consult-thinking': { chars: number }
-  'consult-meta': { traceId?: string; masterA?: string; masterB?: string; passageCount?: number; configuredModels?: string[] }
+  'consult-meta': {
+    traceId?: string
+    masterA?: string
+    masterB?: string
+    passageCount?: number
+    configuredModels?: string[]
+    preferredModel?: string | null
+    promptVersion?: string
+    rewriteMode?: string
+    coolingSkipped?: string[]
+    forcedModel?: string | null
+  }
   'consult-reset': { message: string }
   'consult-done': ConsultDoneMeta
   'consult-error': { message: string }
@@ -447,8 +495,12 @@ type ConsultUiData = {
       passages?: Array<{ book?: string; loc?: string; text?: string }>
       context?: string
       historyCount?: number
+      historyCompressed?: boolean
       question?: string
       followUpQuestion?: string
+      attachments?: Array<{ name?: string; chars?: number }>
+      rewriteMode?: string
+      promptVersion?: string
     }
     budget?: {
       questionChars?: number
@@ -456,9 +508,16 @@ type ConsultUiData = {
       masterChars?: number
       passageChars?: number
       historyChars?: number
+      attachmentChars?: number
       totalChars?: number
       estimatedTokens?: number
+      historyRawCount?: number
+      historyRawChars?: number
+      historyCompressed?: boolean
+      truncated?: boolean
     }
+    promptVersion?: string
+    rewriteMode?: string
   }
 }
 type ConsultUiMessage = UIMessage<unknown, ConsultUiData>
@@ -472,6 +531,8 @@ const aiConsultElapsed = ref(0)
 const aiConsultCopiedId = ref('')
 const aiConsultTranscriptCopied = ref(false)
 const appToast = useAppToast()
+const AsyncAiConsultExportDialog = defineAsyncComponent(() => import('~/components/ai/AiConsultExportDialog.vue'))
+const AsyncAiConsultShareDialog = defineAsyncComponent(() => import('~/components/ai/AiConsultShareDialog.vue'))
 const aiConsultFeedback = ref<Record<string, 'up' | 'down'>>({})
 const aiConsultBranches = ref<Record<string, ConsultUiMessage[]>>({})
 const aiSpeakSupported = ref(false)
@@ -479,9 +540,46 @@ const aiSpeakingId = ref('')
 let speechUtterance: SpeechSynthesisUtterance | null = null
 const aiConsultModels = ref<string[]>([])
 const aiConsultModel = ref('')
+const aiConsultModelStates = ref<ConsultModelState[]>([])
 const aiConsultExportOpen = ref(false)
 const aiConsultShareOpen = ref(false)
 const aiConsultExportIncludeDetails = ref(false)
+const aiConsultExportIncludeAllVersions = ref(false)
+// M2-05 纯文本附件（TXT/MD ≤20KB）
+const aiConsultAttachments = ref<ConsultAttachment[]>([])
+const aiConsultAttachmentError = ref('')
+const aiConsultFileInputRef = ref<HTMLInputElement | null>(null)
+// M2-03 受控改写预设
+const aiConsultRewriteMode = ref<ConsultRewriteMode | null>(null)
+const aiConsultRewriteSource = ref('')
+// M2-01 会话内查找 / M2-02 大纲
+const aiConsultSearchOpen = ref(false)
+const aiConsultSearchQuery = ref('')
+const aiConsultSearchIndex = ref(0)
+const aiConsultSearchTotal = ref(0)
+const aiConsultSearchInputRef = ref<HTMLInputElement | null>(null)
+let aiConsultSearchRanges: Range[] = []
+// M3-04 重新会诊 8 秒撤销
+const aiConsultUndoSnapshot = ref<{
+  messages: ConsultUiMessage[]
+  feedback: Record<string, 'up' | 'down'>
+  branches: Record<string, ConsultUiMessage[]>
+} | null>(null)
+const aiConsultUndoSeconds = ref(0)
+let aiConsultUndoTimer: ReturnType<typeof setInterval> | null = null
+let aiConsultUndoClearTimer: ReturnType<typeof setTimeout> | null = null
+// M2-07 多标签页同步
+const aiConsultTabId = `tab-${Math.random().toString(36).slice(2, 10)}`
+let aiConsultChannel: BroadcastChannel | null = null
+let aiConsultSuppressBroadcast = false
+let aiConsultApplyingRemote = false
+// M4-05 屏幕阅读器节流播报
+const aiConsultA11yAnnouncement = ref('')
+// M1-07 重新生成失败回滚 / M1-03 断线恢复
+const aiConsultRecoveryDraft = ref('')
+const aiConsultRecoveryAvailable = ref(false)
+const aiConsultLastFailedTurn = ref<{ userId: string; text: string; assistantId?: string } | null>(null)
+let aiConsultRecoveryTimer: ReturnType<typeof setTimeout> | null = null
 const aiFollowupInputRef = ref<HTMLTextAreaElement | null>(null)
 const aiConsultQueue = ref<Array<{ id: string; text: string }>>([])
 let aiQueueSeq = 0
@@ -561,13 +659,28 @@ function readAiConsultCache(): {
 
 async function loadAiConsultModels() {
   try {
-    const res = await $fetch<{ ok: boolean; data?: { available?: boolean; models?: string[] } }>('/api/consult/models')
+    const res = await $fetch<{
+      ok: boolean
+      data?: { available?: boolean; models?: string[]; modelStates?: ConsultModelState[] }
+    }>('/api/consult/models')
     const models = Array.isArray(res?.data?.models) ? res.data.models : []
     aiConsultModels.value = models
+    aiConsultModelStates.value = Array.isArray(res?.data?.modelStates) ? res.data.modelStates : []
     if (aiConsultModel.value && !models.includes(aiConsultModel.value)) aiConsultModel.value = ''
   } catch {
     /* agent 不可用时隐藏模型选择器，保持本地/默认主备回退 */
   }
+}
+
+function aiConsultModelState(model: string): ConsultModelState | null {
+  return aiConsultModelStates.value.find((item) => item.model === model || item.model.split('/').pop() === model.split('/').pop()) ?? null
+}
+
+function aiConsultModelOptionLabel(model: string): string {
+  const short = model.split('/').pop() || model
+  const state = aiConsultModelState(model)
+  if (state?.status === 'cooldown') return `${short}（冷却中 · 可选强制重试）`
+  return short
 }
 
 watch(aiConsultModel, (value) => {
@@ -591,6 +704,11 @@ function buildConsultBody(): Record<string, unknown> {
   if (current.match.request.birth) body.birth = current.match.request.birth
   if (followUpContext) body.context = followUpContext
   if (aiConsultModel.value) body.model = aiConsultModel.value
+  if (aiConsultAttachments.value.length) body.attachments = aiConsultAttachments.value.map((item) => ({ name: item.name, text: item.text }))
+  if (aiConsultRewriteMode.value) {
+    body.rewriteMode = aiConsultRewriteMode.value
+    if (aiConsultRewriteSource.value) body.rewriteSource = aiConsultRewriteSource.value
+  }
   return body
 }
 
@@ -608,12 +726,16 @@ function handleAiConsultData(part: { type?: string; data?: unknown }) {
     aiConsultStatusMessage.value = String(data.message ?? '正在切换备用模型…')
   } else if (type === 'data-consult-error') {
     aiConsultApiError.value = parseConsultError(String(data.message ?? ''))
+    prepareAiConsultRecovery(true)
+  } else if (type === 'data-consult-done') {
+    clearAiConsultRecovery()
   }
 }
 
 function handleAiConsultError(error: Error) {
   stopAiConsultTimer()
   aiConsultApiError.value = parseConsultError(error?.message)
+  prepareAiConsultRecovery(true)
 }
 
 const {
@@ -749,11 +871,38 @@ const aiConsultExportMessages = computed<ConsultExportMessage[]>(() =>
       }
     }),
 )
+const aiConsultOtherBranches = computed<ConsultExportBranchVersion[]>(() => {
+  const currentIds = new Set(aiConsultMessages.value.filter((message) => message.role === 'assistant').map((message) => message.id))
+  const out: ConsultExportBranchVersion[] = []
+  for (const [anchorId, versions] of Object.entries(aiConsultBranches.value)) {
+    if (!Array.isArray(versions) || versions.length < 2) continue
+    const userMessage = aiConsultMessages.value.find((message) => message.id === anchorId)
+    const question = userMessage ? aiConsultMessageText(userMessage) : detail.value?.question ?? ''
+    versions.forEach((version, index) => {
+      if (currentIds.has(version.id)) return
+      out.push({
+        question: question.slice(0, 60),
+        label: `第 ${index + 1} / ${versions.length} 版`,
+        message: {
+          role: 'assistant',
+          text: aiConsultMessageText(version),
+          meta: aiConsultMessageDoneMeta(version),
+          tools: aiConsultMessageToolViews(version),
+          evidence: aiConsultMessageEvidence(version),
+          feedback: aiConsultFeedbackFor(version),
+        },
+      })
+    })
+  }
+  return out
+})
 const aiConsultExportMarkdown = computed(() =>
   buildAiConsultExportMarkdown(aiConsultExportMessages.value, {
     question: detail.value?.question ?? aiConsultInitialQuestion.value,
     feedback: aiConsultFeedback.value,
     includeDetails: aiConsultExportIncludeDetails.value,
+    includeAllVersions: aiConsultExportIncludeAllVersions.value,
+    branches: aiConsultOtherBranches.value,
   }),
 )
 const aiConsultExportJson = computed(() =>
@@ -761,8 +910,20 @@ const aiConsultExportJson = computed(() =>
     question: detail.value?.question ?? aiConsultInitialQuestion.value,
     feedback: aiConsultFeedback.value,
     includeDetails: aiConsultExportIncludeDetails.value,
+    includeAllVersions: aiConsultExportIncludeAllVersions.value,
+    branches: aiConsultOtherBranches.value,
   }),
 )
+const aiConsultSummary = computed(() =>
+  buildConsultSummary(
+    detail.value?.question ?? aiConsultInitialQuestion.value,
+    aiConsultMessages.value.filter((message) => message.role === 'assistant').map(aiConsultMessageText),
+    detail.value?.domain,
+  ),
+)
+const aiConsultOutlineOpen = ref(false)
+const aiConsultHeadings = computed<MarkdownHeading[]>(() => extractMarkdownHeadings(aiConsultAnswerText.value))
+const aiConsultOutlineVisible = computed(() => aiConsultHeadings.value.length >= 2 && aiConsultAnswerText.value.length >= 600)
 const aiConsultVisibleParts = computed(() => aiConsultMessageParts(aiConsultAssistant.value))
 const aiConsultMeta = computed<ConsultDoneMeta | null>(() => aiConsultMessageData<ConsultDoneMeta>(aiConsultAssistant.value, 'data-consult-done'))
 const aiConsultEvidenceData = computed(() =>
@@ -910,6 +1071,7 @@ async function persistAiConsultServer(allowEmpty = false) {
         branches: allowEmpty ? {} : activeAiConsultBranches(),
       },
     })
+    broadcastAiConsultState()
   } catch {
     /* 服务端保存失败时仍保留本机 sessionStorage 缓存，不打断阅读 */
   } finally {
@@ -918,12 +1080,355 @@ async function persistAiConsultServer(allowEmpty = false) {
 }
 
 function scheduleAiConsultPersist() {
+  if (aiConsultApplyingRemote) return
   if (aiConsultSyncTimer) clearTimeout(aiConsultSyncTimer)
   aiConsultSyncTimer = setTimeout(() => {
     aiConsultSyncTimer = null
     persistAiConsult()
     void persistAiConsultServer()
   }, 450)
+}
+
+function cloneConsultValue<T>(value: T): T {
+  try {
+    return JSON.parse(JSON.stringify(value)) as T
+  } catch {
+    return value
+  }
+}
+
+/* M2-07 多标签页实时同步（BroadcastChannel） */
+function setupAiConsultChannel() {
+  if (typeof BroadcastChannel === 'undefined' || aiConsultChannel) return
+  try {
+    aiConsultChannel = new BroadcastChannel(`augur-ai-consult:${id}`)
+    aiConsultChannel.onmessage = (event: MessageEvent) => {
+      const data = event.data as {
+        type?: string
+        source?: string
+        messages?: ConsultUiMessage[]
+        feedback?: Record<string, 'up' | 'down'>
+        branches?: Record<string, ConsultUiMessage[]>
+      } | null
+      if (!data || data.type !== 'state' || data.source === aiConsultTabId) return
+      if (aiConsultStreaming.value) return
+      aiConsultSuppressBroadcast = true
+      aiConsultApplyingRemote = true
+      try {
+        aiConsultMessages.value = cloneConsultValue(Array.isArray(data.messages) ? data.messages : [])
+        aiConsultFeedback.value = sanitizeAiConsultFeedback(data.feedback)
+        aiConsultBranches.value = sanitizeAiConsultBranches(data.branches)
+        persistAiConsult()
+        nextTick(() => {
+          scheduleAiJumpLatestUpdate()
+          if (aiConsultSearchOpen.value) updateAiConsultSearch()
+        })
+      } finally {
+        aiConsultSuppressBroadcast = false
+        window.setTimeout(() => {
+          aiConsultApplyingRemote = false
+        }, 450)
+      }
+    }
+  } catch {
+    aiConsultChannel = null
+  }
+}
+
+function broadcastAiConsultState() {
+  if (!aiConsultChannel || aiConsultSuppressBroadcast) return
+  try {
+    aiConsultChannel.postMessage({
+      type: 'state',
+      source: aiConsultTabId,
+      at: Date.now(),
+      messages: cloneConsultValue(aiConsultMessages.value),
+      feedback: cloneConsultValue(activeAiConsultFeedback()),
+      branches: cloneConsultValue(activeAiConsultBranches()),
+    })
+  } catch {
+    /* ignore */
+  }
+}
+
+/* M2-01 会话内查找：CSS Custom Highlight API 高亮，不改动 v-html DOM 结构 */
+function clearAiConsultSearchHighlights() {
+  aiConsultSearchRanges = []
+  aiConsultSearchTotal.value = 0
+  if (typeof CSS === 'undefined' || !('highlights' in CSS)) return
+  try {
+    CSS.highlights.delete('ai-consult-search')
+    CSS.highlights.delete('ai-consult-search-current')
+  } catch {
+    /* ignore */
+  }
+}
+
+function collectAiConsultSearchRanges(rawQuery: string): Range[] {
+  const query = normalizeConsultSearchQuery(rawQuery).toLowerCase()
+  const root = typeof document !== 'undefined' ? document.getElementById('ai-consult') : null
+  if (!query || !root || typeof document === 'undefined') return []
+  const ranges: Range[] = []
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const parent = node.parentElement
+      if (!parent || !node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT
+      if (parent.closest('.ai-followup-form, .ai-consult-head, .ai-tool-card, .ai-search-bar, button, script, style, textarea')) {
+        return NodeFilter.FILTER_REJECT
+      }
+      if (!parent.closest('.ai-consult-answer, .ai-past-answer, .ai-followup-text, .ai-followup-quote, .ai-evidence')) {
+        return NodeFilter.FILTER_REJECT
+      }
+      return NodeFilter.FILTER_ACCEPT
+    },
+  })
+  let node = walker.nextNode()
+  while (node) {
+    const text = String(node.nodeValue ?? '')
+    const lower = text.toLowerCase()
+    let from = 0
+    for (;;) {
+      const index = lower.indexOf(query, from)
+      if (index < 0) break
+      const range = document.createRange()
+      range.setStart(node, index)
+      range.setEnd(node, index + query.length)
+      ranges.push(range)
+      from = index + Math.max(1, query.length)
+      if (ranges.length >= 400) break
+    }
+    if (ranges.length >= 400) break
+    node = walker.nextNode()
+  }
+  return ranges
+}
+
+function applyAiConsultSearchHighlights() {
+  if (typeof CSS === 'undefined' || !('highlights' in CSS) || typeof Highlight === 'undefined') return
+  try {
+    CSS.highlights.delete('ai-consult-search')
+    CSS.highlights.delete('ai-consult-search-current')
+    if (aiConsultSearchRanges.length) {
+      CSS.highlights.set('ai-consult-search', new Highlight(...aiConsultSearchRanges))
+      const current = aiConsultSearchRanges[aiConsultSearchIndex.value]
+      if (current) CSS.highlights.set('ai-consult-search-current', new Highlight(current))
+    }
+  } catch {
+    /* 浏览器不支持时只保留计数与滚动定位 */
+  }
+}
+
+function scrollToAiConsultSearchHit() {
+  const range = aiConsultSearchRanges[aiConsultSearchIndex.value]
+  const target = range?.startContainer.parentElement
+  if (!target) return
+  const rect = target.getBoundingClientRect()
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  window.scrollTo({ top: Math.max(0, rect.top + window.scrollY - 180), behavior: reduce ? 'auto' : 'smooth' })
+}
+
+function updateAiConsultSearch(scroll = false) {
+  if (!import.meta.client) return
+  const query = normalizeConsultSearchQuery(aiConsultSearchQuery.value)
+  if (!query) {
+    clearAiConsultSearchHighlights()
+    aiConsultSearchIndex.value = 0
+    return
+  }
+  aiConsultSearchRanges = collectAiConsultSearchRanges(query)
+  aiConsultSearchTotal.value = aiConsultSearchRanges.length
+  if (!aiConsultSearchRanges.length) {
+    aiConsultSearchIndex.value = 0
+  } else if (aiConsultSearchIndex.value >= aiConsultSearchRanges.length) {
+    aiConsultSearchIndex.value = 0
+  }
+  applyAiConsultSearchHighlights()
+  if (scroll) scrollToAiConsultSearchHit()
+}
+
+function openAiConsultSearch() {
+  aiConsultSearchOpen.value = true
+  nextTick(() => {
+    updateAiConsultSearch()
+    aiConsultSearchInputRef.value?.focus()
+    aiConsultSearchInputRef.value?.select()
+  })
+}
+
+function closeAiConsultSearch() {
+  aiConsultSearchOpen.value = false
+  aiConsultSearchQuery.value = ''
+  aiConsultSearchIndex.value = 0
+  clearAiConsultSearchHighlights()
+}
+
+function stepAiConsultSearch(delta: number) {
+  if (!aiConsultSearchTotal.value) return
+  aiConsultSearchIndex.value = (aiConsultSearchIndex.value + delta + aiConsultSearchTotal.value) % aiConsultSearchTotal.value
+  applyAiConsultSearchHighlights()
+  scrollToAiConsultSearchHit()
+}
+
+function onGlobalConsultKeydown(event: KeyboardEvent) {
+  if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'f') return
+  const root = document.getElementById('ai-consult')
+  const active = document.activeElement
+  if (!aiConsultSearchOpen.value && !(root && active && root.contains(active))) return
+  event.preventDefault()
+  openAiConsultSearch()
+}
+
+/* M2-05 背景资料文本附件 */
+async function onAiConsultFileSelected(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  aiConsultAttachmentError.value = ''
+  try {
+    if (file.size > 20_000) {
+      aiConsultAttachmentError.value = '单个附件请控制在 20KB 以内'
+      return
+    }
+    const text = await file.text()
+    const checked = validateConsultAttachment({ name: file.name, size: file.size, text }, aiConsultAttachments.value)
+    if (!checked.ok) {
+      aiConsultAttachmentError.value = checked.error
+      return
+    }
+    aiConsultAttachments.value = [...aiConsultAttachments.value, checked.attachment]
+    appToast.success(`已添加附件：${checked.attachment.name}（${checked.chars} 字）`)
+    focusFollowupInput()
+  } catch {
+    aiConsultAttachmentError.value = '读取附件失败，请确认文件是纯文本 TXT/MD'
+  } finally {
+    input.value = ''
+  }
+}
+
+function removeAiConsultAttachment(index: number) {
+  aiConsultAttachments.value = aiConsultAttachments.value.filter((_, i) => i !== index)
+  aiConsultAttachmentError.value = ''
+}
+
+/* M2-02 长回答大纲跳转 */
+function jumpToAiHeading(heading: MarkdownHeading) {
+  const root = document.querySelector<HTMLElement>('#ai-consult .ai-consult-answer')
+  if (!root) return
+  const nodes = root.querySelectorAll<HTMLElement>('h2, h3')
+  const target = nodes[heading.index] ?? null
+  if (!target) return
+  const rect = target.getBoundingClientRect()
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  window.scrollTo({ top: Math.max(0, rect.top + window.scrollY - 96), behavior: reduce ? 'auto' : 'smooth' })
+  aiConsultOutlineOpen.value = false
+}
+
+/* M3-04 重新会诊 8 秒撤销 */
+function clearAiConsultUndoTimers() {
+  if (aiConsultUndoTimer) clearInterval(aiConsultUndoTimer)
+  if (aiConsultUndoClearTimer) clearTimeout(aiConsultUndoClearTimer)
+  aiConsultUndoTimer = null
+  aiConsultUndoClearTimer = null
+  aiConsultUndoSeconds.value = 0
+}
+
+function dismissAiConsultUndo() {
+  clearAiConsultUndoTimers()
+  aiConsultUndoSnapshot.value = null
+}
+
+function captureAiConsultUndoSnapshot() {
+  if (!aiConsultMessages.value.some((message) => message.role === 'assistant')) return
+  clearAiConsultUndoTimers()
+  aiConsultUndoSnapshot.value = {
+    messages: cloneConsultValue(aiConsultMessages.value),
+    feedback: cloneConsultValue(activeAiConsultFeedback()),
+    branches: cloneConsultValue(activeAiConsultBranches()),
+  }
+  aiConsultUndoSeconds.value = 8
+  aiConsultUndoTimer = setInterval(() => {
+    aiConsultUndoSeconds.value = Math.max(0, aiConsultUndoSeconds.value - 1)
+  }, 1000)
+  aiConsultUndoClearTimer = setTimeout(() => dismissAiConsultUndo(), 8000)
+}
+
+async function undoAiConsultRegenerate() {
+  const snapshot = aiConsultUndoSnapshot.value
+  if (!snapshot) return
+  dismissAiConsultUndo()
+  aiConsultQueue.value = []
+  try {
+    await aiConsultStop()
+  } catch {
+    /* ignore */
+  }
+  aiConsultMessages.value = cloneConsultValue(snapshot.messages)
+  aiConsultFeedback.value = cloneConsultValue(snapshot.feedback)
+  aiConsultBranches.value = cloneConsultValue(snapshot.branches)
+  aiConsultApiError.value = ''
+  aiConsultRecoveryAvailable.value = false
+  aiConsultRecoveryDraft.value = ''
+  await persistAiConsultServer()
+  persistAiConsult()
+  broadcastAiConsultState()
+  nextTick(() => {
+    scheduleAiJumpLatestUpdate()
+    if (aiConsultSearchOpen.value) updateAiConsultSearch()
+  })
+  appToast.success('已恢复重新会诊前的对话与历史版本')
+}
+
+/* M1-03 断线恢复 + M1-07 重新生成失败回滚 */
+function clearAiConsultRecovery() {
+  if (aiConsultRecoveryTimer) clearTimeout(aiConsultRecoveryTimer)
+  aiConsultRecoveryTimer = null
+  aiConsultRecoveryAvailable.value = false
+  aiConsultRecoveryDraft.value = ''
+  aiConsultLastFailedTurn.value = null
+}
+
+function prepareAiConsultRecovery(auto = true) {
+  if (aiConsultStreaming.value) return
+  const messages = aiConsultMessages.value
+  const lastUser = [...messages].reverse().find((message) => message.role === 'user')
+  if (!lastUser) return
+  const assistant = messages.at(-1)?.role === 'assistant' ? messages.at(-1)! : undefined
+  const partial = assistant ? aiConsultMessageText(assistant) : ''
+  if (partial) aiConsultRecoveryDraft.value = partial
+  aiConsultLastFailedTurn.value = { userId: lastUser.id, text: aiConsultMessageText(lastUser), ...(assistant ? { assistantId: assistant.id } : {}) }
+  aiConsultRecoveryAvailable.value = true
+  if (auto && aiConsultRecoveryDraft.value && !aiConsultRecoveryTimer) {
+    aiConsultRecoveryTimer = setTimeout(() => {
+      aiConsultRecoveryTimer = null
+      if (!aiConsultStreaming.value && aiConsultRecoveryAvailable.value) void recoverAiConsultTurn()
+    }, 3000)
+  }
+}
+
+async function recoverAiConsultTurn() {
+  if (aiConsultStreaming.value || !aiConsultRecoveryAvailable.value) return
+  if (aiConsultRecoveryTimer) clearTimeout(aiConsultRecoveryTimer)
+  aiConsultRecoveryTimer = null
+  aiConsultApiError.value = ''
+  aiConsultStatusStage.value = 'prepare'
+  aiConsultStatusMessage.value = ''
+  aiConsultThinkingChars.value = 0
+  aiConsultElapsed.value = 0
+  const failedTurn = aiConsultLastFailedTurn.value
+  try {
+    if (aiConsultMessages.value.some((message) => message.role === 'assistant')) await aiConsultRegenerate()
+    else await aiConsultSendMessage({ text: failedTurn?.text || detail.value?.question || '' })
+    await nextTick()
+    if (aiConsultState.value === 'done') {
+      clearAiConsultRecovery()
+      appToast.success('已恢复本轮会诊，中断前的片段已由完整回答替换')
+    } else if (aiConsultState.value === 'error') {
+      aiConsultRecoveryAvailable.value = true
+    }
+  } catch (error) {
+    aiConsultApiError.value = error instanceof Error ? parseConsultError(error.message) : '恢复本轮失败，请稍后重试'
+    aiConsultRecoveryAvailable.value = true
+  }
 }
 
 watch(aiConsultStreaming, (streaming) => {
@@ -958,6 +1463,7 @@ function syncConsultBranchesWithMessages() {
 }
 
 watch([aiConsultChatStatus, aiConsultMessages], () => {
+  if (aiConsultApplyingRemote) return
   if (aiConsultChatStatus.value === 'ready' && !aiConsultStreaming.value) {
     syncConsultBranchesWithMessages()
     const hasAssistant = aiConsultMessages.value.some((message) => message.role === 'assistant')
@@ -971,6 +1477,20 @@ watch(aiConsultChatStatus, (status, previous) => {
     }, 160)
   }
 })
+watch(aiConsultState, (state, previous) => {
+  if (state === previous) return
+  if (state === 'thinking') aiConsultA11yAnnouncement.value = 'AI 会诊正在深度思考并核对证据'
+  else if (state === 'answering') aiConsultA11yAnnouncement.value = 'AI 会诊正在流式输出会诊意见'
+  else if (state === 'done') {
+    aiConsultA11yAnnouncement.value = `会诊完成，用时 ${aiConsultDoneSeconds.value} 秒`
+    clearAiConsultRecovery()
+  } else if (state === 'error') aiConsultA11yAnnouncement.value = 'AI 会诊暂未完成，可恢复本轮或重新会诊'
+  else if (state === 'stopped') aiConsultA11yAnnouncement.value = '已停止生成，已保留生成到一半的会诊意见'
+})
+watch([aiConsultSearchQuery, aiConsultAnswerText, aiConsultMessages], () => {
+  if (!aiConsultSearchOpen.value || aiConsultStreaming.value) return
+  nextTick(() => updateAiConsultSearch())
+})
 
 async function runAiConsult(force = false) {
   if (!detail.value || aiConsultStreaming.value) return
@@ -980,6 +1500,8 @@ async function runAiConsult(force = false) {
     aiConsultSyncTimer = null
   }
   if (force) {
+    captureAiConsultUndoSnapshot()
+    clearAiConsultRecovery()
     try {
       sessionStorage.removeItem(aiConsultCacheKey.value)
     } catch {
@@ -989,6 +1511,8 @@ async function runAiConsult(force = false) {
     aiConsultFeedback.value = {}
     aiConsultBranches.value = {}
     aiConsultQueue.value = []
+    aiConsultRewriteMode.value = null
+    aiConsultRewriteSource.value = ''
     stopAiSpeak()
     void persistAiConsultServer(true)
   }
@@ -1022,6 +1546,22 @@ function archiveLatestAssistantForBranch(): void {
   aiConsultBranches.value = mergeConsultBranchVersion(aiConsultBranches.value, anchorId, assistant)
 }
 
+function restoreAiConsultArchive(archive: {
+  messages: ConsultUiMessage[]
+  feedback: Record<string, 'up' | 'down'>
+  branches: Record<string, ConsultUiMessage[]>
+}) {
+  aiConsultMessages.value = cloneConsultValue(archive.messages)
+  aiConsultFeedback.value = cloneConsultValue(archive.feedback)
+  aiConsultBranches.value = cloneConsultValue(archive.branches)
+  nextTick(() => {
+    scheduleAiJumpLatestUpdate()
+    if (aiConsultSearchOpen.value) updateAiConsultSearch()
+  })
+  persistAiConsult()
+  void persistAiConsultServer()
+}
+
 async function regenerateAiAnswer() {
   if (aiConsultStreaming.value || !detail.value) return
   stopAiSpeak()
@@ -1030,12 +1570,44 @@ async function regenerateAiAnswer() {
   aiConsultStatusMessage.value = ''
   aiConsultThinkingChars.value = 0
   aiConsultElapsed.value = 0
+  clearAiConsultRecovery()
+  // M1-07：归档当前回答与旧消息快照；新流失败且未产生新内容时自动回滚旧回答
+  const archive = {
+    messages: cloneConsultValue(aiConsultMessages.value),
+    feedback: cloneConsultValue(aiConsultFeedback.value),
+    branches: cloneConsultValue(aiConsultBranches.value),
+  }
   archiveLatestAssistantForBranch()
   try {
     if (aiConsultMessages.value.some((message) => message.role === 'assistant')) await aiConsultRegenerate()
     else await aiConsultSendMessage({ text: detail.value.question })
+    await nextTick()
+    if (aiConsultApiError.value || aiConsultState.value === 'error') {
+      restoreAiConsultArchive(archive)
+      appToast.error('重新会诊失败，已恢复上一版回答')
+    }
   } catch (error) {
     aiConsultApiError.value = error instanceof Error ? parseConsultError(error.message) : 'AI 会诊暂时不可用，两位先生的确定性会诊仍可阅读'
+    if (archive.messages.some((message) => message.role === 'assistant')) {
+      restoreAiConsultArchive(archive)
+      appToast.error('重新会诊失败，已恢复上一版回答')
+    }
+  }
+}
+
+/* M2-03 受控改写预设：沿用分支机制生成新版本，不覆盖原回答 */
+async function rewriteAiAnswer(mode: ConsultRewriteMode) {
+  if (aiConsultStreaming.value || !aiConsultAssistant.value) return
+  const source = aiConsultMessageText(aiConsultAssistant.value)
+  if (!source) return
+  aiConsultRewriteMode.value = mode
+  aiConsultRewriteSource.value = source
+  appToast.info(`正在按「${CONSULT_REWRITE_LABEL[mode]}」改写为新版本…`)
+  try {
+    await regenerateAiAnswer()
+  } finally {
+    aiConsultRewriteMode.value = null
+    aiConsultRewriteSource.value = ''
   }
 }
 
@@ -1056,6 +1628,7 @@ async function sendAiFollowup(text: string) {
   aiConsultStatusMessage.value = ''
   aiConsultThinkingChars.value = 0
   aiConsultElapsed.value = 0
+  clearAiConsultRecovery()
   try {
     await aiConsultSendMessage({ text: question })
   } catch (error) {
@@ -1312,8 +1885,8 @@ function speakAiMessage(message?: ConsultUiMessage) {
   }
 }
 
-function aiConsultUserQuotes(message: ConsultUiMessage): { quotes: string[]; body: string } {
-  return extractQuotedFollowup(aiConsultMessageText(message))
+function aiConsultUserQuotes(message: ConsultUiMessage): { items: Array<{ source: string; text: string }>; body: string } {
+  return parseConsultQuotesWithSource(aiConsultMessageText(message))
 }
 
 function focusFollowupInput() {
@@ -1330,15 +1903,15 @@ function focusFollowupInput() {
   })
 }
 
-function quoteAiText(text: string) {
-  const next = appendConsultQuote(aiConsultFollowupInput.value, text, 1000)
+function quoteAiText(text: string, source = '') {
+  const next = appendConsultQuote(aiConsultFollowupInput.value, text, 1000, source)
   if (next === null) {
     appToast.info('追问已接近 1000 字上限，请先精简再引用')
     return
   }
   aiConsultFollowupInput.value = next
   aiConsultFollowupError.value = ''
-  appToast.success('已引用到追问输入框')
+  appToast.success(source ? '已引用到追问输入框（附来源）' : '已引用到追问输入框')
   focusFollowupInput()
 }
 
@@ -1351,6 +1924,18 @@ function appendDictation(text: string) {
   aiConsultFollowupInput.value = joined.slice(0, 1000)
   aiConsultFollowupError.value = ''
   focusFollowupInput()
+}
+
+function triggerAiAttachmentPicker() {
+  aiConsultFileInputRef.value?.click()
+}
+
+function triggerAiDictate() {
+  document.querySelector<HTMLButtonElement>('#ai-consult .ai-dictate-btn')?.click()
+}
+
+function showQuoteHint() {
+  appToast.info('选中 AI 回答、证据或工具卡里的文字，浮出「引用追问」按钮即可带入原话')
 }
 
 function updateAiJumpLatest() {
@@ -1388,6 +1973,7 @@ function jumpToAiLatest() {
 
 useEventListener(window, 'scroll', scheduleAiJumpLatestUpdate, { passive: true })
 useEventListener(window, 'resize', scheduleAiJumpLatestUpdate)
+useEventListener(window, 'keydown', onGlobalConsultKeydown)
 watch(aiConsultMessages, () => nextTick(scheduleAiJumpLatestUpdate))
 watch(aiConsultStreaming, () => nextTick(scheduleAiJumpLatestUpdate))
 
@@ -1514,8 +2100,21 @@ function cleanLine(line: string) {
               <p class="agent-sub">
                 完整阅读你的问题与补充上下文，结合确定性盘面、两位先生与古籍原文，边思考边流式给出会诊意见；原始推理过程不展示，只保留思考状态与可核对结论。
               </p>
+              <div v-if="aiConsultMessages.length" class="ai-consult-summary">
+                <span class="ai-summary-title">{{ aiConsultSummary.title }}</span>
+                <span v-for="tag in aiConsultSummary.tags" :key="tag" class="tag">{{ tag }}</span>
+              </div>
             </div>
             <div class="ai-consult-head-actions no-print">
+              <button
+                v-if="aiConsultMessages.length > 0"
+                type="button"
+                class="btn btn-ghost btn-sm"
+                aria-label="在当前会诊内查找"
+                @click="openAiConsultSearch"
+              >
+                <Search :size="13" aria-hidden="true" /> 查找
+              </button>
               <button
                 v-if="aiConsultMessages.length > 0"
                 type="button"
@@ -1549,7 +2148,37 @@ function cleanLine(line: string) {
             </div>
           </div>
 
-          <div v-if="aiConsultState !== 'idle' || aiConsultThreadMessages.length || aiConsultPending" class="ai-consult-body" aria-live="polite">
+          <p class="sr-only" role="status" aria-live="polite">{{ aiConsultA11yAnnouncement }}</p>
+          <div v-if="aiConsultSearchOpen" class="ai-search-bar no-print" role="search" aria-label="会话内查找">
+            <Search :size="14" aria-hidden="true" />
+            <input
+              ref="aiConsultSearchInputRef"
+              v-model="aiConsultSearchQuery"
+              class="ai-search-input"
+              type="search"
+              maxlength="60"
+              placeholder="查找会诊内容…（回车下一处，Shift+回车上一处）"
+              aria-label="查找会诊内容"
+              @keydown.enter.prevent="stepAiConsultSearch($event.shiftKey ? -1 : 1)"
+              @keydown.esc.prevent="closeAiConsultSearch"
+            />
+            <span class="ai-search-count" aria-live="polite">{{ aiConsultSearchTotal ? `${aiConsultSearchIndex + 1} / ${aiConsultSearchTotal}` : '0 / 0' }}</span>
+            <button type="button" class="ai-search-btn" :disabled="!aiConsultSearchTotal" aria-label="上一处匹配" title="上一处" @click="stepAiConsultSearch(-1)">
+              <ChevronUp :size="14" aria-hidden="true" />
+            </button>
+            <button type="button" class="ai-search-btn" :disabled="!aiConsultSearchTotal" aria-label="下一处匹配" title="下一处" @click="stepAiConsultSearch(1)">
+              <ChevronDown :size="14" aria-hidden="true" />
+            </button>
+            <button type="button" class="ai-search-btn" aria-label="关闭查找" title="关闭查找（Esc）" @click="closeAiConsultSearch">
+              <X :size="14" aria-hidden="true" />
+            </button>
+          </div>
+          <div v-if="aiConsultUndoSnapshot" class="ai-undo-bar no-print" role="status">
+            <Undo2 :size="14" aria-hidden="true" />
+            <span>已开始新的会诊，旧对话与历史版本已暂存 {{ aiConsultUndoSeconds }} 秒</span>
+            <button type="button" class="ai-undo-btn" @click="undoAiConsultRegenerate">撤销并恢复</button>
+          </div>
+          <div v-if="aiConsultState !== 'idle' || aiConsultThreadMessages.length || aiConsultPending" class="ai-consult-body">
             <!-- 历史多轮：用户追问气泡 + 过去的 AI 回复（当前最新回复在下面按实时状态块渲染） -->
             <template v-for="message in aiConsultThreadMessages" :key="message.id">
               <div v-if="message.role === 'user'" class="ai-followup-bubble">
@@ -1584,27 +2213,35 @@ function cleanLine(line: string) {
                   </div>
                 </template>
                 <template v-else>
-                  <div v-if="aiConsultUserQuotes(message).quotes.length" class="ai-followup-quote">
+                  <div v-if="aiConsultUserQuotes(message).items.length" class="ai-followup-quote">
                     <span class="ai-followup-quote-label">引用会诊原文</span>
-                    <p v-for="(quote, quoteIndex) in aiConsultUserQuotes(message).quotes" :key="quoteIndex">{{ quote }}</p>
+                    <div v-for="(item, quoteIndex) in aiConsultUserQuotes(message).items" :key="quoteIndex" class="ai-followup-quote-item">
+                      <span v-if="item.source" class="ai-followup-quote-source">{{ item.source }}</span>
+                      <p>{{ item.text }}</p>
+                    </div>
                   </div>
                   <p v-if="aiConsultUserQuotes(message).body" class="ai-followup-text">{{ aiConsultUserQuotes(message).body }}</p>
                 </template>
               </div>
 
-              <div v-else-if="aiConsultPending || message.id !== aiConsultLatestAssistantId" class="ai-past-turn">
+              <div
+                v-else-if="aiConsultPending || message.id !== aiConsultLatestAssistantId"
+                class="ai-past-turn"
+                v-memo="[message, aiConsultCopiedId, aiConsultFeedback[message.id], aiSpeakingId, aiConsultEditingId]"
+              >
                 <span class="ai-past-kicker">AI 会诊</span>
                 <template v-for="(part, partIndex) in aiConsultMessageParts(message)" :key="`${message.id}-${partIndex}`">
                   <AiToolStepCard v-if="isToolUIPart(part as never)" :part="part" />
                   <div
                     v-else-if="isTextUIPart(part as never)"
                     class="ai-past-answer"
-                    v-html="renderArticleMarkdown(String((part as { text?: string }).text ?? ''))"
+                    v-html="renderArticleMarkdownCached(String((part as { text?: string }).text ?? ''))"
                   />
                 </template>
                 <AiEvidencePanel
                   v-if="aiConsultMessageEvidence(message)"
                   :data="aiConsultMessageEvidence(message) || {}"
+                  @quote="quoteAiText"
                 />
                 <div v-if="aiConsultMessageDoneMeta(message)" class="ai-past-meta">
                   <span>{{ aiConsultMessageDoneMeta(message)?.mode === 'local' ? '本地规则整理' : (aiConsultMessageDoneMeta(message)?.model ?? 'Mastra 模型').split('/').pop() }}</span>
@@ -1661,6 +2298,9 @@ function cleanLine(line: string) {
                       }}<template v-if="aiConsultToolCalls.length"> · 工具 {{ aiConsultToolCalls.length }} 次</template
                       ><template v-if="aiConsultMeta?.passageCount"> · 参考古籍 {{ aiConsultMeta.passageCount }} 则</template>
                       <template v-if="aiConsultMeta?.fallbackUsed"> · 已回退备用模型</template>
+                      <template v-if="aiConsultMeta?.rewriteMode"> · 改写：{{ CONSULT_REWRITE_LABEL[aiConsultMeta.rewriteMode as ConsultRewriteMode] ?? aiConsultMeta.rewriteMode }}</template>
+                      <template v-if="aiConsultMeta?.promptVersion"> · Prompt {{ aiConsultMeta.promptVersion }}</template>
+                      <template v-if="aiConsultMeta?.coolingSkipped?.length"> · 已跳过冷却模型 {{ aiConsultMeta.coolingSkipped.length }} 个</template>
                     </span>
                   </template>
                   <template v-else-if="aiConsultState === 'stopped'">
@@ -1686,7 +2326,32 @@ function cleanLine(line: string) {
                 @select="aiConsultAssistant && switchAiConsultBranch(aiConsultAssistant, $event)"
               />
 
-              <AiEvidencePanel v-if="aiConsultEvidenceData" :data="aiConsultEvidenceData" />
+              <AiEvidencePanel v-if="aiConsultEvidenceData" :data="aiConsultEvidenceData" @quote="quoteAiText" />
+
+              <div v-if="aiConsultOutlineVisible && !aiConsultStreaming && aiConsultAnswerText" class="ai-outline no-print">
+                <button
+                  type="button"
+                  class="ai-outline-toggle"
+                  :aria-expanded="aiConsultOutlineOpen"
+                  @click="aiConsultOutlineOpen = !aiConsultOutlineOpen"
+                >
+                  <ListOrdered :size="13" aria-hidden="true" /> 回答大纲 · {{ aiConsultHeadings.length }} 节
+                  <ChevronDown v-if="!aiConsultOutlineOpen" :size="13" aria-hidden="true" />
+                  <ChevronUp v-else :size="13" aria-hidden="true" />
+                </button>
+                <div v-if="aiConsultOutlineOpen" class="ai-outline-list">
+                  <button
+                    v-for="heading in aiConsultHeadings"
+                    :key="heading.index"
+                    type="button"
+                    class="ai-outline-item"
+                    :class="`is-h${heading.level}`"
+                    @click="jumpToAiHeading(heading)"
+                  >
+                    {{ heading.text }}
+                  </button>
+                </div>
+              </div>
 
               <div v-if="aiConsultVisibleParts.length" class="ai-consult-parts">
                 <template v-for="(part, index) in aiConsultVisibleParts" :key="`${(part as { type?: string }).type ?? 'part'}-${index}`">
@@ -1694,12 +2359,29 @@ function cleanLine(line: string) {
                   <div
                     v-else-if="isTextUIPart(part as never)"
                     class="ai-consult-answer"
-                    v-html="renderArticleMarkdown((part as { text?: string }).text ?? '')"
+                    v-html="renderArticleMarkdownCached((part as { text?: string }).text ?? '')"
                   />
                 </template>
               </div>
               <div v-else-if="aiConsultState === 'error'" class="ai-consult-fallback">
                 <p>AI 会诊暂时不可用，两位先生的确定性会诊与盘面事实不受影响，可继续往下阅读。</p>
+              </div>
+
+              <div v-if="aiConsultRecoveryAvailable || aiConsultRecoveryDraft" class="ai-recovery-box no-print">
+                <div>
+                  <strong>本轮中断前已保留片段</strong>
+                  <p v-if="aiConsultRecoveryDraft">{{ aiConsultRecoveryDraft.slice(0, 600) }}{{ aiConsultRecoveryDraft.length > 600 ? '…' : '' }}</p>
+                  <p v-else>已记录本轮问题，可直接恢复本轮继续会诊。</p>
+                </div>
+                <button
+                  v-if="aiConsultRecoveryAvailable"
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  :disabled="aiConsultStreaming"
+                  @click="recoverAiConsultTurn"
+                >
+                  <RotateCcw :size="13" aria-hidden="true" /> 恢复本轮
+                </button>
               </div>
 
               <AiMessageActions
@@ -1717,6 +2399,21 @@ function cleanLine(line: string) {
                 @vote="voteAiMessage(aiConsultAssistant, $event)"
                 @speak="speakAiMessage(aiConsultAssistant)"
               />
+
+              <div v-if="aiConsultState === 'done' && !aiConsultStreaming && aiConsultAssistant" class="ai-rewrite-bar no-print" role="group" aria-label="快捷改写当前回答">
+                <span>快捷改写</span>
+                <button
+                  v-for="preset in CONSULT_REWRITE_PRESETS"
+                  :key="preset.mode"
+                  type="button"
+                  class="ai-rewrite-btn"
+                  :title="preset.hint"
+                  :disabled="aiConsultStreaming"
+                  @click="rewriteAiAnswer(preset.mode)"
+                >
+                  {{ preset.label }}
+                </button>
+              </div>
             </template>
 
             <!-- 新一轮追问已发出、assistant 消息尚未到达：流式占位 -->
@@ -1754,6 +2451,15 @@ function cleanLine(line: string) {
               <div class="ai-consult-fallback">
                 <p>AI 会诊暂时不可用，两位先生的确定性会诊与盘面事实不受影响，可继续往下阅读。</p>
               </div>
+              <div v-if="aiConsultRecoveryAvailable" class="ai-recovery-box no-print">
+                <div>
+                  <strong>本轮中断，可恢复重试</strong>
+                  <p>保留了你刚才的问题，不会重复追加消息。</p>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" :disabled="aiConsultStreaming" @click="recoverAiConsultTurn">
+                  <RotateCcw :size="13" aria-hidden="true" /> 恢复本轮
+                </button>
+              </div>
               <AiMessageActions :can-copy="false" :can-regenerate="Boolean(detail)" @regenerate="regenerateAiAnswer" />
             </template>
           </div>
@@ -1762,17 +2468,43 @@ function cleanLine(line: string) {
             <div class="ai-followup-form-head">
               <strong>继续追问 AI 会诊</strong>
               <div class="ai-followup-form-tools">
-                <label v-if="aiConsultModels.length" class="ai-model-picker" title="选择本轮优先使用的模型；失败仍会自动回退其他候选">
+                <button
+                  type="button"
+                  class="ai-attach-btn"
+                  :disabled="aiConsultStreaming"
+                  title="添加 TXT / Markdown 背景资料（单个 ≤20KB，最多 2 个）"
+                  @click="triggerAiAttachmentPicker"
+                >
+                  <Paperclip :size="13" aria-hidden="true" /> 附件{{ aiConsultAttachments.length ? ` ${aiConsultAttachments.length}` : '' }}
+                </button>
+                <input
+                  ref="aiConsultFileInputRef"
+                  class="sr-only"
+                  type="file"
+                  accept=".txt,.md,.markdown,text/plain,text/markdown"
+                  aria-label="选择 TXT 或 Markdown 背景资料附件"
+                  @change="onAiConsultFileSelected"
+                />
+                <label v-if="aiConsultModels.length" class="ai-model-picker" title="选择本轮优先使用的模型；冷却中模型可选作强制重试，失败仍会自动回退其他候选">
                   <span>模型</span>
                   <select v-model="aiConsultModel" :disabled="aiConsultStreaming" aria-label="会诊模型偏好">
                     <option value="">自动（主备回退）</option>
                     <option v-for="model in aiConsultModels" :key="model" :value="model">
-                      {{ model.split('/').pop() || model }}
+                      {{ aiConsultModelOptionLabel(model) }}
                     </option>
                   </select>
                 </label>
                 <span>{{ aiConsultFollowupInput.length }} / 1000</span>
               </div>
+            </div>
+            <div v-if="aiConsultAttachments.length || aiConsultAttachmentError" class="ai-attachments no-print">
+              <span v-for="(attachment, index) in aiConsultAttachments" :key="`${attachment.name}-${index}`" class="ai-attachment-chip">
+                <Paperclip :size="12" aria-hidden="true" /> {{ attachment.name }} · {{ attachment.text.length }} 字
+                <button type="button" :aria-label="`移除附件 ${attachment.name}`" title="移除附件" @click="removeAiConsultAttachment(index)">
+                  <X :size="11" aria-hidden="true" />
+                </button>
+              </span>
+              <p v-if="aiConsultAttachmentError" class="ai-attachment-error">{{ aiConsultAttachmentError }}</p>
             </div>
             <div v-if="aiConsultQueue.length" class="ai-queue no-print" aria-live="polite">
               <div class="ai-queue-head">
@@ -1815,8 +2547,15 @@ function cleanLine(line: string) {
                 {{ aiConsultStreaming ? '排队' : '追问 AI' }}
               </button>
             </div>
+            <div class="ai-mobile-quickbar no-print" role="group" aria-label="移动端快捷操作">
+              <button type="button" class="ai-quick-btn" @click="triggerAiDictate">语音</button>
+              <button type="button" class="ai-quick-btn" @click="triggerAiAttachmentPicker">附件</button>
+              <button type="button" class="ai-quick-btn" @click="showQuoteHint">引用提示</button>
+              <button type="button" class="ai-quick-btn" @click="openAiConsultSearch">查找</button>
+              <button type="button" class="ai-quick-btn is-primary" :disabled="aiConsultFollowupInput.trim().length < 2" @click="submitAiFollowup">发送</button>
+            </div>
             <p v-if="aiConsultFollowupError" class="ai-followup-error">{{ aiConsultFollowupError }}</p>
-            <p v-else class="ai-followup-hint">可选中上方 AI 回答里的文字，点「引用追问」带入原话；生成中仍可继续输入并排队（最多 3 条），当前轮完成后按顺序自动发送。追问会沿用本报告的盘面、两师会诊、古籍与本轮对话上下文，不改变原报告与公开分享。</p>
+            <p v-else class="ai-followup-hint">可选中上方 AI 回答、证据或工具卡里的文字，点「引用追问」带入原话并标注来源；生成中仍可继续输入并排队（最多 3 条）。支持附带 TXT/MD 背景资料（≤20KB，仅进入本轮证据预算，不进入公开快照）。追问会沿用本报告的盘面、两师会诊、古籍与本轮对话上下文，不改变原报告与公开分享。<NuxtLink to="/about#ai-consult-help" class="ai-help-link">了解会诊依据与隐私 →</NuxtLink></p>
             <div v-if="aiConsultState === 'done' && !aiConsultStreaming" class="ai-followup-suggestions">
               <button v-for="suggestion in AI_FOLLOWUP_SUGGESTIONS" :key="suggestion" type="button" class="ai-suggestion-chip" @click="sendSuggestion(suggestion)">
                 {{ suggestion }}
@@ -1840,16 +2579,20 @@ function cleanLine(line: string) {
             </button>
           </Transition>
         </Teleport>
-        <AiConsultExportDialog
-          :open="aiConsultExportOpen"
+        <AsyncAiConsultExportDialog
+          v-if="aiConsultExportOpen"
+          :open="true"
           :include-details="aiConsultExportIncludeDetails"
+          :include-all-versions="aiConsultExportIncludeAllVersions"
           :markdown="aiConsultExportMarkdown"
           :json="aiConsultExportJson"
           @update:open="aiConsultExportOpen = $event"
           @update:include-details="aiConsultExportIncludeDetails = $event"
+          @update:include-all-versions="aiConsultExportIncludeAllVersions = $event"
         />
-        <AiConsultShareDialog
-          :open="aiConsultShareOpen"
+        <AsyncAiConsultShareDialog
+          v-if="aiConsultShareOpen"
+          :open="true"
           :reading-id="id"
           :question="detail?.question"
           @update:open="aiConsultShareOpen = $event"

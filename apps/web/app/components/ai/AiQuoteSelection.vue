@@ -15,16 +15,17 @@ const props = withDefaults(
   {
     disabled: false,
     containerSelector: '#ai-consult',
-    targetSelector: '.ai-consult-answer, .ai-past-answer',
+    targetSelector: '.ai-consult-answer, .ai-past-answer, .ai-evidence, .ai-tool-card',
   },
 )
 
-const emit = defineEmits<{ quote: [text: string] }>()
+const emit = defineEmits<{ quote: [text: string, source: string] }>()
 
 const visible = ref(false)
 const buttonStyle = ref<Record<string, string>>({})
 const below = ref(false)
 let quoteText = ''
+let quoteSource = ''
 let pressedAt = 0
 let accepted = false
 let rafId = 0
@@ -36,6 +37,22 @@ function hostElement(node: Node | null): Element | null {
 function hide() {
   visible.value = false
   quoteText = ''
+  quoteSource = ''
+}
+
+/** 引用来源标签（M2-04）：区分当前回答 / 历史回答 / 证据与古籍 / 工具复核卡 */
+function sourceLabelOf(host: Element | null): string {
+  if (!host) return 'AI 回答'
+  if (host.matches('.ai-evidence')) {
+    const title = host.closest('.ai-evidence-section')?.querySelector('h4')?.textContent?.trim()
+    return title ? `证据 · ${title}` : '证据与上下文'
+  }
+  if (host.matches('.ai-tool-card')) {
+    const name = host.querySelector('.ai-tool-name')?.textContent?.trim()
+    return name ? `工具复核 · ${name}` : '工具复核'
+  }
+  if (host.closest('.ai-past-turn')) return '历史 AI 回答'
+  return '当前 AI 回答'
 }
 
 function readSelection() {
@@ -86,6 +103,7 @@ function readSelection() {
   below.value = isBelow
   buttonStyle.value = { left: `${Math.round(left)}px`, top: `${Math.round(top)}px` }
   quoteText = text
+  quoteSource = sourceLabelOf(startHost)
   accepted = false
   visible.value = true
 }
@@ -106,9 +124,10 @@ function accept() {
   if (props.disabled || !quoteText || accepted) return
   accepted = true
   const text = quoteText
+  const source = quoteSource
   window.getSelection()?.removeAllRanges()
   hide()
-  emit('quote', text)
+  emit('quote', text, source)
 }
 
 onMounted(() => {
