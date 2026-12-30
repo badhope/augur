@@ -292,3 +292,10 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 - 线上 v1.8.0 截图验收发现导出弹窗内容被 `.poster-modal-body` 的 `display:flex` 覆盖，选项/统计/预览挤成三列（预览区仅占 1/3 宽、左侧文字竖排）；改为 `.poster-modal-body.ai-export-body { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; justify-content:stretch }` 后三块纵向铺满，桌面 720px 弹窗与 390px 移动弹窗高度恢复正常。
 - 同时修复 `AiQuoteSelection`：完全在视口外的选区不浮钮，可见选区按钮 top 夹取在 54px 到视口高-54px，避免脚本/跨屏选择时浮钮跑出视口导致无法点击；新增 `ai-consult.test.ts` CSS 防回归断言。
 - `npm run check` 通过 **390 tests（core 221 / web 123 / agent 46）**+typecheck/边界/内容/build；线上部署后复测导出弹窗桌面/移动截图、下载与引用追问、模型偏好、反馈跨标签恢复、回到最新。
+
+## 21. v1.9.0 回答版本分支（branch picker）与中文语音朗读（2026-12-30）
+
+- **分支版本**：`packages/shared` 增加 `ConsultBranchMapSchema` 并纳入 `ReadingAiConsultSaveSchema.branches`（每组 ≤8 版、最多 16 组）；`server/utils/ai-consult.ts` 增加 `sanitizeConsultBranches`、payload 加密保存 `{messages, feedback, branches}`、上限 450KB；`account.ts` 导出 `aiConsults[].branches`；前端 `aiConsultBranches` 状态接入缓存/服务端恢复/防抖保存/编辑重发裁剪/重新会诊清空；`AiBranchPicker.vue` 在历史与最新回答显示「第 N / M 版 ◀ ▶」，切换用 `replaceConsultBranchMessage` 替换并按消息 id 持久化；`regenerateAiAnswer` 先归档当前回答，完成后 `syncConsultBranchesWithMessages` 合并新回答（最多 8 版）。
+- **语音朗读**：`AiMessageActions` 新增 `canSpeak/speaking/@speak`，历史轮与最新轮都有「朗读 / 朗读回答」，播放中变「停止朗读」；`stripMarkdownForSpeech` 清洗 Markdown 为纯文本（6000 字上限），`speechSynthesis` 优先选择中文语音；流式开始/切换版本/卸载自动停止。
+- **测试**：web `ai-consult.test.ts` 新增分支合并/去重/8 版上限、替换消息、schema branches 边界、朗读文本清洗共 3 例；`npm run check` 通过 **393 tests（core 221 / web 126 / agent 46）**+typecheck/边界/内容/build。
+- **本地验收**（生产构建 Playwright + 假 SpeechSynthesis）：初始无 branch picker；点最新「重新会诊」后出现「第 2 / 2 版」，服务端 `branches` 1 组 2 版（旧/新 id 均在）；切上一版 →「第 1 / 2 版」且服务端当前 assistant id 等于旧版 id；切回下一版 →「第 2 / 2 版」；朗读按钮点击后 `__spoken` 文本 1120 字（`lang=zh-CN`、使用中文语音、无 `##/**/``` 标记`），`aria-pressed=true`，700ms 后自动恢复「朗读回答」；再次点击可中途停止；发送建议追问后历史轮仍显示分支切换「第 2 / 2 版」，历史轮「朗读」按钮存在；历史轮切上一版后服务端对应历史 assistant id 更新且 `branches` 仍 2 版；新标签页从服务端恢复 1 气泡/1 历史/历史分支「第 1 / 2 版」且 0 次 `/api/consult/ui`；390px 无横向溢出、0 pageerror/0 console error。

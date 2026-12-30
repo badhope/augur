@@ -7,8 +7,11 @@ import {
   appendConsultQuote,
   consultToolLabel,
   extractQuotedFollowup,
+  mergeConsultBranchVersion,
   parseConsultError,
+  replaceConsultBranchMessage,
   sliceConsultPartsAfterReset,
+  stripMarkdownForSpeech,
 } from '~/utils/aiConsult'
 import {
   buildAiConsultExportJson,
@@ -220,14 +223,20 @@ onMounted(async () => {
   if (detail.value && aiConsultMessages.value.length === 0) {
     let restored: ConsultUiMessage[] = []
     let restoredFeedback: Record<string, 'up' | 'down'> = {}
+    let restoredBranches: Record<string, ConsultUiMessage[]> = {}
     try {
       const remote = await $fetch<{
         ok: boolean
-        data?: { messages?: ConsultUiMessage[]; feedback?: Record<string, string> }
+        data?: {
+          messages?: ConsultUiMessage[]
+          feedback?: Record<string, string>
+          branches?: Record<string, ConsultUiMessage[]>
+        }
       }>(`/api/readings/${id}/ai-consult`)
       if (Array.isArray(remote?.data?.messages) && remote.data.messages.length > 0) {
         restored = remote.data.messages
         restoredFeedback = sanitizeAiConsultFeedback(remote.data.feedback)
+        restoredBranches = sanitizeAiConsultBranches(remote.data.branches)
       }
     } catch {
       /* 匿名/离线或接口失败时回退本机缓存 */
@@ -236,13 +245,17 @@ onMounted(async () => {
       const cached = readAiConsultCache()
       restored = cached.messages
       restoredFeedback = cached.feedback
+      restoredBranches = cached.branches
     }
     if (restored.length) {
       aiConsultMessages.value = restored
       aiConsultFeedback.value = restoredFeedback
+      aiConsultBranches.value = restoredBranches
       nextTick(scheduleAiJumpLatestUpdate)
     }
   }
+  aiSpeakSupported.value =
+    typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined'
   void loadAiConsultModels()
   scheduleAiJumpLatestUpdate()
   // 报告就绪后自动发起一次流式 AI 会诊（同一标签页会话内缓存结果，刷新不重复消耗模型）
@@ -270,6 +283,7 @@ onBeforeUnmount(() => {
     cancelAnimationFrame(aiJumpRaf)
     aiJumpRaf = 0
   }
+  stopAiSpeak()
   try {
     aiConsultStop()
   } catch {
@@ -455,6 +469,10 @@ const aiConsultCopiedId = ref('')
 const aiConsultTranscriptCopied = ref(false)
 const appToast = useAppToast()
 const aiConsultFeedback = ref<Record<string, 'up' | 'down'>>({})
+const aiConsultBranches = ref<Record<string, ConsultUiMessage[]>>({})
+const aiSpeakSupported = ref(false)
+const aiSpeakingId = ref('')
+let speechUtterance: SpeechSynthesisUtterance | null = null
 const aiConsultModels = ref<string[]>([])
 const aiConsultModel = ref('')
 const aiConsultExportOpen = ref(false)
@@ -490,21 +508,47 @@ function sanitizeAiConsultFeedback(raw: unknown): Record<string, 'up' | 'down'> 
   return out
 }
 
-function readAiConsultCache(): { messages: ConsultUiMessage[]; feedback: Record<string, 'up' | 'down'> } {
-  if (!import.meta.client) return { messages: [], feedback: {} }
+function sanitizeAiConsultBranches(raw: unknown): Record<string, ConsultUiMessage[]> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const out: Record<string, ConsultUiMessage[]> = {}
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!key || key.length > 160 || !Array.isArray(value)) continue
+    const versions = value
+      .filter(
+        (item): item is ConsultUiMessage =>
+          Boolean(item) &&
+          typeof item === 'object' &&
+          (item as { role?: string }).role === 'assistant' &&
+          Array.isArray((item as { parts?: unknown }).parts),
+      )
+      .slice(-8)
+    if (!versions.length) continue
+    out[key] = versions
+    if (Object.keys(out).length >= 16) break
+  }
+  return out
+}
+
+function readAiConsultCache(): {
+  messages: ConsultUiMessage[]
+  feedback: Record<string, 'up' | 'down'>
+  branches: Record<string, ConsultUiMessage[]>
+} {
+  if (!import.meta.client) return { messages: [], feedback: {}, branches: {} }
   try {
     const raw = sessionStorage.getItem(aiConsultCacheKey.value)
-    if (!raw) return { messages: [], feedback: {} }
-    const parsed = JSON.parse(raw) as { messages?: ConsultUiMessage[]; feedback?: unknown }
-    if (!Array.isArray(parsed.messages)) return { messages: [], feedback: {} }
+    if (!raw) return { messages: [], feedback: {}, branches: {} }
+    const parsed = JSON.parse(raw) as { messages?: ConsultUiMessage[]; feedback?: unknown; branches?: unknown }
+    if (!Array.isArray(parsed.messages)) return { messages: [], feedback: {}, branches: {} }
     const assistant = parsed.messages.find((message) => message?.role === 'assistant')
-    if (!assistant?.parts?.length) return { messages: [], feedback: {} }
+    if (!assistant?.parts?.length) return { messages: [], feedback: {}, branches: {} }
     return {
       messages: parsed.messages.filter((message) => message?.role === 'user' || message?.role === 'assistant'),
       feedback: sanitizeAiConsultFeedback(parsed.feedback),
+      branches: sanitizeAiConsultBranches(parsed.branches),
     }
   } catch {
-    return { messages: [], feedback: {} }
+    return { messages: [], feedback: {}, branches: {} }
   }
 }
 
@@ -622,6 +666,22 @@ const aiConsultLatestAssistant = computed(() => [...aiConsultMessages.value].rev
 const aiConsultPending = computed(() => aiConsultStreaming.value && aiConsultMessages.value.at(-1)?.role === 'user')
 const aiConsultLatestAssistantId = computed(() => aiConsultLatestAssistant.value?.id ?? '')
 const aiConsultCopied = computed(() => Boolean(aiConsultCopiedId.value && aiConsultCopiedId.value === aiConsultAssistant.value?.id))
+const aiConsultBranchByAssistantId = computed(() => {
+  const map = new Map<string, { anchorId: string; versions: ConsultUiMessage[]; index: number }>()
+  let currentUser = ''
+  for (const message of aiConsultMessages.value) {
+    if (message.role === 'user') {
+      currentUser = message.id
+      continue
+    }
+    if (message.role !== 'assistant' || !currentUser) continue
+    const versions = aiConsultBranches.value[currentUser]
+    if (!versions || versions.length < 2) continue
+    const index = versions.findIndex((version) => version.id === message.id)
+    if (index >= 0) map.set(message.id, { anchorId: currentUser, versions, index })
+  }
+  return map
+})
 /** 正在生成或最新一条回复：流式等待新 assistant 时返回 undefined，避免把上一轮结果当本轮状态 */
 // 只有最后一条消息是 assistant 时它才是当前回复；用户刚发出追问/等待中则回到 pending 状态显示
 const aiConsultAssistant = computed(() =>
@@ -804,11 +864,20 @@ function activeAiConsultFeedback(): Record<string, 'up' | 'down'> {
   return Object.fromEntries(Object.entries(aiConsultFeedback.value).filter(([key]) => assistantIds.has(key)))
 }
 
+function activeAiConsultBranches(): Record<string, ConsultUiMessage[]> {
+  const userIds = new Set(aiConsultMessages.value.filter((message) => message.role === 'user').map((message) => message.id))
+  return Object.fromEntries(Object.entries(aiConsultBranches.value).filter(([key]) => userIds.has(key)))
+}
+
 function persistAiConsult() {
   try {
     sessionStorage.setItem(
       aiConsultCacheKey.value,
-      JSON.stringify({ messages: aiConsultMessages.value, feedback: activeAiConsultFeedback() }),
+      JSON.stringify({
+        messages: aiConsultMessages.value,
+        feedback: activeAiConsultFeedback(),
+        branches: activeAiConsultBranches(),
+      }),
     )
   } catch {
     /* 隐私模式或配额不足时忽略缓存 */
@@ -824,7 +893,11 @@ async function persistAiConsultServer(allowEmpty = false) {
   try {
     await $fetch(`/api/readings/${id}/ai-consult`, {
       method: 'PUT',
-      body: { messages, feedback: allowEmpty ? {} : activeAiConsultFeedback() },
+      body: {
+        messages,
+        feedback: allowEmpty ? {} : activeAiConsultFeedback(),
+        branches: allowEmpty ? {} : activeAiConsultBranches(),
+      },
     })
   } catch {
     /* 服务端保存失败时仍保留本机 sessionStorage 缓存，不打断阅读 */
@@ -844,6 +917,7 @@ function scheduleAiConsultPersist() {
 
 watch(aiConsultStreaming, (streaming) => {
   if (streaming) {
+    stopAiSpeak()
     aiConsultElapsed.value = 0
     aiConsultApiError.value = ''
     aiConsultStatusStage.value = 'prepare'
@@ -852,8 +926,29 @@ watch(aiConsultStreaming, (streaming) => {
     stopAiConsultTimer()
   }
 })
+function syncConsultBranchesWithMessages() {
+  let currentUser = ''
+  let next = aiConsultBranches.value
+  let changed = false
+  for (const message of aiConsultMessages.value) {
+    if (message.role === 'user') {
+      currentUser = message.id
+      continue
+    }
+    if (message.role !== 'assistant' || !currentUser) continue
+    const versions = next[currentUser]
+    if (!versions) continue
+    if (!versions.some((version) => version.id === message.id)) {
+      next = mergeConsultBranchVersion(next, currentUser, message)
+      changed = true
+    }
+  }
+  if (changed) aiConsultBranches.value = next
+}
+
 watch([aiConsultChatStatus, aiConsultMessages], () => {
   if (aiConsultChatStatus.value === 'ready' && !aiConsultStreaming.value) {
+    syncConsultBranchesWithMessages()
     const hasAssistant = aiConsultMessages.value.some((message) => message.role === 'assistant')
     if (hasAssistant) scheduleAiConsultPersist()
   }
@@ -874,6 +969,8 @@ async function runAiConsult(force = false) {
     }
     aiConsultMessages.value = []
     aiConsultFeedback.value = {}
+    aiConsultBranches.value = {}
+    stopAiSpeak()
     void persistAiConsultServer(true)
   }
   aiConsultApiError.value = ''
@@ -890,13 +987,31 @@ async function runAiConsult(force = false) {
   }
 }
 
+function archiveLatestAssistantForBranch(): void {
+  const messages = aiConsultMessages.value
+  const assistantIndex = messages.findLastIndex((message) => message.role === 'assistant')
+  if (assistantIndex < 0) return
+  const assistant = messages[assistantIndex]!
+  let anchorId = ''
+  for (let index = assistantIndex - 1; index >= 0; index -= 1) {
+    if (messages[index]?.role === 'user') {
+      anchorId = messages[index]!.id
+      break
+    }
+  }
+  if (!anchorId) return
+  aiConsultBranches.value = mergeConsultBranchVersion(aiConsultBranches.value, anchorId, assistant)
+}
+
 async function regenerateAiAnswer() {
   if (aiConsultStreaming.value || !detail.value) return
+  stopAiSpeak()
   aiConsultApiError.value = ''
   aiConsultStatusStage.value = 'prepare'
   aiConsultStatusMessage.value = ''
   aiConsultThinkingChars.value = 0
   aiConsultElapsed.value = 0
+  archiveLatestAssistantForBranch()
   try {
     if (aiConsultMessages.value.some((message) => message.role === 'assistant')) await aiConsultRegenerate()
     else await aiConsultSendMessage({ text: detail.value.question })
@@ -972,6 +1087,11 @@ async function saveEditAiMessage(message: ConsultUiMessage) {
   aiConsultMessages.value = nextMessages
   const keptIds = new Set(nextMessages.filter((item) => item.role === 'assistant').map((item) => item.id))
   aiConsultFeedback.value = Object.fromEntries(Object.entries(aiConsultFeedback.value).filter(([key]) => keptIds.has(key)))
+  const keptUserIds = new Set(nextMessages.filter((item) => item.role === 'user').map((item) => item.id))
+  aiConsultBranches.value = Object.fromEntries(
+    Object.entries(aiConsultBranches.value).filter(([key]) => keptUserIds.has(key)),
+  )
+  stopAiSpeak()
   await sendAiFollowup(text)
 }
 
@@ -1027,6 +1147,91 @@ function voteAiMessage(message: ConsultUiMessage | undefined, value: 'up' | 'dow
   aiConsultFeedback.value = next
   scheduleAiConsultPersist()
   appToast.success(next[message.id] ? (value === 'up' ? '已记录：这条回答有用' : '已记录：这条回答需要改进') : '已取消反馈')
+}
+
+function aiConsultBranchInfo(message?: ConsultUiMessage) {
+  if (!message) return null
+  return aiConsultBranchByAssistantId.value.get(message.id) ?? null
+}
+
+function switchAiConsultBranch(message: ConsultUiMessage, targetIndex: number) {
+  if (aiConsultStreaming.value) return
+  const info = aiConsultBranchInfo(message)
+  const target = info?.versions[targetIndex]
+  if (!info || !target || target.id === message.id) return
+  stopAiSpeak()
+  const nextMessages = replaceConsultBranchMessage(aiConsultMessages.value, message.id, target)
+  if (nextMessages === aiConsultMessages.value) return
+  aiConsultMessages.value = nextMessages
+  aiConsultApiError.value = ''
+  scheduleAiConsultPersist()
+  nextTick(scheduleAiJumpLatestUpdate)
+  appToast.info(`已切换到第 ${targetIndex + 1} / ${info.versions.length} 版回答`)
+}
+
+function stopAiSpeak() {
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel()
+    } catch {
+      /* ignore */
+    }
+  }
+  speechUtterance = null
+  aiSpeakingId.value = ''
+}
+
+function speakingAiMessage(message?: ConsultUiMessage): boolean {
+  return Boolean(message && aiSpeakingId.value === message.id)
+}
+
+function speakAiMessage(message?: ConsultUiMessage) {
+  const target = message ?? aiConsultAssistant.value
+  if (!target || aiConsultStreaming.value) return
+  if (aiSpeakingId.value === target.id) {
+    stopAiSpeak()
+    return
+  }
+  const text = stripMarkdownForSpeech(aiConsultMessageText(target))
+  if (!text) return
+  if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+    appToast.info('当前浏览器不支持语音朗读')
+    return
+  }
+  stopAiSpeak()
+  const utterance = new SpeechSynthesisUtterance(text)
+  utterance.lang = 'zh-CN'
+  utterance.rate = 1
+  utterance.pitch = 1
+  try {
+    const voices = window.speechSynthesis.getVoices()
+    const zhVoice = voices.find((voice) => /^zh/i.test(voice.lang)) || voices.find((voice) => /chinese|中文|普通话/i.test(voice.name))
+    if (zhVoice) utterance.voice = zhVoice
+  } catch {
+    /* getVoices 可能为空，使用浏览器默认语音 */
+  }
+  utterance.onend = () => {
+    if (speechUtterance === utterance) {
+      speechUtterance = null
+      aiSpeakingId.value = ''
+    }
+  }
+  utterance.onerror = () => {
+    if (speechUtterance === utterance) {
+      speechUtterance = null
+      aiSpeakingId.value = ''
+      appToast.info('语音朗读暂时不可用')
+    }
+  }
+  speechUtterance = utterance
+  aiSpeakingId.value = target.id
+  try {
+    window.speechSynthesis.speak(utterance)
+  } catch {
+    speechUtterance = null
+    aiSpeakingId.value = ''
+    appToast.info('语音朗读暂时无法启动')
+  }
 }
 
 function aiConsultUserQuotes(message: ConsultUiMessage): { quotes: string[]; body: string } {
@@ -1319,6 +1524,13 @@ function cleanLine(line: string) {
                   <span>用时 {{ ((aiConsultMessageDoneMeta(message)?.durationMs ?? 0) / 1000).toFixed(1) }}s</span>
                   <span v-if="aiConsultMessageDoneMeta(message)?.toolCalls?.length">工具 {{ aiConsultMessageDoneMeta(message)?.toolCalls?.length }} 次</span>
                 </div>
+                <AiBranchPicker
+                  v-if="aiConsultBranchInfo(message)"
+                  :total="aiConsultBranchInfo(message)?.versions.length ?? 1"
+                  :index="aiConsultBranchInfo(message)?.index ?? 0"
+                  :disabled="aiConsultStreaming"
+                  @select="switchAiConsultBranch(message, $event)"
+                />
                 <AiMessageActions
                   compact
                   :streaming="false"
@@ -1327,8 +1539,11 @@ function cleanLine(line: string) {
                   :can-regenerate="false"
                   :can-feedback="true"
                   :feedback="aiConsultFeedbackFor(message)"
+                  :can-speak="aiSpeakSupported && Boolean(aiConsultMessageText(message))"
+                  :speaking="speakingAiMessage(message)"
                   @copy="copyAiMessage(message)"
                   @vote="voteAiMessage(message, $event)"
+                  @speak="speakAiMessage(message)"
                 />
               </div>
             </template>
@@ -1376,6 +1591,14 @@ function cleanLine(line: string) {
                 <span v-if="aiConsultStreaming" class="ai-status-elapsed">{{ aiConsultElapsed }}s · 流式生成中</span>
               </div>
 
+              <AiBranchPicker
+                v-if="!aiConsultStreaming && aiConsultBranchInfo(aiConsultAssistant)"
+                :total="aiConsultBranchInfo(aiConsultAssistant)?.versions.length ?? 1"
+                :index="aiConsultBranchInfo(aiConsultAssistant)?.index ?? 0"
+                :disabled="aiConsultStreaming"
+                @select="aiConsultAssistant && switchAiConsultBranch(aiConsultAssistant, $event)"
+              />
+
               <AiEvidencePanel v-if="aiConsultEvidenceData" :data="aiConsultEvidenceData" />
 
               <div v-if="aiConsultVisibleParts.length" class="ai-consult-parts">
@@ -1399,10 +1622,13 @@ function cleanLine(line: string) {
                 :can-regenerate="Boolean(detail)"
                 :can-feedback="!aiConsultStreaming && Boolean(aiConsultAssistant)"
                 :feedback="aiConsultFeedbackFor(aiConsultAssistant)"
+                :can-speak="aiSpeakSupported && Boolean(aiConsultAnswerText)"
+                :speaking="speakingAiMessage(aiConsultAssistant)"
                 @copy="copyAiConsult"
                 @stop="stopAiConsult"
                 @regenerate="regenerateAiAnswer"
                 @vote="voteAiMessage(aiConsultAssistant, $event)"
+                @speak="speakAiMessage(aiConsultAssistant)"
               />
             </template>
 

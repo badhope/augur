@@ -7,6 +7,6 @@ export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
   if (!id) apiFail(400, 'MISSING_ID', '缺少报告编号')
   const data = await readValidatedJson(event, ReadingAiConsultSaveSchema, 'AI 会诊记录格式不正确')
-  const result = await saveReadingAiConsult(event, id, { messages: data.messages, feedback: data.feedback })
+  const result = await saveReadingAiConsult(event, id, { messages: data.messages, feedback: data.feedback, branches: data.branches })
   return apiOk(result)
 })
