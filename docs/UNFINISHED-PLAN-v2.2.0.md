@@ -23,14 +23,14 @@
 
 ### C. 遗留与文档准确性
 - [x] `useDialogFocusTrap`：弹窗 `v-if` 卸载后把焦点还给触发元素
-- [ ] 修正 `docs/QUALITY-AUDIT.md` 第 27 节记录的线上截图占位，v2.2.0 发布后补拍真实线上截图
-- [ ] 版本与记录：版本号统一 `2.2.0`，更新 README / CHANGELOG / PLATFORM / PRODUCT-AUDIT / QUALITY-AUDIT / 记忆卡
+- [x] 修正 `docs/QUALITY-AUDIT.md` 第 27 节记录的线上截图占位，v2.2.0 发布后补拍真实线上截图
+- [x] 版本与记录：版本号统一 `2.2.0`，更新 README / CHANGELOG / PLATFORM / PRODUCT-AUDIT / QUALITY-AUDIT / 记忆卡
 
 ## 2. 验收门禁
 - [x] `npm run check` 全绿（core / web / agent 测试 + typecheck + boundaries + content + build）
 - [x] 本地真实界面截图：`/masters` 六师卡片、`/divine` 无生辰与有生辰配对、`/chart` 奇门/六壬/相法排盘与保存、报告事实卡与海报、`/graph` 六师节点、移动端 390px 无横向溢出
 - [x] Playwright 点击交互验收：切换标签、点排盘、展开/关闭弹窗、移动端
-- [ ] 线上部署后 `/api/health` 为 `2.2.0`，smoke 全绿，并补拍线上截图
+- [x] 线上部署后 `/api/health` 为 `2.2.0`，smoke 全绿，并补拍线上截图
 
 ## 3. 明确不做（边界不变）
 - 不做绝对吉凶、健康诊断、人脸识别或面部图像分析；相法只读用户文字自述。
