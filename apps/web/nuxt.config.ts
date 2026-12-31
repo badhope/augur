@@ -42,7 +42,8 @@ export default defineNuxtConfig({
     viewTransition: true,
   },
   css: [
-    '@fontsource/lxgw-wenkai/400.css',
+    '@fontsource/lxgw-wenkai/latin-400.css',
+    '@fontsource/lxgw-wenkai/extra-400.css',
     '~/assets/css/main.css',
     '~/assets/css/report.css',
     '~/assets/css/knowledge.css',
