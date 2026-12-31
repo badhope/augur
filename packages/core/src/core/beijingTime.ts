@@ -46,6 +46,13 @@ export function formatBeijingWallClock(input: Date | number): string {
   return `${p.year}-${pad(p.month)}-${pad(p.day)} ${pad(p.hour)}:${pad(p.minute)}`
 }
 
+/** 北京时间日期键 YYYY-MM-DD（按东八区换日，不受服务器/UTC 时区影响） */
+export function beijingDateKey(input: Date | number = Date.now()): string {
+  const p = beijingWallClock(input)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${p.year}-${pad(p.month)}-${pad(p.day)}`
+}
+
 /** 把北京时间墙钟转成本地字段相同的 Date；仅用于只读 Date 本地字段的第三方库 */
 export function toBeijingWallClockDate(input: Date | number): Date {
   const p = beijingWallClock(input)

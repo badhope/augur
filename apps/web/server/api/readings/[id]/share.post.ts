@@ -15,8 +15,11 @@ export default defineEventHandler(async (event) => {
   const db = getDb()
   let share = db.select().from(readingShares).where(eq(readingShares.readingId, id)).get()
   if (!share) {
-    share = { token: newId('sh'), readingId: id, createdAt: new Date() }
-    db.insert(readingShares).values(share).run()
+    const candidate = { token: newId('sh'), readingId: id, createdAt: new Date() }
+    // reading_id 有唯一约束：并发生成时只有一个插入成功，其余请求取回同一条令牌
+    db.insert(readingShares).values(candidate).onConflictDoNothing({ target: readingShares.readingId }).run()
+    share = db.select().from(readingShares).where(eq(readingShares.readingId, id)).get()
   }
+  if (!share) apiFail(500, 'SHARE_FAILED', '分享链接生成失败，请稍后再试')
   return apiOk({ token: share.token, path: `/s/${share.token}` })
 })

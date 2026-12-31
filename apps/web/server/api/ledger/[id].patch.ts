@@ -1,6 +1,6 @@
 import { ClaimUpdateSchema } from '@augur/shared'
 import { getDb, claims, eq } from '@augur/db'
-import { getSessionUser } from '../../utils/auth'
+import { getSessionUser, isAdminRole } from '../../utils/auth'
 import { apiFail, apiOk, readValidatedJson, voterKeyOf } from '../../utils/response'
 
 export default defineEventHandler(async (event) => {
@@ -13,7 +13,8 @@ export default defineEventHandler(async (event) => {
   const visitorKey = voterKeyOf(event, null)
   const db = getDb()
   const row = db.select().from(claims).where(eq(claims.id, id)).get()
-  if (!row || (row.voterKey !== key && row.voterKey !== visitorKey && !user?.role?.includes('admin'))) {
+  // 与其他后台接口保持同一角色口径：admin / owner / operator 都可回填
+  if (!row || (row.voterKey !== key && row.voterKey !== visitorKey && !isAdminRole(user?.role))) {
     apiFail(404, 'CLAIM_NOT_FOUND', '没有找到这条应验记录')
   }
   const resolvedAt = parsed.status === 'pending' ? null : new Date()

@@ -146,13 +146,16 @@ export function getAiConsultAdminSnapshot(limit = 40): {
       if (value === 'up') stats.feedbackUp += 1
       else if (value === 'down') stats.feedbackDown += 1
     }
-    if (items.length >= limit) continue
     for (const message of messages) {
       if (!isRecord(message) || message.role !== 'assistant') continue
       const messageId = typeof message.id === 'string' ? message.id : ''
       if (!messageId || feedback[messageId] !== 'down') continue
       const reviewKey = feedbackReviewId(row.readingId, messageId)
       const review = reviewMap.get(reviewKey)
+      // 复盘队列总量按「差评消息」独立计数，不受返回条数 limit 截断影响
+      if (review?.status === 'reviewed') stats.feedbackReviews.reviewed += 1
+      else stats.feedbackReviews.pending += 1
+      if (items.length >= limit) continue
       items.push({
         readingId: row.readingId,
         messageId,
@@ -164,12 +167,7 @@ export function getAiConsultAdminSnapshot(limit = 40): {
         status: review?.status ?? 'pending',
         reviewedAt: review?.reviewedAt ? review.reviewedAt.toISOString() : null,
       })
-      if (items.length >= limit) break
     }
-  }
-  for (const item of items) {
-    if (item.status === 'reviewed') stats.feedbackReviews.reviewed += 1
-    else stats.feedbackReviews.pending += 1
   }
   return { stats, feedbackReviews: items }
 }
@@ -185,23 +183,23 @@ export function setFeedbackReview(input: {
   const id = feedbackReviewId(input.readingId, input.messageId)
   const now = new Date()
   const reviewedAt = input.status === 'reviewed' ? now : null
-  const existing = db.select().from(aiFeedbackReviews).where(eq(aiFeedbackReviews.id, id)).get()
-  if (existing) {
-    db.update(aiFeedbackReviews)
-      .set({ status: input.status, reviewedAt, reviewedBy: input.status === 'reviewed' ? reviewerId : null })
-      .where(eq(aiFeedbackReviews.id, id))
-      .run()
-  } else {
-    db.insert(aiFeedbackReviews)
-      .values({
-        id,
-        readingId: input.readingId,
-        messageId: input.messageId,
+  db.insert(aiFeedbackReviews)
+    .values({
+      id,
+      readingId: input.readingId,
+      messageId: input.messageId,
+      status: input.status,
+      reviewedAt,
+      reviewedBy: input.status === 'reviewed' ? reviewerId : null,
+    })
+    .onConflictDoUpdate({
+      target: aiFeedbackReviews.id,
+      set: {
         status: input.status,
         reviewedAt,
         reviewedBy: input.status === 'reviewed' ? reviewerId : null,
-      })
-      .run()
-  }
+      },
+    })
+    .run()
   return { id, status: input.status, reviewedAt: reviewedAt ? reviewedAt.toISOString() : null }
 }

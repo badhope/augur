@@ -1,3 +1,4 @@
+import { SAVED_CHART_LIMIT } from '@augur/shared'
 import { getDb, savedCharts, eq, desc } from '@augur/db'
 import { requireUser } from '../utils/auth'
 import { decryptJson } from '../utils/crypto'
@@ -6,7 +7,7 @@ import { apiOk } from '../utils/response'
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
   const db = getDb()
-  const rows = db.select().from(savedCharts).where(eq(savedCharts.userId, user.id)).orderBy(desc(savedCharts.createdAt)).limit(30).all()
+  const rows = db.select().from(savedCharts).where(eq(savedCharts.userId, user.id)).orderBy(desc(savedCharts.createdAt)).limit(SAVED_CHART_LIMIT).all()
   return apiOk({
     items: rows.map((row) => {
       let input: unknown = null

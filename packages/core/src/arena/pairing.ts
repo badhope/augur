@@ -3,6 +3,7 @@
  * Web 与 Agent 共用这一处，避免两端各自维护配对池。
  */
 import type { MasterId } from '../contract/master'
+import { beijingDateKey } from '../core/beijingTime'
 
 export type MasterPair = [MasterId, MasterId]
 
@@ -27,7 +28,7 @@ export const NO_BIRTH_MASTER_PAIRS: MasterPair[] = (() => {
 
 export function pickMasterPair(
   request: { question: string; domain: string; birth?: unknown },
-  dateKey: string = new Date().toISOString().slice(0, 10),
+  dateKey: string = beijingDateKey(Date.now()),
 ): MasterPair {
   const pool = request.birth ? BIRTH_MASTER_PAIRS : NO_BIRTH_MASTER_PAIRS
   let sum = 0

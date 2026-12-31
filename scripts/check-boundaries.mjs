@@ -5,7 +5,7 @@
  * 目标：平台是独立 Web 产品，不是社交软件机器人；确定性内核与会诊模块边界清楚，
  * 敏感信息只在服务端处理，任何页面都不绕过安全网关或硬编码密钥。
  */
-import { readdir, readFile, stat } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { dirname, extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -163,7 +163,7 @@ async function main() {
     // 版本号单一真源：shared 导出 AUGUR_VERSION，Web / Agent 只读取它，不再各写一份字面量
     const sharedFile = resolve(root, 'packages/shared/src/index.ts')
     const sharedText = existsSync(sharedFile) ? await readFile(sharedFile, 'utf8') : ''
-    if (!new RegExp(`AUGUR_VERSION\\s*=\\s*['\"]${expectedVersion.replace(/\./g, '\\.')}['\"]`).test(sharedText)) {
+    if (!new RegExp(`AUGUR_VERSION\\s*=\\s*['"]${expectedVersion.replace(/\./g, '\\.')}['"]`).test(sharedText)) {
       errors.push(`packages/shared/src/index.ts: AUGUR_VERSION 未同步为 ${expectedVersion}`)
     }
     for (const rel of ['apps/web/server/api/health.get.ts', 'apps/agent/src/app.ts']) {

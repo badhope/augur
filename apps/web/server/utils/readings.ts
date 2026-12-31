@@ -321,8 +321,18 @@ export async function createReadingFollowup(
 
   const followId = newId('fu')
   const now = new Date()
+  const limitReached = new Error('FOLLOWUP_LIMIT')
+  let createdTotal = existing.length + 1
   try {
     db.transaction((tx) => {
+      // 事务内复查上限：并发追问不会把同一份报告顶出上限
+      const current = tx
+        .select({ id: readingFollowups.id })
+        .from(readingFollowups)
+        .where(eq(readingFollowups.readingId, row.id))
+        .all().length
+      if (current >= MAX_READING_FOLLOWUPS) throw limitReached
+      createdTotal = current + 1
       tx.insert(readingFollowups)
         .values({
           id: followId,
@@ -348,6 +358,9 @@ export async function createReadingFollowup(
         .run()
     })
   } catch (error) {
+    if (error === limitReached) {
+      apiFail(400, 'FOLLOWUP_LIMIT', `同一份报告最多追问 ${MAX_READING_FOLLOWUPS} 次，可以另开一份新的问事`)
+    }
     console.error('[reading] 追问入库失败：', error)
     apiFail(500, 'STORAGE_FAILED', '追问保存失败，请稍后再试')
   }
@@ -360,7 +373,7 @@ export async function createReadingFollowup(
       createdAt: now.toISOString(),
       match: stripBirthFromMatch(match),
     },
-    remaining: Math.max(0, MAX_READING_FOLLOWUPS - existing.length - 1),
+    remaining: Math.max(0, MAX_READING_FOLLOWUPS - createdTotal),
     limit: MAX_READING_FOLLOWUPS,
   }
 }

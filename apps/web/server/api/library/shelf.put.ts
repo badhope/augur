@@ -1,5 +1,5 @@
 import { LibraryShelfSchema } from '@augur/shared'
-import { getDb, libraryShelves, eq } from '@augur/db'
+import { getDb, libraryShelves } from '@augur/db'
 import { requireUser } from '../../utils/auth'
 import { encryptJson } from '../../utils/crypto'
 import { apiOk, readValidatedJson } from '../../utils/response'
@@ -11,15 +11,13 @@ export default defineEventHandler(async (event) => {
   const db = getDb()
   const now = new Date()
   const payloadEnc = encryptJson(shelf)
-  const existing = db
-    .select({ userId: libraryShelves.userId })
-    .from(libraryShelves)
-    .where(eq(libraryShelves.userId, user.id))
-    .get()
-  if (existing) {
-    db.update(libraryShelves).set({ payloadEnc, updatedAt: now }).where(eq(libraryShelves.userId, user.id)).run()
-  } else {
-    db.insert(libraryShelves).values({ userId: user.id, payloadEnc, updatedAt: now }).run()
-  }
+  // 以 userId 主键做原子 upsert，多个标签页同时同步也不会撞主键
+  db.insert(libraryShelves)
+    .values({ userId: user.id, payloadEnc, updatedAt: now })
+    .onConflictDoUpdate({
+      target: libraryShelves.userId,
+      set: { payloadEnc, updatedAt: now },
+    })
+    .run()
   return apiOk({ shelf, updatedAt: now.toISOString() })
 })

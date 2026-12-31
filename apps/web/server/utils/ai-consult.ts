@@ -98,23 +98,20 @@ export async function saveReadingAiConsult(
   } catch {
     apiFail(400, 'INVALID_INPUT', 'AI 会诊记录无法序列化')
   }
-  if (serialized.length > MAX_AI_CONSULT_BYTES) {
+  if (Buffer.byteLength(serialized, 'utf8') > MAX_AI_CONSULT_BYTES) {
     apiFail(413, 'AI_CONSULT_TOO_LARGE', 'AI 会诊记录过大，无法保存到云端')
   }
   const payloadEnc = encryptJson({ messages: parsed.data.messages, feedback, branches } satisfies StoredAiConsult)
   const db = getDb()
   const now = new Date()
-  const existing = db.select({ readingId: aiConsults.readingId }).from(aiConsults).where(eq(aiConsults.readingId, row.id)).get()
-  if (existing) {
-    db.update(aiConsults)
-      .set({ payloadEnc, visitorId, userId: user?.id ?? null, updatedAt: now })
-      .where(eq(aiConsults.readingId, row.id))
-      .run()
-  } else {
-    db.insert(aiConsults)
-      .values({ readingId: row.id, visitorId, userId: user?.id ?? null, payloadEnc, createdAt: now, updatedAt: now })
-      .run()
-  }
+  // 以 readingId 主键原子 upsert，避免多个标签页/请求同时首次保存时撞主键
+  db.insert(aiConsults)
+    .values({ readingId: row.id, visitorId, userId: user?.id ?? null, payloadEnc, createdAt: now, updatedAt: now })
+    .onConflictDoUpdate({
+      target: aiConsults.readingId,
+      set: { payloadEnc, visitorId, userId: user?.id ?? null, updatedAt: now },
+    })
+    .run()
   return {
     saved: true,
     count: parsed.data.messages.length,
@@ -136,9 +133,13 @@ export async function deleteReadingAiConsult(
     apiFail(403, 'READING_READONLY', '这份报告只读，不能清空 AI 会诊记录')
   }
   const db = getDb()
-  const existing = db.select({ readingId: aiConsults.readingId }).from(aiConsults).where(eq(aiConsults.readingId, row.id)).get()
-  if (existing) db.delete(aiConsults).where(eq(aiConsults.readingId, row.id)).run()
-  const shareResult = db.delete(aiConsultShares).where(eq(aiConsultShares.readingId, row.id)).run()
-  db.delete(aiFeedbackReviews).where(eq(aiFeedbackReviews.readingId, row.id)).run()
-  return { deleted: Boolean(existing || Number((shareResult as { changes?: number }).changes ?? 0) > 0), revokedShares: Number((shareResult as { changes?: number }).changes ?? 0) }
+  // 清空会诊、撤销分享与反馈复盘放在同一事务，避免中途失败留下半清理状态
+  const result = db.transaction((tx) => {
+    const existing = tx.select({ readingId: aiConsults.readingId }).from(aiConsults).where(eq(aiConsults.readingId, row.id)).get()
+    if (existing) tx.delete(aiConsults).where(eq(aiConsults.readingId, row.id)).run()
+    const shareResult = tx.delete(aiConsultShares).where(eq(aiConsultShares.readingId, row.id)).run()
+    tx.delete(aiFeedbackReviews).where(eq(aiFeedbackReviews.readingId, row.id)).run()
+    return { hadConsult: Boolean(existing), revokedShares: Number((shareResult as { changes?: number }).changes ?? 0) }
+  })
+  return { deleted: result.hadConsult || result.revokedShares > 0, revokedShares: result.revokedShares }
 }

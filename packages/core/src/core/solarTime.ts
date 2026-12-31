@@ -58,16 +58,20 @@ export function toTrueSolarTime(
   if (!dm || !tm) return null
   const [year, month, day] = [Number(dm[1]), Number(dm[2]), Number(dm[3])]
   const [hour, minute] = [Number(tm[1]), Number(tm[2])]
-  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) return null
+  if (hour > 23 || minute > 59) return null
   if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) return null
+  // 校验真实公历日：2023-02-29、2024-04-31 等不存在的日期必须拒绝，不能让 Date 顺延成下个月
+  const wall = new Date(0)
+  wall.setUTCHours(hour, minute, 0, 0)
+  wall.setUTCFullYear(year, month - 1, day)
+  if (wall.getUTCFullYear() !== year || wall.getUTCMonth() !== month - 1 || wall.getUTCDate() !== day) return null
 
   const longitudeMinutes = (longitude - standardMeridian) * 4
   const eotMinutes = equationOfTime(dayOfYear(year, month, day))
   const offsetMinutes = longitudeMinutes + eotMinutes
 
   // 用 UTC 做纯算术，避开本地时区与夏令时；这里处理的是"墙上时间"
-  const base = Date.UTC(year, month - 1, day, hour, minute)
-  const shifted = new Date(base + Math.round(offsetMinutes * 60_000))
+  const shifted = new Date(wall.getTime() + Math.round(offsetMinutes * 60_000))
 
   const pad = (n: number) => String(n).padStart(2, '0')
   return {

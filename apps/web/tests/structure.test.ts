@@ -10,7 +10,7 @@ const read = (path: string) => readFileSync(resolve(root, path), 'utf8')
 
 describe('v2.5.1 语义与可访问性强化：版本单一真源、单 main 与页签面板关联', () => {
   it('版本号在 Web / Agent / 页脚 / 关于页共用 AUGUR_VERSION，不再写死旧版本', () => {
-    expect(AUGUR_VERSION).toBe('2.5.1')
+    expect(AUGUR_VERSION).toMatch(/^\d+\.\d+\.\d+$/)
     for (const file of ['package.json', 'apps/web/package.json', 'apps/agent/package.json', 'packages/core/package.json', 'packages/shared/package.json', 'packages/db/package.json']) {
       const pkg = JSON.parse(readFileSync(resolve(repo, file), 'utf8')) as { version: string }
       expect(pkg.version, file).toBe(AUGUR_VERSION)

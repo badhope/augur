@@ -1,5 +1,6 @@
 import type { BaziChart } from './bazi'
 import { tenGodOf } from './relations'
+import { beijingWallClock } from './beijingTime'
 
 export interface BaziTimelineYear {
   year: number
@@ -36,7 +37,7 @@ export interface BaziTimeline {
  * 流年干支沿用 lunar-typescript 的 LunarYear（不手推六十甲子）；
  * 十神只算天干对日主的关系，属于结构标注。
  */
-export async function buildBaziTimeline(chart: BaziChart, nowYear = new Date().getFullYear()): Promise<BaziTimeline | null> {
+export async function buildBaziTimeline(chart: BaziChart, nowYear = beijingWallClock(Date.now()).year): Promise<BaziTimeline | null> {
   const pillars = chart.luck?.pillars
   if (!pillars || pillars.length === 0 || !chart.dayMaster) return null
 

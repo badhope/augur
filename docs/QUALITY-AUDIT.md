@@ -423,3 +423,23 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 - **巡检网络观察**：线上巡检浏览器出口代理（响应头 `server: envoy`）偶发对字体静态资源报 `net::ERR_TOO_MANY_RETRIES`；源站直连 `curl` 同一字体 20 并发 20/20 返回 200，本地移动端首页连续 4 次 0 失败；页面 `font-display: swap` 有系统字体回退，不影响内容渲染，判定为测试链路网络重试，非站点故障。
 - **回归**：六包版本同步 `2.5.1`、`AUGUR_VERSION = '2.5.1'`、lock 刷新；`npm run check` 通过 **454 tests（core 233 / web 161 / agent 60）** + typecheck + 边界/内容门禁 + build；本地生产构建 18 路由桌面+390px 全部通过（`ALL LOCAL v2.5 CHECKS PASS`），`local-v250/` 截图巡检通过。
 - **发布与线上验收**：PR #190 CI pass，squash 合入 `3b5df51`；三端 `main` 同步 `3b5df51`，tag `v2.5.1` 三端同步，GitHub Release `v2.5.1`。生产环境部署 `3b5df51` 并重启服务；Web `/api/health`=2.5.1、Agent `/health`=2.5.1；线上 `smoke` 11/11；线上 Playwright 18 路由（1440×900 + 390×844）整轮通过（`ALL LOCAL v2.5 CHECKS PASS`，skip focus top=12 可见、页签/图谱/章节语义全部通过），截图 `Augur全计划验收/online-v250/`（不入库）。未改动 中转反代与其它实例。
+
+## 33. v2.5.2 全量代码扫描：缺陷修复与手写实现替换（2026-12-31）
+
+- **审计方式**：全仓静态扫描（`oxlint --deny correctness`、`knip`、依赖审计）+ 逐模块代码走读（共享校验、core 时间/历法、Web API 写入路径、AI 会诊与管理、前端工具函数、Agent、脚本门禁）+ 本地生产构建真实接口/界面回归。
+- **修复的真实缺陷**：
+  1. **按模块手写的日期/时刻校验不严**：`BirthSchema` 的生日仅查字符串，`2023-02-29`、`2024-04-31`、`24:00` 可进入链路。共享层新增 `CalendarDateSchema`（`z.iso.date` + 真实公历日 + 1900–2100）与 `ClockTimeSchema`（`z.iso.time` 严格 HH:mm），`BirthSchema`/`ChartBaziSchema`/`ProfileSaveSchema` 全部替换，Agent 删除重复宽松 `BirthSchema` 并改用共享 schema；`solarTime.ts` 补真实公历日反查，非法日期/时刻返回 `null`，不再被 `Date` 顺延成下月。
+  2. **检索高亮破坏 HTML 实体并存在注入风险**：`highlightSearchSnippet` 原在已转义文本上套正则，关键词 `amp`/`quot`/`lt` 会拆坏 `&amp;` 等实体。改为原始文本 `matchAll` 定位后分别 `escape-html` 再拼 `<mark>`，新增实体不破坏回归测试。
+  3. **时区混用导致跨日错账**：今日数据、六师轮值、离线会诊到期日、八字流年默认值、导出文件名与缓存格式化分散使用 UTC/本地时区。新增 `beijingDateKey`、缓存 `Intl.DateTimeFormat`（`hourCycle: 'h23'`），Web/Agent/core 统一按北京时间东八区换日；修复 `00:30` 曾显示为 `24:30`。
+  4. **并发写入非原子**：投票、书架、会诊速记、反馈复核直接查询后插入/更新，存在竞态重复或冲突。`votes`、`library_shelves`、`ai_consults`、`feedback_reviews` 改 Drizzle `onConflictDoUpdate`；`reading_shares` 改 `onConflictDoNothing` 后回读；保存排盘上限检查与插入、追问上限重新统计与写入、章节批注条数上限与重叠检查、读书会诊分享删除重插全部包进事务；`saved-charts` 列表 `limit` 由 30 更正为与上限一致的 50（`SAVED_CHART_LIMIT`）；`schema` 导出补齐 `aiConsults`、`libraryShelves`、`chapterAnnotations`。
+  5. **AI 会诊管理与限流问题**：`consult-guard` 达到 `maxKeys` 且桶全活跃时无法淘汰导致 Map 无限增长，改为先清过期再按最老键淘汰；会诊/分享快照大小限制由字符数改为 `Buffer.byteLength` UTF-8 字节数；删会诊改事务并返回计数；管理端待复核/已复核统计不再被 `limit` 截断；`ledger/[id].patch.ts` 管理员判断统一走 `isAdminRole`（修复含 `admin` 子串的误判）。
+  6. **重复手写被成熟库替换**：`aiConsultExtras.ts` 的标题提取改用 `marked.lexer()`（支持缩进代码块、`~~~` 围栏，避免误把代码内 `#` 当标题），新增递归 `markdownInlineText` 提取纯文本，控制字符改字符码扫描。
+  7. **其它清理**：`parse.ts` 去除多余转义；Agent `tools.ts`/`stream.ts` 去冗余 spread 与未用变量；`scripts/check-content.mjs`、`check-boundaries.mjs` 清理未用导入；`qimen.ts` 保留唯一 `qimen-dunjia` 类型声明引用并加 lint 说明。
+- **测试**：新增/补齐非法公历日期与时刻、北京时间跨 UTC 换日、`amp/quot/lt` 检索高亮实体、marked 缩进代码块/`~~~` 标题、限流 `maxKeys` 淘汰、Profile/Birth 非法输入、`dateKeyBeijing`/`formatDateTime` 边界等用例；web 161 → 166、core 233 → 234，合计 **460 tests**；`oxlint --deny correctness` 0 error（299 files）；`npm run check` 全绿（460 tests + typecheck + 边界/内容门禁 + build）；六个 package 与 lock workspace 条目同步 **2.5.2**，`npm ci --dry-run` exit 0。
+- **依赖审计记录**：`npm audit --omit=dev` 报 12 moderate + 2 high（0 critical），均为 Nuxt/nitro 构建工具链传递依赖（node-forge、tar、minimatch、glob、archiver、nitropack 等），修复需跨 Nuxt 大版本或降级，本轮不冒险升级，保留为后续升级项。
+- **本地生产构建验收（`Augur全计划验收/local-v252/`，不入库）**：
+  - 服务：Agent `:3100` `/health` 返回 `2.5.2`、7 tools；Web `:3000` `/api/health` 返回 `2.5.2`/`db: ready`；`/api/today` 200（农历二〇二六年冬月廿三）。
+  - 接口：`POST /api/readings` 提交 `2023-02-29`/`24:00` 返回 HTTP 400、`code=INVALID_INPUT`、消息「日期须为真实存在的日期（YYYY-MM-DD）」；合法生日问事创建成功并跳报告。
+  - 页面：17 条路由（`/`、`/about`、`/chart`、`/divine`、`/graph`、`/knowledge`、`/knowledge/wuxing-shengke`、`/articles/three-systems-boundaries`、`/ledger`、`/library`、`/library/notes`、`/library/suwen/ch1`、`/login`、`/masters`、`/me`、`/oracle`、带访客 Cookie 的报告页）桌面 1440×900 + 移动 390×844 全部 200、0 console/page error、0 横向溢出；检索「体用」提交后 `mark` 23 个、命中 19 处、无溢出；截图 `local-v252-home-desktop.png`、`local-v252-home-mobile.png`、`local-v252-library-search-desktop.png`、`local-v252-library-search-mobile.png`、`local-v252-reading-desktop.png`、`local-v252-reading-mobile.png`。
+  - 观察：审计脚本首次用 curl 创建的报告在无访客 Cookie 的浏览器上下文返回 404（归属校验正常表现）；在浏览器上下文内重新创建后桌面/移动均 200、正文 3008/4569 字、0 error。
+- **发布与线上验收**：待部署后补记。

@@ -11,6 +11,7 @@ import type { QimenChart } from '../core/qimen'
 import type { LiurenChart } from '../core/liuren'
 import type { XiangfaChart } from '../core/xiangfa'
 import { parseAnswer } from './parse'
+import { beijingDateKey } from '../core/beijingTime'
 
 /**
  * 盘面字段的中文标签。
@@ -206,9 +207,8 @@ export function localAnswer(
   const anchor =
     (anchorRaw.length > 26 ? `${anchorRaw.slice(0, 26)}…` : anchorRaw).replace(/[。！？!?，,、；;：:\s]+$/, '') ||
     '这次的问题'
-  const due = new Date(now)
-  due.setDate(due.getDate() + 7)
-  const dueDate = due.toISOString().slice(0, 10)
+  // 截止日按北京时间换日：+7 天后仍以 Asia/Shanghai 的日期为准，不因 UTC 差 8 小时提前一天
+  const dueDate = beijingDateKey(now + 7 * 86_400_000)
 
   const text = [
     '## 盘',

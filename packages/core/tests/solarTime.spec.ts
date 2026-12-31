@@ -55,4 +55,11 @@ describe('真太阳时校正', () => {
     expect(toTrueSolarTime('2024-06-15', '12:00', 999)).toBeNull()
     expect(toTrueSolarTime('bad', '12:00', 120)).toBeNull()
   })
+
+  it('不存在的公历日期返回 null（不能被 Date 顺延成下个月）', () => {
+    expect(toTrueSolarTime('2023-02-29', '12:00', 120)).toBeNull()
+    expect(toTrueSolarTime('2024-04-31', '12:00', 120)).toBeNull()
+    expect(toTrueSolarTime('2024-00-10', '12:00', 120)).toBeNull()
+    expect(toTrueSolarTime('2024-06-15', '24:00', 120)).toBeNull()
+  })
 })
