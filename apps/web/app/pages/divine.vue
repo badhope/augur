@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { parseLongitudeInput } from '~/utils/form'
+import { smoothScrollToY } from '~/utils/motion'
 useHead({
   title: '问事 · 六师选对 · 两师独立会诊',
   meta: [{ name: 'description', content: '写下你正在权衡的具体处境，Augur 从六师中选对，生成两师独立会诊、古籍引文与可验证断言。' }],
@@ -146,7 +147,7 @@ async function submit() {
     if (data?.code === 'SAFETY_BLOCK') {
       safetyText.value = data.message ?? '这类问题不适合用术数回答。'
       safetyLevel.value = data.detail?.level ?? 'crisis'
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      smoothScrollToY(0)
     } else {
       errorText.value = errorMessage(error, '提交失败，请稍后再试')
     }

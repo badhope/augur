@@ -32,6 +32,16 @@ input[type='search']::-webkit-search-decoration {
   position: relative;
 }
 
+/* 触发器与下拉面板之间留了 12px 间距：用透明桥接区接住指针，慢速下滑时菜单不会提前收起 */
+.nav-group::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 14px;
+}
+
 .nav-group-trigger {
   position: relative;
   display: inline-flex;
