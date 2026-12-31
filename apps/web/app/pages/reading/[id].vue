@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from 'vue'
 import { copyText } from '~/utils/browser'
+import { smoothScrollToY } from '~/utils/motion'
 import { citationBookMap, citationHref } from '~/utils/citation'
 import type { PosterReadingInput } from '~/utils/reportPoster'
 import { renderArticleMarkdown, renderArticleMarkdownCached } from '~/utils/markdown'
@@ -1337,8 +1338,7 @@ function scrollToAiConsultSearchHit() {
   const target = range?.startContainer.parentElement
   if (!target) return
   const rect = target.getBoundingClientRect()
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  window.scrollTo({ top: Math.max(0, rect.top + window.scrollY - 180), behavior: reduce ? 'auto' : 'smooth' })
+  smoothScrollToY(rect.top + window.scrollY - 180)
 }
 
 function updateAiConsultSearch(scroll = false) {
@@ -1432,8 +1432,7 @@ function jumpToAiHeading(heading: MarkdownHeading) {
   const target = nodes[heading.index] ?? null
   if (!target) return
   const rect = target.getBoundingClientRect()
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  window.scrollTo({ top: Math.max(0, rect.top + window.scrollY - 96), behavior: reduce ? 'auto' : 'smooth' })
+  smoothScrollToY(rect.top + window.scrollY - 96)
   aiConsultOutlineOpen.value = false
 }
 
@@ -2081,8 +2080,7 @@ function jumpToAiLatest() {
   const top = form
     ? Math.max(0, rect.bottom + window.scrollY - window.innerHeight + 24)
     : Math.max(0, rect.top + window.scrollY - 88)
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  window.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' })
+  smoothScrollToY(top)
 }
 
 useEventListener(window, 'scroll', scheduleAiJumpLatestUpdate, { passive: true })

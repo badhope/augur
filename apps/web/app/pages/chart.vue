@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { parseLongitudeInput } from '~/utils/form'
+import { smoothScrollToY } from '~/utils/motion'
 import type {
   BaziChart,
   CompareResponse,
@@ -522,7 +523,7 @@ async function loadSavedChart(item: SavedChart) {
     }
   }
   if (item.kind === 'ziwei' && item.result) ziwei.value = item.result as ZiweiChart
-  window.scrollTo({ top: 0, behavior: 'smooth' })
+  smoothScrollToY(0)
 }
 
 async function removeSaved(id: string) {

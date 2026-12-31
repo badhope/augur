@@ -132,4 +132,36 @@ describe('v2.5.1 语义与可访问性强化：版本单一真源、单 main 与
     const canvas = read('app/components/KnowledgeGraphCanvas.client.vue')
     for (const needle of ['normalizeCanvasAccessibility', "canvas.setAttribute('tabindex', '-1')", "canvas.setAttribute('aria-hidden', 'true')", 'role="img"']) expect(canvas, needle).toContain(needle)
   })
+
+  it('v2.5.3 滚动与动效：换页即时归位、短时回顶、倾斜分主题、触屏不挂倾斜', () => {
+    const mainCss = readFileSync(resolve(root, 'app/assets/css/main.css'), 'utf8')
+    const reportCss = readFileSync(resolve(root, 'app/assets/css/report.css'), 'utf8')
+    expect(mainCss).not.toContain('scroll-behavior: smooth')
+    expect(reportCss).not.toContain('scroll-behavior: smooth')
+
+    const motion = read('app/utils/motion.ts')
+    for (const needle of ['prefers-reduced-motion: reduce', 'requestAnimationFrame', "addEventListener('wheel'", "addEventListener('touchstart'", "behavior: 'instant'", '460']) {
+      expect(motion, needle).toContain(needle)
+    }
+
+    const backToTop = read('app/components/BackToTop.vue')
+    expect(backToTop).toContain('smoothScrollToY(0)')
+    expect(backToTop).not.toContain("behavior: reduce ? 'auto' : 'smooth'")
+
+    const plugin = read('app/plugins/cosmic-effects.client.ts')
+    expect(plugin).toContain('if (reduceMotion || coarsePointer) {')
+    expect(plugin).toContain('clearTilt()')
+
+    const xuanqiong = readFileSync(resolve(root, 'app/assets/css/xuanqiong.css'), 'utf8')
+    expect(xuanqiong).toContain('.home-hero-copy > * {\n  animation: hero-copy-rise')
+    expect(xuanqiong).toContain("html[data-theme='dark'] [data-tilt].is-tilting")
+    const lightTilt = xuanqiong.slice(xuanqiong.indexOf('[data-tilt].is-tilting {'), xuanqiong.indexOf("html[data-theme='dark'] [data-tilt].is-tilting"))
+    expect(lightTilt).toContain('var(--shadow')
+    expect(lightTilt).not.toContain('rgba(0, 0, 0, 0.52)')
+    expect(readFileSync(resolve(root, 'app/assets/css/nav.css'), 'utf8')).toContain('.nav-group::after')
+
+    const reading = read('app/pages/reading/[id].vue')
+    expect(reading).toContain('smoothScrollToY(')
+    expect(reading).not.toContain("behavior: reduce ? 'auto' : 'smooth'")
+  })
 })

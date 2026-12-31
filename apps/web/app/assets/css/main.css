@@ -48,7 +48,7 @@
 }
 
 html {
-  scroll-behavior: smooth;
+  /* 页面跳转的滚动位置由 Vue Router 即时处理；全局平滑会让长页换页时从旧位置缓慢滑回顶部 */
   -webkit-text-size-adjust: 100%;
 }
 

@@ -484,11 +484,7 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
-}
+/* 报告目录锚点与换页滚动一律即时定位；用户主动跳转由页面脚本做短时平滑（见 utils/motion.ts） */
 
 @media print {
   .report-toc {
