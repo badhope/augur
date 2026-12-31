@@ -1,5 +1,5 @@
 import { VoteSchema } from '@augur/shared'
-import { getDb, votes, eq } from '@augur/db'
+import { getDb, votes } from '@augur/db'
 import { buildReadingDetail, getOwnedReading } from '../../../utils/readings'
 import { apiFail, apiOk, readValidatedJson, voterKeyOf } from '../../../utils/response'
 import { newId } from '../../../utils/crypto'
@@ -16,22 +16,22 @@ export default defineEventHandler(async (event) => {
   const db = getDb()
   const key = voterKeyOf(event, user?.id)
   const now = new Date()
-  const existing = db.select().from(votes).where(eq(votes.readingId, row.id)).all().find((v) => v.voterKey === key)
-  if (existing) {
-    db.update(votes).set({ choice: parsed.choice, createdAt: now }).where(eq(votes.id, existing.id)).run()
-  } else {
-    db.insert(votes)
-      .values({
-        id: newId('vt'),
-        readingId: row.id,
-        voterKey: key,
-        userId: user?.id ?? null,
-        choice: parsed.choice,
-        masterAId: masterA.masterId,
-        masterBId: masterB.masterId,
-        createdAt: now,
-      })
-      .run()
-  }
+  // 依赖 unique(readingId, voterKey) 原子 upsert，避免并发重复投票撞唯一索引
+  db.insert(votes)
+    .values({
+      id: newId('vt'),
+      readingId: row.id,
+      voterKey: key,
+      userId: user?.id ?? null,
+      choice: parsed.choice,
+      masterAId: masterA.masterId,
+      masterBId: masterB.masterId,
+      createdAt: now,
+    })
+    .onConflictDoUpdate({
+      target: [votes.readingId, votes.voterKey],
+      set: { choice: parsed.choice, createdAt: now },
+    })
+    .run()
   return apiOk({ choice: parsed.choice })
 })

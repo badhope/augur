@@ -115,6 +115,12 @@ describe('共享契约与中文标签', () => {
     expect(ProfileSaveSchema.safeParse({ ...base, consent: false }).success).toBe(false)
     expect(ProfileSaveSchema.safeParse({ ...base, consent: true, longitude: 120 }).success).toBe(true)
     expect(ProfileSaveSchema.safeParse({ ...base, consent: true, longitude: 200 }).success).toBe(false)
+    expect(ProfileSaveSchema.safeParse({ ...base, date: '2023-02-29', consent: true }).success).toBe(false)
+    expect(ProfileSaveSchema.safeParse({ ...base, date: '2024-13-01', consent: true }).success).toBe(false)
+    expect(ProfileSaveSchema.safeParse({ ...base, time: '24:00', consent: true }).success).toBe(false)
+    expect(ProfileSaveSchema.safeParse({ ...base, time: '08:60', consent: true }).success).toBe(false)
+    expect(ProfileSaveSchema.safeParse({ ...base, date: '1899-12-31', consent: true }).success).toBe(false)
+    expect(ProfileSaveSchema.safeParse({ ...base, date: '2024-02-29', time: '23:59', consent: true }).success).toBe(true)
   })
 
   it('合盘对比校验：双方生辰必填且 mode 只能为八字或紫微', () => {
@@ -172,9 +178,14 @@ describe('共享契约与中文标签', () => {
     expect(ClaimUpdateSchema.safeParse({ status: '猜对了' }).success).toBe(false)
   })
 
-  it('生辰 schema 默认性别为 unknown', () => {
+  it('生辰 schema 默认性别为 unknown，并拒绝不存在的日期与非法时刻', () => {
     const parsed = BirthSchema.parse({ date: '2000-01-01', time: '08:00' })
     expect(parsed.gender).toBe('unknown')
+    expect(BirthSchema.safeParse({ date: '2023-02-29', time: '08:00' }).success).toBe(false)
+    expect(BirthSchema.safeParse({ date: '2024-04-31', time: '08:00' }).success).toBe(false)
+    expect(BirthSchema.safeParse({ date: '2000-01-01', time: '24:00' }).success).toBe(false)
+    expect(BirthSchema.safeParse({ date: '2000-01-01', time: '08:60' }).success).toBe(false)
+    expect(BirthSchema.safeParse({ date: '2101-01-01', time: '08:00' }).success).toBe(false)
   })
 })
 

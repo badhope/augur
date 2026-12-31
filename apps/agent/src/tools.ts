@@ -91,9 +91,7 @@ const meihuaTool = createTool({
   }),
   execute: async (inputData) => {
     try {
-      const result = await calculateMeihua(new Date(inputData.at), {
-        ...(inputData.question ? { question: inputData.question } : {}),
-      })
+      const result = await calculateMeihua(new Date(inputData.at), { question: inputData.question })
       const hasFact = 'fact' in result
       return {
         ok: hasFact,

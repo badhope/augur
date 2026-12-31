@@ -1,5 +1,6 @@
 import type { ChartFact } from '../contract/reading'
 import { toTrueSolarTime } from './solarTime'
+import { beijingWallClock } from './beijingTime'
 
 export interface BaziInput {
   date: string
@@ -208,7 +209,7 @@ export async function calculateBazi(input: BaziInput): Promise<BaziResult> {
     const dayMasterWuxing = WUXING_BY_GAN[dayMaster] ?? '未知'
 
     // 大运需要"现在"才知道走到哪一步；传 nowAge 反而不如传年份直接
-    const nowYear = new Date().getFullYear()
+    const nowYear = beijingWallClock(Date.now()).year
     const luck = buildLuck(eight as unknown as EightCharLike, input.gender ?? 'unknown', nowYear)
     // 流年干支：同一年出生的人流年相同，直接问历法库
     const { LunarYear } = await import('lunar-typescript')

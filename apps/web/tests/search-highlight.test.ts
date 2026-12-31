@@ -21,4 +21,11 @@ describe('全站速查：典籍摘录高亮', () => {
   it('空关键词返回纯转义文本', () => {
     expect(highlightSearchSnippet('<用神>', '   ')).toBe('&lt;用神&gt;')
   })
+
+  it('关键词命中 HTML 实体名时不破坏转义（amp / quot / lt）', () => {
+    expect(highlightSearchSnippet('A & B < C', 'amp')).toBe('A &amp; B &lt; C')
+    expect(highlightSearchSnippet('A & B < C', '&')).toBe('A <mark>&amp;</mark> B &lt; C')
+    expect(highlightSearchSnippet('say "hi" & lt', 'quot')).toBe('say &quot;hi&quot; &amp; lt')
+    expect(highlightSearchSnippet('A &amp; B', 'amp')).toBe('A &amp;<mark>amp</mark>; B')
+  })
 })

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /** 全站唯一版本号：Web API、Agent、页脚与关于页统一读取，避免多处硬编码漂移 */
-export const AUGUR_VERSION = '2.5.1'
+export const AUGUR_VERSION = '2.5.2'
 
 /** 问事领域：与内核 ReadingDomain 保持一致，中文标签只在展示层使用 */
 const DOMAIN_IDS = ['career', 'love', 'study', 'health', 'wealth', 'family', 'general'] as const
@@ -22,10 +22,22 @@ export const DOMAIN_LABEL: Record<DomainId, string> = Object.fromEntries(
   DOMAIN_OPTIONS.map((item) => [item.value, item.label]),
 ) as Record<DomainId, string>
 
+/** 公历日期：交给 Zod 内置 ISO 日期校验（拒绝 2023-02-29、2024-13-01 等不存在的日期） */
+export const CalendarDateSchema = z
+  .iso
+  .date({ error: '日期须为真实存在的日期（YYYY-MM-DD）' })
+  .refine((value) => {
+    const year = Number(value.slice(0, 4))
+    return year >= 1900 && year <= 2100
+  }, '日期年份需在 1900–2100 之间')
+
+/** 钟表时间：严格 HH:mm（Zod 内置 ISO 时间校验，拒绝 24:00 / 08:60） */
+export const ClockTimeSchema = z.iso.time({ precision: -1, error: '时间格式应为 HH:mm' })
+
 /** 创建问事的请求体 */
 export const BirthSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '出生日期格式应为 YYYY-MM-DD'),
-  time: z.string().regex(/^\d{2}:\d{2}$/, '出生时间格式应为 HH:mm'),
+  date: CalendarDateSchema,
+  time: ClockTimeSchema,
   gender: z.enum(['male', 'female', 'unknown']).default('unknown'),
   longitude: z.number().min(70).max(140).optional(),
 })
@@ -119,9 +131,12 @@ export const ReadingAiConsultShareCreateSchema = z.object({
 })
 export type ReadingAiConsultShareCreateInput = z.infer<typeof ReadingAiConsultShareCreateSchema>
 
+/** 排盘工作台：每位用户最多保留 50 张已存盘面（写入与列表读取共用同一上限） */
+export const SAVED_CHART_LIMIT = 50
+
 export const ChartBaziSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  time: z.string().regex(/^\d{2}:\d{2}$/),
+  date: CalendarDateSchema,
+  time: ClockTimeSchema,
   gender: z.enum(['male', 'female', 'unknown']).default('unknown'),
   longitude: z.number().min(70).max(140).optional(),
 })
@@ -244,8 +259,8 @@ export const VoteSchema = z.object({
 
 export const ProfileSaveSchema = z.object({
   name: z.string().trim().min(1, '请填写档案名称').max(30, '档案名称不超过 30 字'),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  time: z.string().regex(/^\d{2}:\d{2}$/),
+  date: CalendarDateSchema,
+  time: ClockTimeSchema,
   gender: z.enum(['male', 'female', 'unknown']).default('unknown'),
   longitude: z.number().min(70).max(140).optional(),
   consent: z.literal(true, { message: '需要明确同意后再保存出生信息' }),

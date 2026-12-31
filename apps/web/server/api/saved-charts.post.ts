@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { getDb, savedCharts, eq, and, desc } from '@augur/db'
+import { SAVED_CHART_LIMIT } from '@augur/shared'
+import { getDb, savedCharts, eq } from '@augur/db'
 import { requireUser } from '../utils/auth'
 import { encryptJson, newId } from '../utils/crypto'
 import { apiFail, apiOk, readValidatedJson } from '../utils/response'
@@ -16,25 +17,29 @@ export default defineEventHandler(async (event) => {
   const { title, kind, input, result } = await readValidatedJson(event, SaveChartSchema, '盘面数据不完整')
 
   const db = getDb()
-  const existing = db
-    .select({ id: savedCharts.id })
-    .from(savedCharts)
-    .where(and(eq(savedCharts.userId, user.id)))
-    .orderBy(desc(savedCharts.createdAt))
-    .all()
-  if (existing.length >= 50) apiFail(400, 'CHART_LIMIT', '最多保存 50 张盘面，请先删除旧记录')
-
   const id = newId('ch')
-  db.insert(savedCharts)
-    .values({
-      id,
-      userId: user.id,
-      title,
-      kind,
-      inputEnc: encryptJson(input),
-      resultEnc: encryptJson(result),
-      createdAt: new Date(),
-    })
-    .run()
+  const createdAt = new Date()
+  // 条数上限与写入放在同一事务：并发保存不会突破 50 张上限
+  db.transaction((tx) => {
+    const existing = tx
+      .select({ id: savedCharts.id })
+      .from(savedCharts)
+      .where(eq(savedCharts.userId, user.id))
+      .all()
+    if (existing.length >= SAVED_CHART_LIMIT) {
+      apiFail(400, 'CHART_LIMIT', `最多保存 ${SAVED_CHART_LIMIT} 张盘面，请先删除旧记录`)
+    }
+    tx.insert(savedCharts)
+      .values({
+        id,
+        userId: user.id,
+        title,
+        kind,
+        inputEnc: encryptJson(input),
+        resultEnc: encryptJson(result),
+        createdAt,
+      })
+      .run()
+  })
   return apiOk({ id, title, kind })
 })

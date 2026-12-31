@@ -1,3 +1,4 @@
+// oxlint-disable-next-line typescript/triple-slash-reference
 /// <reference path="../types/qimen-dunjia.d.ts" />
 /**
  * Augur v2 · 奇门遁甲（时家转盘 · 拆补法）确定性内核

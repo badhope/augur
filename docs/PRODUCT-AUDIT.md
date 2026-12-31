@@ -135,3 +135,18 @@
 | 字体子集 | 只引入 latin + extra 两个子集，构建产物仅 2 个 woff2，去掉韩文/西里尔/希腊冗余子集（韩文 258KB 不再下载） |
 | 质量 | 454 tests（core 233 / web 161 / agent 60）+ typecheck + 边界/内容门禁 + build 全绿；`structure.test.ts` 9 例防回归；本地 + 线上 Playwright 18 路由桌面+390px 通过，smoke 11/11；102 条站内链接 102/102 返回 200（详见 QUALITY-AUDIT 第 31–32 节） |
 | 发布 | v2.5.0 PR #189 `6e2c22e`、v2.5.1 PR #190 `3b5df51`；三端 `main`、tag `v2.5.0`/`v2.5.1`、GitHub Release 与 GZ 线上版本一致；未改动 HK 反代与其它实例 |
+
+---
+
+## 10. v2.5.2 全量扫描：缺陷修复与生态替换
+
+| 项 | 结果 |
+| --- | --- |
+| 输入校验 | 共享 `CalendarDateSchema`（真实公历日 + 1900–2100）与 `ClockTimeSchema`（严格 HH:mm）替换各模块宽松校验；`solarTime` 非法日期返回 `null`，API 对 `2023-02-29`/`24:00` 返回 400 |
+| 检索高亮 | 改为原文定位 + 分段 `escape-html` 后拼 `<mark>`，修复 `amp`/`quot`/`lt` 拆坏 HTML 实体与注入风险 |
+| 时区 | 新增 `beijingDateKey` 并统一 core/Web/Agent 按北京时间换日；缓存 `Intl.DateTimeFormat`，修复 `00:30` 显示 `24:30` |
+| 并发写入 | 投票/书架/会诊/反馈改 `onConflictDoUpdate`，分享改 `onConflictDoNothing` 回读；保存排盘、追问、批注、会诊分享包事务；saved-charts 列表上限 30 → 50 与保存上限一致 |
+| 限流与管理 | `consult-guard` 达 `maxKeys` 后可淘汰最老键；快照大小按 UTF-8 字节；待复核统计不被 `limit` 截断；管理员判断统一 `isAdminRole` |
+| 生态替换 | AI 会诊标题提取改 `marked.lexer()`，支持缩进代码块与 `~~~` 围栏，代码内 `#` 不再误判为标题 |
+| 质量 | **460 tests**（core 234 / web 166 / agent 60）+ typecheck + 边界/内容门禁 + build 全绿；`oxlint --deny correctness` 0 error；本地生产构建 17 路由桌面+390px 全部通过、0 error/0 溢出（详见 QUALITY-AUDIT 第 33 节） |
+| 依赖审计 | `npm audit` 14 个传递漏洞集中在 Nuxt/nitro 构建链，跨大版本升级风险高，记录待后续专项处理 |

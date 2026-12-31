@@ -1,4 +1,4 @@
-import { calculateGanzhiAt, calculateMeihua, TIYONG_LABEL, type TiYong } from '@augur/core'
+import { beijingDateKey, beijingWallClock, calculateGanzhiAt, calculateMeihua, TIYONG_LABEL, type TiYong } from '@augur/core'
 import { installCorpusReader } from '../utils/corpus'
 import { apiOk } from '../utils/response'
 import { ttlCache } from '../utils/cache'
@@ -18,11 +18,13 @@ export default defineEventHandler(async (event) => {
   return getToday(async () => {
     installCorpusReader()
     const now = new Date()
-    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 0)
-    const result = await calculateMeihua(startOfDay, { question: `今日气象-${startOfDay.toISOString().slice(0, 10)}` })
+    // 按北京时间取「今天 09:00」的墙钟字段，不依赖服务器所在时区
+    const wall = beijingWallClock(now)
+    const startOfDay = new Date(wall.year, wall.month - 1, wall.day, 9, 0, 0)
+    const result = await calculateMeihua(startOfDay, { question: `今日气象-${beijingDateKey(now)}` })
     if ('error' in result) {
       return apiOk({
-        date: startOfDay.toISOString(),
+        date: now.toISOString(),
         relation: '比和',
         text: '今日且慢一点，先把手边能把握的事做好。',
         fact: null,

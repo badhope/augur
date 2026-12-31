@@ -258,7 +258,6 @@ export function buildMetaExtras(
     text: passage.text.slice(0, 220),
   }))
   const compressed = compressConsultHistory(followUp?.history ?? [])
-  const history = compressed.history
   const historyChars = compressed.usedChars
   const masterChars = answers.reduce((sum, answer) => sum + Math.min(answer.text.length, 1800), 0)
   const passageChars = passagesForPrompt(prepared.passages).length

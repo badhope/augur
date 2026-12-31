@@ -2,6 +2,7 @@
  * AI 会诊交互增强纯函数（M2-01/02/03/04/05/06）：
  * 搜索计数、Markdown 大纲提取、改写预设、文本附件校验、会话摘要与主题标签。
  */
+import { marked, type Token } from 'marked'
 import { extractQuotedFollowup } from './aiConsult'
 
 export type ConsultRewriteMode = 'concise' | 'expand' | 'actions' | 'verify'
@@ -60,22 +61,28 @@ export interface MarkdownHeading {
   index: number
 }
 
-/** 从 Markdown 提取 h2/h3 标题（忽略代码块中的 # 行），用于长回答大纲 */
+/** 把行内 Markdown token 还原为纯文本（保留文字、丢弃链接地址与标记符号） */
+function markdownInlineText(tokens: Token[]): string {
+  return tokens
+    .map((token) => {
+      if ('tokens' in token && Array.isArray(token.tokens)) return markdownInlineText(token.tokens)
+      if (token.type === 'br') return ' '
+      if (token.type === 'html' || token.type === 'space' || token.type === 'hr') return ''
+      return typeof (token as { text?: unknown }).text === 'string' ? String((token as { text: string }).text) : ''
+    })
+    .join('')
+}
+
+/** 从 Markdown 提取 h2/h3 标题（交给 marked 词法分析，缩进代码块 / ~~~ 围栏里的 # 行不会误判） */
 export function extractMarkdownHeadings(markdown: string, max = 16): MarkdownHeading[] {
-  const lines = String(markdown ?? '').replace(/\r\n/g, '\n').split('\n')
   const headings: MarkdownHeading[] = []
-  let inFence = false
-  for (const line of lines) {
-    if (/^\s*```/.test(line)) {
-      inFence = !inFence
-      continue
-    }
-    if (inFence) continue
-    const match = line.match(/^\s*(#{2,3})\s+(.+?)\s*#*\s*$/)
-    if (!match) continue
-    const text = match[2]!.replace(/[*_`~]/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').trim()
+  const tokens = marked.lexer(String(markdown ?? '').replace(/\r\n/g, '\n'))
+  for (const token of tokens) {
+    if (token.type !== 'heading') continue
+    if (token.depth !== 2 && token.depth !== 3) continue
+    const text = markdownInlineText(token.tokens ?? []).trim()
     if (!text) continue
-    headings.push({ level: match[1]!.length === 2 ? 2 : 3, text: text.slice(0, 60), index: headings.length })
+    headings.push({ level: token.depth, text: text.slice(0, 60), index: headings.length })
     if (headings.length >= max) break
   }
   return headings
@@ -99,6 +106,15 @@ export type AttachmentValidation =
   | { ok: true; attachment: ConsultAttachment; chars: number }
   | { ok: false; error: string }
 
+/** 检测 C0 控制字符（保留 \t \n \r），避免把二进制文件当纯文本附件 */
+function hasBinaryControlChars(text: string): boolean {
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index)
+    if (code <= 8 || code === 11 || code === 12 || (code >= 14 && code <= 31)) return true
+  }
+  return false
+}
+
 /** 校验 TXT/MD 纯文本附件：扩展名、大小、空内容、二进制控制字符、总计 20KB 上限 */
 export function validateConsultAttachment(
   input: { name: string; size?: number; text: string },
@@ -116,7 +132,7 @@ export function validateConsultAttachment(
   }
   let text = String(input.text ?? '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n')
   if (!text.trim()) return { ok: false, error: '附件内容为空' }
-  if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(text)) {
+  if (hasBinaryControlChars(text)) {
     return { ok: false, error: '附件看起来包含二进制内容，仅支持纯文本 TXT / MD' }
   }
   if (text.length > CONSULT_ATTACHMENT_MAX_CHARS) {
