@@ -1,6 +1,6 @@
 # Augur AI 会诊对标总计划书（Master Plan）
 
-> 当前版本：v2.1.0（2026-12-30）· 线上入口 <https://augur.badhope.top>
+> 当前版本：v2.3.0（2026-12-31；旧 NDJSON 路由与代理已移除，只保留 UIMessage Stream）· 线上入口 <https://augur.badhope.top>
 > 参考仓：`references/augur-fusion/`（12 个浅克隆，仅本地参考，不入库）
 > 定位：本文件是 Augur AI 会诊后续迭代的**唯一真源**。以后每轮直接按第 3 节执行队列取第一个未勾选项推进，不需要用户再回复「继续」。
 

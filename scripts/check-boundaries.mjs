@@ -160,16 +160,24 @@ async function main() {
     }
   }
   if (expectedVersion) {
-    const runtimeFiles = [
-      ['apps/web/server/api/health.get.ts', `version: '${expectedVersion}'`],
-      ['apps/agent/src/app.ts', `version: '${expectedVersion}'`],
-    ]
-    for (const [rel, needle] of runtimeFiles) {
+    // 版本号单一真源：shared 导出 AUGUR_VERSION，Web / Agent 只读取它，不再各写一份字面量
+    const sharedFile = resolve(root, 'packages/shared/src/index.ts')
+    const sharedText = existsSync(sharedFile) ? await readFile(sharedFile, 'utf8') : ''
+    if (!new RegExp(`AUGUR_VERSION\\s*=\\s*['\"]${expectedVersion.replace(/\./g, '\\.')}['\"]`).test(sharedText)) {
+      errors.push(`packages/shared/src/index.ts: AUGUR_VERSION 未同步为 ${expectedVersion}`)
+    }
+    for (const rel of ['apps/web/server/api/health.get.ts', 'apps/agent/src/app.ts']) {
       const file = resolve(root, rel)
       if (!existsSync(file)) errors.push(`缺少文件：${rel}`)
-      else if (!(await readFile(file, 'utf8')).includes(needle)) {
-        errors.push(`${rel}: 版本号未同步为 ${expectedVersion}`)
+      else if (!(await readFile(file, 'utf8')).includes('AUGUR_VERSION')) {
+        errors.push(`${rel}: 必须从 @augur/shared 读取 AUGUR_VERSION，不得硬编码版本号`)
       }
+    }
+    if (/version:\s*['"]\d+\.\d+\.\d+['"]/.test(await readFile(resolve(root, 'apps/agent/src/app.ts'), 'utf8'))) {
+      errors.push('apps/agent/src/app.ts: 不得再写死版本号字面量')
+    }
+    if (/version:\s*['"]\d+\.\d+\.\d+['"]/.test(await readFile(resolve(root, 'apps/web/server/api/health.get.ts'), 'utf8'))) {
+      errors.push('apps/web/server/api/health.get.ts: 不得再写死版本号字面量')
     }
     const docNeedles = [
       ['README.md', `version-${expectedVersion}`],
@@ -186,6 +194,15 @@ async function main() {
   }
   for (const envFile of ['.env', 'apps/web/.env', 'apps/agent/.env']) {
     if (existsSync(resolve(root, envFile))) errors.push(`${envFile}: 本地环境变量文件不得留在仓库中`)
+  }
+
+  /* 6.1 旧版 AI 会诊 NDJSON 代理/路由不得回流；只保留 UIMessage Stream */
+  for (const legacy of ['apps/web/server/api/consult.post.ts', 'apps/web/server/api/consult/stream.post.ts']) {
+    if (existsSync(resolve(root, legacy))) errors.push(`${legacy}: 旧版会诊代理已移除，不得重新引入`)
+  }
+  const agentAppText = existsSync(resolve(root, 'apps/agent/src/app.ts')) ? await readFile(resolve(root, 'apps/agent/src/app.ts'), 'utf8') : ''
+  if (/app\.post\(['"]\/api\/consult\/stream['"]/.test(agentAppText)) {
+    errors.push('apps/agent/src/app.ts: 旧版 /api/consult/stream 已移除，不得重新注册')
   }
 
   /* 7. Agent 层不得反向依赖平台数据库 / Web 内部实现 */

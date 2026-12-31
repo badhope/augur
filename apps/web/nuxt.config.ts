@@ -44,6 +44,10 @@ export default defineNuxtConfig({
   css: [
     '@fontsource/lxgw-wenkai/400.css',
     '~/assets/css/main.css',
+    '~/assets/css/report.css',
+    '~/assets/css/knowledge.css',
+    '~/assets/css/reader.css',
+    '~/assets/css/ai-consult-v2.css',
     '~/assets/css/day.css',
     '~/assets/css/nav.css',
     '~/assets/css/theme-dark.css',

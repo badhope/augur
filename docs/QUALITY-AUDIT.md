@@ -371,3 +371,18 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
   - `/divine` 六师文案与无生辰/有生辰问事流程正常；报告页 `ReportFacts` 显示奇门九宫、六壬四课三传与相法七类信号事实卡，移动端无横向溢出。
 - **遗留修复**：`useDialogFocusTrap` 在 `v-if` 卸载/立即关闭时延迟到 DOM 补丁后归还焦点且确认元素仍在文档；第 27 节未实际拍摄的线上截图记录已改为如实说明。
 - **线上验收（v2.2.0 部署后，`https://augur.badhope.top`）**：`/api/health`=2.2.0，`npm run smoke` **11/11**；线上 Playwright（`ignoreHTTPSErrors`）通过：奇门指定 `2024-01-15 10:00` 显示「阳遁8局」与九宫（截图 `online-v220-qimen.png`）、大六壬四课 4 张三传 3 张（`online-v220-liuren.png`）、相法七卡且动作含「正在投简历」约束含「只够三个月」（`online-v220-xiangfa.png`）、六师榜 6 张卡（`online-v220-masters.png`）、`/api/graph` 39 节点 / 94 关系且 `?node=master:qimen` 侧栏云台先生（`online-v220-graph.png`）、真实问事报告盘面速览出紫微+奇门事实卡（`online-v220-reading-facts.png`）、移动端 390px 奇门/六师榜无横向溢出（`online-v220-mobile-qimen.png`、`online-v220-mobile-masters.png`）、0 pageerror / 0 console error。截图在 `Augur全计划验收/online-v220/`，不入库。
+
+
+## 29. v2.3.0 代码体检、六系统补齐与样式模块化（2026-12-31）
+
+- **真实缺口（v2.2.0 遗留）**：首页文案已写「六套语言 / 六副镜片」，但 `index.vue` 的 `systems` 只有八字/紫微/梅花 3 项，奇门/大六壬/相法卡片未渲染；关于页 `stacks` 只写八字紫微梅花、`defaults` 4 项（含典籍替代方法卡）、步骤 02 仍写「无生辰则按时刻起梅花」；Agent `/api/harness/metrics` 的 `version` 仍硬编码 `2.0.1`。本轮全部修复并加结构回归测试。
+- **首页与关于页**：新增 `apps/web/app/components/SystemArt.vue`（6 种体系 × 独立 SVG 小景，全部使用主题变量）；首页 `systems` 扩为 6 项（壹子平八字、贰紫微斗数、叁梅花易数、肆奇门遁甲、伍大六壬、陆相法观察），桌面两行三列、移动端横向滑动；关于页默认引擎改为 6 张方法卡（`.steps-grid-six` 桌面 3 列 / 平板 2 列 / 手机 1 列），步骤 02/03 与 AI 会诊说明同步六师口径。
+- **版本单一真源**：`packages/shared/src/index.ts` 导出 `AUGUR_VERSION = '2.3.0'`，Web `/api/health`、Agent `/health` 与 `/api/harness/metrics`（原 2.0.1 → 统一）、`SiteFooter.vue`、`about.vue` 全部读取；六个 `package.json` 与 `package-lock.json` workspace 条目同步 2.3.0；`scripts/check-boundaries.mjs` 改查共享常量并禁止 Web/Agent 写死版本字面量。
+- **旧代码清理**：删除 `apps/web/server/api/consult.post.ts`、`apps/web/server/api/consult/stream.post.ts` 与 Agent 路由 `POST /api/consult/stream`（内部 `createConsultStream` 管线保留）；`app.test.ts` 删除旧 NDJSON 路由测试并新增旧路由 404 回归（agent 61 → 60 tests）；`main.css` 删除旧版会诊结果块 `.agent-result*` / `.agent-pill*` / `.agent-point*` / `.agent-empty` / `.agent-sources*` / `.ai-thinking-note` / `.ai-tool-list` 共 41 条死规则；`check-boundaries.mjs` 增加旧代理/旧路由回流拦截。
+- **样式模块化**：`main.css` 9,812 → 5,678 行（含文件头注释），拆出 `report.css`（770 行：报告事实卡/后台用户/报告目录/应验簿/个人中心）、`knowledge.css`（1,822 行：知识库/典籍阅览/Agent harness 观测）、`reader.css`（351 行：报告与章节目录滚动）、`ai-consult-v2.css`（924 行：AI 会诊 v2/双模型对照/长期背景速记）；Nuxt `css` 数组顺序与原 `main.css` 顺序一致（main → report → knowledge → reader → ai-consult-v2 → day → nav → theme → xuanqiong → light → modern → graph → poster-doc），级联不变。
+- **测试与门禁**：`npm run check` 通过 **450 tests（core 233 / web 157 / agent 60）** + typecheck + 边界/内容门禁 + build；新增 `apps/web/tests/structure.test.ts` 5 例（版本单一真源与六包一致、首页六卡六插图、关于页六系统、旧端点移除、CSS 拆分与死样式清除）。
+- **本地生产构建 Playwright（`Augur全计划验收/local-v230/`，不入库）**：
+  - 首页桌面：`.system-card` = 6、`data-art` = `[bazi,ziwei,meihua,qimen,liuren,xiangfa]`、每卡 1 个 `.system-art svg`、链接分别为 `/chart?tab=bazi|ziwei|meihua|qimen|liuren|xiangfa`、页脚含 `v2.3.0`、无横向溢出；390px：6 卡、无横向溢出、`.systems-grid` 可横向滚动。
+  - 关于页：`.steps-grid-six .step-card` = 6、正文出现「当前为 Augur v2.3.0 正式版」、含奇门/大六壬/文字观察、无横向溢出。
+  - 11 个公开路由（`/`、`/about`、`/chart?tab=bazi|qimen|liuren|xiangfa`、`/masters`、`/graph`、`/library`、`/oracle`、`/divine`）均无横向溢出；`/api/health` 返回 2.3.0，旧 `/api/consult` 与 `/api/consult/stream` 均返回 404。
+  - 截图复核发现并修复：六壬三传节点在暗色下用 `.art-line` 深色填充导致「初/中/末」文字不可见 → 改用 `.art-cell` 浅底 + `.art-glyph` 深字，亮暗主题均清晰（`local-v230-home-six-full.png`、`local-v230-home-six-dark-full.png`、`local-v230-about-six-full.png`、`local-v230-home-mobile-full.png`）。

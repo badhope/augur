@@ -12,7 +12,7 @@ import type { ConsultInput } from './workflow.ts'
  * - delta → 标准 `text-start` / `text-delta` / `text-end`（前端用 `useChat` 自动投影为 text part）
  *
  * 这样前端可以直接用 Vercel AI SDK 官方 `@ai-sdk/vue` 的 `useChat` + `DefaultChatTransport`，
- * 不再自己维护 ReadableStream/NDJSON 解析与 40ms 缓冲；旧 `/api/consult/stream` 保留兼容。
+ * 不再自己维护 ReadableStream/NDJSON 解析与 40ms 缓冲；旧 `/api/consult/stream` 与 Web 代理已于 v2.3.0 移除。
  */
 
 export interface ConsultDoneData {
