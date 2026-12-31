@@ -186,6 +186,16 @@ async function applyStates() {
   }
 }
 
+/** G6 会给每个 canvas 写 tabindex="1"；画布是视觉层，键盘操作走页面搜索与节点索引，统一降为 -1 并隐藏于读屏 */
+function normalizeCanvasAccessibility() {
+  const root = containerRef.value
+  if (!root) return
+  root.querySelectorAll('canvas').forEach((canvas) => {
+    canvas.setAttribute('tabindex', '-1')
+    canvas.setAttribute('aria-hidden', 'true')
+  })
+}
+
 async function initGraph() {
   if (!containerRef.value) return
   const token = ++initToken
@@ -239,6 +249,7 @@ async function initGraph() {
     })
     rendering = true
     await instance.render()
+    normalizeCanvasAccessibility()
     if (token !== initToken) return
     rendering = false
     try {
@@ -336,7 +347,12 @@ defineExpose({ focusNode, fitView, zoomBy, exportImage })
 
 <template>
   <div class="kg-canvas-wrap">
-    <div ref="containerRef" class="kg-canvas" aria-label="玄学知识图谱画布" />
+    <div
+      ref="containerRef"
+      class="kg-canvas"
+      role="img"
+      aria-label="知识图谱画布：节点与关系网络；可用左侧搜索、类型筛选与节点索引浏览具体条目"
+    />
     <div v-if="failed" class="kg-fallback">
       <p>图谱画布未能加载，可刷新重试，或直接在右侧列表与知识库页阅读词条。</p>
     </div>

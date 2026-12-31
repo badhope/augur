@@ -2,9 +2,18 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v2.4.0**（2026-12-31）
+当前正式版本：**v2.5.0**（2026-12-31）
 
 ---
+
+## v2.5.0 · 语义与可访问性强化：单 main、跳转主内容与页签面板关联（2026-12-31）
+
+- **HTML 语义**：典籍章节页 `chapter-main` 与知识词条详情页 `kb-detail-main` 原为嵌套在布局 `<main>` 内的第二个 `<main>`，改为 `<article>`，全站页面只保留一个主区域；代码类名与样式不变。
+- **跳到主要内容**：默认布局新增 `.skip-link`（仅键盘聚焦时显现）并通过 `#main-content` 指向主区域，主区域 `tabindex="-1"`，键盘用户可跳过顶部导航。
+- **页签面板语义**：`SectionTabs` 增加 `idPrefix`、页签 `id` / `aria-controls`；典籍阅览室与六师榜面板补 `id`、`role="tabpanel"`、`aria-labelledby`；排盘页七个页签补 `aria-controls`，结果区补 `role="tabpanel"`、`:aria-labelledby` 与 `aria-live="polite"`；典籍检索表单补 `role="search"` 与 `aria-label`。
+- **图谱画布**：G6 生成的 4 个 `<canvas>` 原本带 `tabindex="1"` 抢占 Tab 顺序，渲染后统一降为 `tabindex="-1"` 并 `aria-hidden="true"`；容器补 `role="img"` 与可读说明。
+- **主题按钮语义**：移除站点头部与移动抽屉主题按钮上与「切换到暗色/亮色」动作标签冲突的 `aria-pressed`；`<meta name="color-scheme">` 改为 `light dark`。
+- **回归**：`structure.test.ts` 7 → 9 例；`npm run check` 通过 **454 tests（core 233 / web 161 / agent 60）** + typecheck + 边界/内容门禁 + build（本地与线上验收见 QUALITY-AUDIT 第 31 节）。
 
 ## v2.4.0 · 体验收口：水合修复、首页口径与键盘可访问性（2026-12-31）
 

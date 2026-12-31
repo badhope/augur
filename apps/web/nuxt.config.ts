@@ -9,7 +9,7 @@ export default defineNuxtConfig({
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
-        { name: 'color-scheme', content: 'dark' },
+        { name: 'color-scheme', content: 'light dark' },
         { name: 'theme-color', content: '#050812' },
         {
           name: 'description',

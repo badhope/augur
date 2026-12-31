@@ -95,7 +95,7 @@ useHead({
       </section>
 
       <div class="kb-detail-grid" :data-category="entry.category">
-        <main class="kb-detail-main">
+        <article class="kb-detail-main">
           <section class="kb-block kb-block-oneline">
             <p class="eyebrow">一句话理解</p>
             <p class="kb-oneline-text">{{ entry.oneLine }}</p>
@@ -170,7 +170,7 @@ useHead({
             </NuxtLink>
             <span v-else />
           </nav>
-        </main>
+        </article>
 
         <aside class="kb-detail-side">
           <div class="kb-side-card">

@@ -8,9 +8,9 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const repo = resolve(root, '../..')
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8')
 
-describe('v2.4.0 体验收口：版本单一真源、六系统全量与交互回归', () => {
+describe('v2.5.0 语义与可访问性强化：版本单一真源、单 main 与页签面板关联', () => {
   it('版本号在 Web / Agent / 页脚 / 关于页共用 AUGUR_VERSION，不再写死旧版本', () => {
-    expect(AUGUR_VERSION).toBe('2.4.0')
+    expect(AUGUR_VERSION).toBe('2.5.0')
     for (const file of ['package.json', 'apps/web/package.json', 'apps/agent/package.json', 'packages/core/package.json', 'packages/shared/package.json', 'packages/db/package.json']) {
       const pkg = JSON.parse(readFileSync(resolve(repo, file), 'utf8')) as { version: string }
       expect(pkg.version, file).toBe(AUGUR_VERSION)
@@ -102,5 +102,34 @@ describe('v2.4.0 体验收口：版本单一真源、六系统全量与交互回
       expect(chart, key).toContain(key)
     }
     expect(read('app/pages/library/index.vue')).toContain('aria-live="polite"')
+  })
+
+
+  it('v2.5.0 语义：页面不再嵌套 main，布局提供跳到主要内容与唯一主区域', () => {
+    const layout = read('app/layouts/default.vue')
+    expect(layout).toContain('href="#main-content"')
+    expect(layout).toContain('id="main-content"')
+    expect(layout).toContain('tabindex="-1"')
+    expect(readFileSync(resolve(root, 'app/assets/css/main.css'), 'utf8')).toContain('.skip-link')
+    expect(read('app/pages/library/[book]/[chapter].vue')).not.toContain('<main')
+    expect(read('app/pages/library/[book]/[chapter].vue')).toContain('<article class="chapter-main">')
+    expect(read('app/pages/knowledge/[slug].vue')).not.toContain('<main')
+    expect(read('app/pages/knowledge/[slug].vue')).toContain('<article class="kb-detail-main">')
+    expect(readFileSync(resolve(root, 'nuxt.config.ts'), 'utf8')).toContain("content: 'light dark'")
+  })
+
+  it('v2.5.0 可访问性：页签与面板关联、排盘结果 live region、图谱画布退出 Tab 顺序、主题按钮语义', () => {
+    const tabs = read('app/components/SectionTabs.vue')
+    for (const needle of ['idPrefix', 'aria-controls', '-tab-', '-panel-']) expect(tabs, needle).toContain(needle)
+    const library = read('app/pages/library/index.vue')
+    for (const needle of ['id-prefix="library"', 'id="library-panel-books"', 'aria-labelledby="library-tab-books"', 'id="library-panel-search"', 'aria-labelledby="library-tab-search"', 'role="search"']) expect(library, needle).toContain(needle)
+    const masters = read('app/pages/masters.vue')
+    for (const needle of ['id-prefix="masters"', 'id="masters-panel-intro"', 'id="masters-panel-ranking"', 'role="tabpanel"']) expect(masters, needle).toContain(needle)
+    const chart = read('app/pages/chart.vue')
+    for (const needle of [':aria-controls="`chart-panel-${item.id}`"', ':id="`chart-panel-${tab}`"', 'role="tabpanel"', 'aria-live="polite"']) expect(chart, needle).toContain(needle)
+    expect(read('app/components/SiteHeader.vue')).not.toContain(':aria-pressed="isLight"')
+    expect(read('app/components/MobileDrawer.vue')).not.toContain(':aria-pressed="isLight"')
+    const canvas = read('app/components/KnowledgeGraphCanvas.client.vue')
+    for (const needle of ['normalizeCanvasAccessibility', "canvas.setAttribute('tabindex', '-1')", "canvas.setAttribute('aria-hidden', 'true')", 'role="img"']) expect(canvas, needle).toContain(needle)
   })
 })

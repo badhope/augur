@@ -167,7 +167,7 @@ onMounted(() => {
           class="theme-toggle"
           :aria-label="isLight ? '切换到暗色主题' : '切换到亮色主题'"
           :title="isLight ? '切换到暗色主题 · 玄穹观星台' : '切换到亮色主题 · 宣纸青岚'"
-          :aria-pressed="isLight"
+         
           @click="toggleTheme()"
         >
           <AugurIcon :name="isLight ? 'moon' : 'sun'" />

@@ -647,7 +647,7 @@ useHead({
         <p v-if="!filteredChapters.length" class="form-hint chapter-toc-empty">没有匹配的章节，换个关键词试试。</p>
       </aside>
 
-      <main class="chapter-main">
+      <article class="chapter-main">
         <p class="breadcrumb">
           <NuxtLink to="/">首页</NuxtLink><span>/</span><NuxtLink to="/library">典籍阅览室</NuxtLink><span>/</span>
           <NuxtLink :to="`/library/${data.book.id}`">{{ data.book.title }}</NuxtLink><span>/</span><span>{{ data.chapter.title }}</span>
@@ -760,7 +760,7 @@ useHead({
             </NuxtLink>
           </div>
         </article>
-      </main>
+      </article>
 
       <div v-if="queryKeyword && matchCount" class="match-fab no-print" role="group" aria-label="检索命中导航">
         <span class="match-fab-count">“{{ queryKeyword }}” <strong>{{ currentMatch + 1 }} / {{ matchCount }}</strong></span>
