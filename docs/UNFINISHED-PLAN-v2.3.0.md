@@ -2,7 +2,7 @@
 
 > 起点：v2.2.0（2026-12-31）。原则：只做真实缺口、旧代码清理、模块化与回归验证；不新增外部门派与产品边界，不把内部计划勾完当作质量完成。
 >
-> **状态：本地全部完成，线上部署验收待执行（部署后勾选最后一项并补记 QUALITY-AUDIT 第 29 节）。**
+> **状态：全部完成（2026-12-31）。v2.3.0 已发布上线，三端同步、tag/Release、GZ 源站部署与线上验收通过，证据见 `docs/QUALITY-AUDIT.md` 第 29 节。**
 
 ## A. v2.2.0 遗留缺口补齐
 
@@ -34,9 +34,9 @@
 - [x] D1 `npm run check`：450 tests（core 233 / web 157 / agent 60）+ typecheck + 边界/内容门禁 + build 全绿。
 - [x] D2 本地生产构建 Playwright：首页 6 卡 / 6 SVG（`data-art` 六种）、页脚 v2.3.0；关于页 6 张默认引擎卡与 v2.3.0；11 个公开页面 0 横向溢出；390px 首页无溢出且六卡可横滑；`/api/health`=2.3.0；旧 `/api/consult`、`/api/consult/stream` 均 404。
 - [x] D3 本地截图复核：亮/暗六卡、关于六卡、移动端首页；修复六壬三传节点在暗色下文字不可见的对比度问题。
-- [ ] D4 提交 PR、CI 通过、合入 `main`，三端（GitHub/Gitee/GitCode）同步并打 `v2.3.0` tag / GitHub Release。
-- [ ] D5 腾讯云 GZ 源站部署（`/opt/augur/app` 拉到 Gitee main → `npm ci` → `npm run build` → 重启 `augur-web`/`augur-agent`），清理临时文件；不动 HK 反代与其它实例。
-- [ ] D6 线上 `/api/health`、Agent `/health`、`/api/harness/metrics` 均为 2.3.0；`npm run smoke` 11/11；线上 Playwright 验收首页六卡/关于页六系统/旧端点 404/移动端并补拍线上截图；更新 QUALITY-AUDIT 第 29 节与记忆卡。
+- [x] D4 提交 PR、CI 通过、合入 `main`，三端（GitHub/Gitee/GitCode）同步并打 `v2.3.0` tag / GitHub Release。
+- [x] D5 腾讯云 GZ 源站部署（`/opt/augur/app` 拉到 Gitee main → `npm ci` → `npm run build` → 重启 `augur-web`/`augur-agent`），清理临时文件；不动 HK 反代与其它实例。
+- [x] D6 线上 `/api/health`、Agent `/health`、`/api/harness/metrics` 均为 2.3.0；`npm run smoke` 11/11；线上 Playwright 验收首页六卡/关于页六系统/旧端点 404/移动端并补拍线上截图；更新 QUALITY-AUDIT 第 29 节与记忆卡。
 
 ## E. 明确不做
 
