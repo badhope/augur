@@ -150,3 +150,4 @@
 | 生态替换 | AI 会诊标题提取改 `marked.lexer()`，支持缩进代码块与 `~~~` 围栏，代码内 `#` 不再误判为标题 |
 | 质量 | **460 tests**（core 234 / web 166 / agent 60）+ typecheck + 边界/内容门禁 + build 全绿；`oxlint --deny correctness` 0 error；本地生产构建 17 路由桌面+390px 全部通过、0 error/0 溢出（详见 QUALITY-AUDIT 第 33 节） |
 | 依赖审计 | `npm audit` 14 个传递漏洞集中在 Nuxt/nitro 构建链，跨大版本升级风险高，记录待后续专项处理 |
+| 发布 | PR #192 squash `925cbda`；GitHub/Gitee/GitCode `main`、tag `v2.5.2`、GitHub Release 与 GZ 线上版本一致；线上 smoke 11/11、Playwright 17 路由桌面+390px 通过（详见 QUALITY-AUDIT 第 33 节）；未改动 HK 反代与其它实例 |
