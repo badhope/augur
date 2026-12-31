@@ -15,7 +15,7 @@
 - **数据与统计一致性**：Drizzle `schema` 对象补全漏掉的 `aiConsults`、`libraryShelves`、`chapterAnnotations`；已存盘面列表上限由 30 修正为 50，与保存上限共用 `SAVED_CHART_LIMIT`；管理后台 AI 复盘队列的 `pending/reviewed` 统计覆盖扫描到的全部差评消息，不再被返回条数 `limit` 截断；应验簿回填权限改用统一的 `isAdminRole`（admin / owner / operator）。
 - **用生态库替换手写逻辑**：AI 会诊 Markdown 标题大纲改用 `marked` 词法分析（缩进代码块、`~~~` 围栏不再误提取标题，支持行内加粗与链接文字）；附件二进制控制字符检测改为字符码判断；滑动窗口限流桶达到 `maxKeys` 时按插入顺序硬淘汰最老活跃桶，保证内存有硬上限。
 - **静态检查**：`oxlint --deny correctness` 清零（299 个文件 0 warning / 0 error），清理未使用导入与变量、多余正则转义，补齐脚本正则转义写法。
-- **回归**：`npm run check` 通过 **460 tests（core 234 / web 166 / agent 60）** + typecheck + 边界/内容门禁 + build；本地生产构建 Playwright 回归 18 路由桌面 + 390px 全部通过（详见 `docs/QUALITY-AUDIT.md` 第 33 节）。
+- **回归**：`npm run check` 通过 **460 tests（core 234 / web 166 / agent 60）** + typecheck + 边界/内容门禁 + build；本地生产构建 Playwright 回归 17 路由桌面 + 390px 全部通过（详见 `docs/QUALITY-AUDIT.md` 第 33 节）。
 
 ## v2.5.1 · 字体子集与跳转链接收口（2026-12-31）
 
