@@ -1415,7 +1415,7 @@ input[type='search']::-webkit-search-decoration {
   font-weight: 600;
 }
 
-/* 三师视图切换 */
+/* 六师视图切换 */
 .masters-view-panel {
   animation: view-panel-in 0.22s ease both;
 }

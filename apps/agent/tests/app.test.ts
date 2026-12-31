@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { app } from '../src/app.ts'
 import { resetConsultMetrics } from '../src/metrics.ts'
+import { AUGUR_VERSION } from '@augur/shared'
 
 describe('Augur AI 会诊模块 HTTP 接口', () => {
   it('健康检查返回服务信息', async () => {
@@ -18,7 +19,7 @@ describe('Augur AI 会诊模块 HTTP 接口', () => {
     }
     expect(body.ok).toBe(true)
     expect(body.service).toBe('augur-agent')
-    expect(body.version).toBe('2.2.0')
+    expect(body.version).toBe(AUGUR_VERSION)
     expect(['local', 'mastra']).toContain(body.mode)
     expect(Array.isArray(body.models)).toBe(true)
     expect(body.fallbackCount).toBe(Math.max(0, body.models.length - 1))
@@ -32,9 +33,10 @@ describe('Augur AI 会诊模块 HTTP 接口', () => {
     expect(res.status).toBe(200)
     const body = (await res.json()) as {
       ok: boolean
-      data: { total: number; tools: string[]; maxSteps: number; models: Record<string, unknown>; recent: unknown[] }
+      data: { version: string; total: number; tools: string[]; maxSteps: number; models: Record<string, unknown>; recent: unknown[] }
     }
     expect(body.ok).toBe(true)
+    expect(body.data.version).toBe(AUGUR_VERSION)
     expect(body.data.total).toBe(0)
     expect(body.data.tools).toHaveLength(7)
     expect(body.data.maxSteps).toBe(3)
@@ -77,24 +79,6 @@ describe('Augur AI 会诊模块 HTTP 接口', () => {
     expect(body.data.harness.fallbackUsed).toBe(false)
     expect(body.data.harness.degraded).toBe(false)
     expect(body.data.harness.passageCount).toBeGreaterThanOrEqual(0)
-  })
-
-  it('流式会诊接口返回 NDJSON，未配置模型时走本地整理', async () => {
-    const res = await app.request('/api/consult/stream', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ question: '最近在考虑要不要换个方向发展？', domain: 'career', context: '补充：目前还有半年毕业。' }),
-    })
-    expect(res.status).toBe(200)
-    expect(res.headers.get('content-type') ?? '').toContain('application/x-ndjson')
-    expect(res.headers.get('x-accel-buffering')).toBe('no')
-    const text = await res.text()
-    const events = text.split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, unknown>)
-    expect(events[0]?.type).toBe('status')
-    expect(events.some((event) => event.type === 'delta')).toBe(true)
-    const done = events.find((event) => event.type === 'done')!
-    expect(done.mode).toBe('local')
-    expect(text).toContain('半年毕业')
   })
 
   it('UIMessage Stream 会诊接口返回标准 SSE 事件流', async () => {
@@ -168,21 +152,13 @@ describe('Augur AI 会诊模块 HTTP 接口', () => {
     expect(((await blocked.json()) as { code: string }).code).toBe('SAFETY_BLOCK')
   })
 
-  it('流式会诊接口校验输入上限与安全网关', async () => {
-    const bad = await app.request('/api/consult/stream', {
+  it('旧 NDJSON 流式接口已移除', async () => {
+    const res = await app.request('/api/consult/stream', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ question: 'a', domain: 'general' }),
+      body: JSON.stringify({ question: '最近在考虑要不要换个方向发展？', domain: 'career' }),
     })
-    expect(bad.status).toBe(400)
-    const blocked = await app.request('/api/consult/stream', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ question: '我不想活了，想从楼顶跳下去一了百了', domain: 'health' }),
-    })
-    expect(blocked.status).toBe(422)
-    const body = (await blocked.json()) as { code: string }
-    expect(body.code).toBe('SAFETY_BLOCK')
+    expect(res.status).toBe(404)
   })
 
   it('一次成功会诊会记录到 harness 指标', async () => {

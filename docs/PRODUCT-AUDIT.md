@@ -95,3 +95,16 @@
 | K4 长期背景速记 | Badseed Memory / StudyFlow 长期记忆 | 本机 localStorage 管理（最多 8 条×500 字、去重、启用/删除）；启用项拼入 `context` 进入每次会诊与证据面板/导出 | 仅存本机浏览器，不写服务端、不进公开快照；面板提示勿写证件号/密码/精确住址；不做云端跨设备同步 |
 
 **未吸收边界**：Badseed 实时语音通话/工作区产物/自定义助手角色/多会话管理；StudyFlow 教师 AI 动作写操作与二次确认；Astra 计费/额度/渠道探活；参考仓工具审批、生成式 UI、Mastra 多 Agent 网络路由——均不属于「一报告一线程 + 只读工具」的 Augur 产品边界。完整审计见 `docs/AI-CONSULT-MASTER-PLAN.md` 第 7 节。
+
+---
+
+## 7. v2.3.0 代码体检与结构收口
+
+| 项 | 结果 |
+| --- | --- |
+| 首页 | 「六副镜片」由 3 张卡补齐为 6 张（八字/紫微/梅花/奇门/大六壬/相法观察），各配独立 SVG 小景；移动端横向滑动 |
+| 关于页 | 默认引擎 6 项方法卡、问事步骤与 AI 会诊说明统一六师/六系统口径 |
+| 版本 | `AUGUR_VERSION` 单一真源覆盖 Web `/api/health`、Agent `/health` 与 harness 指标（修复原 2.0.1 漂移）、页脚与关于页；六包同步 2.3.0 |
+| 旧代码 | 删除 Web 旧 `/api/consult`、`/api/consult/stream` 代理与 Agent 旧 NDJSON 路由；删除 41 条旧版会诊结果死 CSS |
+| 样式 | `main.css` 按域拆为 5 个样式模块，原加载顺序不变 |
+| 质量 | 450 tests + typecheck + 边界/内容门禁 + build 全绿；`structure.test.ts` 5 例防回归；本地生产构建 Playwright 与线上验收通过（详见 QUALITY-AUDIT 第 29 节） |

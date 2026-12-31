@@ -16,7 +16,7 @@ import {
  * （messages / trigger / id + 自定义 question/domain/birth/context）；
  * 这里校验会诊参数后转发到 apps/agent 的 `/api/consult/ui`，原样透传
  * `text/event-stream`（含 `x-vercel-ai-ui-message-stream: v1` 与 SSE 心跳）。
- * 旧 `/api/consult/stream`（NDJSON）保留作回退与旧客户端兼容。
+ * 旧 `/api/consult/stream`、`/api/consult` 代理已于 v2.3.0 移除，只保留本流式入口。
  */
 export default defineEventHandler(async (event) => {
   const agentUrl = (process.env.AUGUR_AGENT_URL || '').replace(/\/$/, '')
