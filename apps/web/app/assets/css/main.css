@@ -86,7 +86,6 @@ body {
   font-weight: 700;
   text-decoration: none;
   box-shadow: var(--shadow);
-  transition: top 0.18s ease;
 }
 
 .skip-link:focus {

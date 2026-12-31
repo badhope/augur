@@ -8,9 +8,9 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const repo = resolve(root, '../..')
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8')
 
-describe('v2.5.0 语义与可访问性强化：版本单一真源、单 main 与页签面板关联', () => {
+describe('v2.5.1 语义与可访问性强化：版本单一真源、单 main 与页签面板关联', () => {
   it('版本号在 Web / Agent / 页脚 / 关于页共用 AUGUR_VERSION，不再写死旧版本', () => {
-    expect(AUGUR_VERSION).toBe('2.5.0')
+    expect(AUGUR_VERSION).toBe('2.5.1')
     for (const file of ['package.json', 'apps/web/package.json', 'apps/agent/package.json', 'packages/core/package.json', 'packages/shared/package.json', 'packages/db/package.json']) {
       const pkg = JSON.parse(readFileSync(resolve(repo, file), 'utf8')) as { version: string }
       expect(pkg.version, file).toBe(AUGUR_VERSION)
@@ -105,7 +105,7 @@ describe('v2.5.0 语义与可访问性强化：版本单一真源、单 main 与
   })
 
 
-  it('v2.5.0 语义：页面不再嵌套 main，布局提供跳到主要内容与唯一主区域', () => {
+  it('v2.5.1 语义：页面不再嵌套 main，布局提供跳到主要内容与唯一主区域', () => {
     const layout = read('app/layouts/default.vue')
     expect(layout).toContain('href="#main-content"')
     expect(layout).toContain('id="main-content"')
@@ -118,7 +118,7 @@ describe('v2.5.0 语义与可访问性强化：版本单一真源、单 main 与
     expect(readFileSync(resolve(root, 'nuxt.config.ts'), 'utf8')).toContain("content: 'light dark'")
   })
 
-  it('v2.5.0 可访问性：页签与面板关联、排盘结果 live region、图谱画布退出 Tab 顺序、主题按钮语义', () => {
+  it('v2.5.1 可访问性：页签与面板关联、排盘结果 live region、图谱画布退出 Tab 顺序、主题按钮语义', () => {
     const tabs = read('app/components/SectionTabs.vue')
     for (const needle of ['idPrefix', 'aria-controls', '-tab-', '-panel-']) expect(tabs, needle).toContain(needle)
     const library = read('app/pages/library/index.vue')
