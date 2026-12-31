@@ -120,3 +120,18 @@
 | 键盘可访问性 | `SectionTabs`（典籍/六师榜）与 `/chart` 七页签方向键循环、Home/End 首尾、`tabindex` 漫游、切换聚焦并同步 URL；典籍检索结果加 `aria-live` |
 | 质量 | 452 tests（core 233 / web 159 / agent 60）+ typecheck + 边界/内容门禁 + build 全绿；本地 + 线上 Playwright 14 路由 0 error / 0 溢出，smoke 11/11（详见 QUALITY-AUDIT 第 30 节） |
 
+
+---
+
+## 9. v2.5.0 / v2.5.1 严格核对与语义加固
+
+| 项 | 结果 |
+| --- | --- |
+| HTML 语义 | 典籍章节页、知识词条页嵌套 `<main>` 改 `<article>`，全站页面唯一主区域；典籍检索表单补 `role="search"` |
+| 跳转主内容 | 默认布局新增「跳到主要内容」skip link 指向 `#main-content`，聚焦即完整显现，Enter 跳转并聚焦主区域 |
+| 页签面板 | 典籍 / 六师榜 / 排盘七页签 `aria-controls` ↔ `role="tabpanel"` ↔ `aria-labelledby` 全链关联；排盘结果区 `aria-live="polite"` |
+| 图谱画布 | G6 4 个 canvas 降为 `tabindex="-1"` + `aria-hidden="true"`；容器 `role="img"` 与可读说明 |
+| 主题按钮 | 移除与动态动作标签冲突的 `aria-pressed`；`color-scheme` 改 `light dark` |
+| 字体子集 | 只引入 latin + extra 两个子集，构建产物仅 2 个 woff2，去掉韩文/西里尔/希腊冗余子集（韩文 258KB 不再下载） |
+| 质量 | 454 tests（core 233 / web 161 / agent 60）+ typecheck + 边界/内容门禁 + build 全绿；`structure.test.ts` 9 例防回归；本地 + 线上 Playwright 18 路由桌面+390px 通过，smoke 11/11；102 条站内链接 102/102 返回 200（详见 QUALITY-AUDIT 第 31–32 节） |
+| 发布 | v2.5.0 PR #189 `6e2c22e`、v2.5.1 PR #190 `3b5df51`；三端 `main`、tag `v2.5.0`/`v2.5.1`、GitHub Release 与 GZ 线上版本一致；未改动 HK 反代与其它实例 |
