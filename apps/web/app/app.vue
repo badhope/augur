@@ -15,13 +15,15 @@ onMounted(() => {
       <NuxtPage />
     </NuxtLayout>
   </MotionConfig>
-  <Toaster
-    position="top-center"
-    :theme="isLight ? 'light' : 'dark'"
-    :rich-colors="true"
-    :close-button="true"
-    :duration="2800"
-    :visible-toasts="3"
-    :toast-options="{ class: 'augur-toast' }"
-  />
+  <ClientOnly>
+    <Toaster
+      position="top-center"
+      :theme="isLight ? 'light' : 'dark'"
+      :rich-colors="true"
+      :close-button="true"
+      :duration="2800"
+      :visible-toasts="3"
+      :toast-options="{ class: 'augur-toast' }"
+    />
+  </ClientOnly>
 </template>
