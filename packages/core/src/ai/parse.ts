@@ -31,7 +31,7 @@ function parseSections(text: string): ReadingSection[] {
 }
 
 function parseCitation(line: string): Citation | null {
-  const match = /《([^》]+)》([^：:]*)(?:：|:)?[「“\"]?(.+?)[」”\"]?$/.exec(line.replace(/^>\s*/, ''))
+  const match = /《([^》]+)》([^：:]*)(?:：|:)?[「“"]?(.+?)[」”"]?$/.exec(line.replace(/^>\s*/, ''))
   if (!match) return null
   // 检索片段由调用方回填 origin='corpus'；引文均来自已核语料或门禁校验过的本门总纲
   const citation: Citation = { book: match[1]!, text: match[3]!, origin: 'canon', verification: 'verified' }

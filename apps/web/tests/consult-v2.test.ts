@@ -61,6 +61,14 @@ describe('M2-02 长回答大纲纯函数', () => {
     expect(extractMarkdownHeadings('## 一\n## 二\n## 三', 2)).toHaveLength(2)
     expect(extractMarkdownHeadings('没有标题')).toEqual([])
   })
+
+  it('忽略缩进代码块与 ~~~ 围栏里的 # 行（marked 词法分析）', () => {
+    const indented = '## 真标题\n\n    ## 缩进代码里的标题\n\n~~~md\n## 波浪围栏里的标题\n~~~\n\n### 第二标题'
+    expect(extractMarkdownHeadings(indented)).toEqual([
+      { level: 2, text: '真标题', index: 0 },
+      { level: 3, text: '第二标题', index: 1 },
+    ])
+  })
 })
 
 describe('M2-03 快捷改写预设', () => {
@@ -184,6 +192,19 @@ describe('M1-02 发送幂等与软限流', () => {
     expect(fourth.retryAfterMs).toBeGreaterThanOrEqual(7000)
     expect(limiter.check('u2', t0 + 3000).allowed).toBe(true)
     expect(limiter.check('u1', t0 + 10_001).allowed).toBe(true)
+  })
+
+  it('滑动窗口桶数量有硬上限：全部活跃时按插入顺序淘汰最老 key', () => {
+    const limiter = createSlidingWindowLimiter({ limit: 2, windowMs: 10_000, maxKeys: 100 })
+    const t0 = 1_000_000
+    for (let i = 0; i < 150; i += 1) expect(limiter.check(`key-${i}`, t0 + i).allowed).toBe(true)
+    expect(limiter.size()).toBe(100)
+    // 最新 key 仍在窗口内，已有 1 次计数；再点两次即达到 limit=2
+    expect(limiter.check('key-149', t0 + 200).allowed).toBe(true)
+    expect(limiter.check('key-149', t0 + 201).allowed).toBe(false)
+    // 被淘汰的最老 key 重新出现时可重新获得配额
+    expect(limiter.check('key-0', t0 + 202).allowed).toBe(true)
+    expect(limiter.size()).toBe(100)
   })
   it('幂等键：活跃期与刚完成窗口内拒绝并发/连点，释放后窗口过期可再次提交', () => {
     const guard = createIdempotencyGuard({ recentTtlMs: 2500 })

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { app } from '../src/app.ts'
 import { createConsultUiStream } from '../src/ui-stream.ts'
-import { createConsultStream, type StreamAgentCandidate } from '../src/stream.ts'
+import { type StreamAgentCandidate } from '../src/stream.ts'
 import { compressConsultHistory } from '../src/context-budget.ts'
 import {
   getModelHealthSnapshot,

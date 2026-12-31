@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ACCOUNT_DELETE_CONFIRM } from '@augur/shared'
 import { copyText, downloadBlob } from '~/utils/browser'
+import { dateKeyBeijing } from '~/utils/format'
 import { parseLongitudeInput } from '~/utils/form'
 import { queryReadingRows, type ReadingSort } from '~/utils/readings'
 
@@ -139,7 +140,7 @@ async function exportMyData() {
     const res = await $fetch<{ ok: boolean; data: AccountExportSummary & Record<string, unknown> }>('/api/account/export')
     const payload = res.data
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' })
-    downloadBlob(blob, `augur-account-export-${new Date().toISOString().slice(0, 10)}.json`)
+    downloadBlob(blob, `augur-account-export-${dateKeyBeijing(new Date())}.json`)
     const c = payload.counts
     exportNotice.value = `已导出：档案 ${c.profiles} 份、报告 ${c.readings} 份、追问 ${c.followups} 条、应验记录 ${c.claims} 条、票选 ${c.votes} 条、已存盘面 ${c.savedCharts} 张、章节笔记 ${c.annotations} 条。文件含解密后的个人内容，请妥善保管。`
   } catch (error) {

@@ -24,9 +24,14 @@ export function createSlidingWindowLimiter(options: { limit: number; windowMs: n
 
   function prune(now: number) {
     if (buckets.size <= maxKeys) return
+    // 先清过期桶；若仍超上限，按插入顺序淘汰最老的活跃桶，保证内存有硬上限
     for (const [key, times] of buckets) {
       if (!times.length || now - times[times.length - 1]! > windowMs) buckets.delete(key)
-      if (buckets.size <= maxKeys) break
+    }
+    while (buckets.size > maxKeys) {
+      const oldestKey = buckets.keys().next().value
+      if (oldestKey === undefined) break
+      buckets.delete(oldestKey)
     }
   }
 

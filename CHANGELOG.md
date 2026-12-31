@@ -2,9 +2,20 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v2.5.1**（2026-12-31）
+当前正式版本：**v2.5.2**（2026-12-31）
 
 ---
+
+## v2.5.2 · 全量代码扫描：缺陷修复与手写实现替换（2026-12-31）
+
+- **日期与时间校验**：`BirthSchema`、`ChartBaziSchema`、`ProfileSaveSchema` 改用 Zod 内置 `z.iso.date()` / `z.iso.time({ precision: -1 })`，拒绝 `2023-02-29`、`2024-04-31`、`2024-13-01`、`24:00`、`08:60` 等非法值并把年份限定在 1900–2100；新增共享 `CalendarDateSchema` / `ClockTimeSchema`，Agent 工作流复用同一套，不再各自维护宽泛字符串 schema。真太阳时计算也补上真实公历日校验，非法日期返回 `null`，不会被 `Date` 顺延成下个月。
+- **检索高亮不再破坏 HTML 实体**：`highlightSearchSnippet` 改为在原始片段上定位命中区间，再对普通片段与命中词分别 `escape-html` 后包 `<mark>`；关键词 `amp`、`quot`、`lt` 不再命中转义实体内部，修复典籍检索与命令面板摘录显示异常。
+- **并发写入原子化**：投票、云端书架、AI 会诊记录、反馈复盘改用 Drizzle `onConflictDoUpdate`；报告分享令牌用 `onConflictDoNothing` 后按 `reading_id` 取回唯一记录；AI 会诊快照替换与清空、追问上限复查、盘面 50 张上限、章节划线重叠/100 条上限检查全部包进事务。AI 会诊记录与公开快照上限改为按 UTF-8 字节计算，避免中文内容与字节限制口径不一致。
+- **北京时间统一**：新增 `beijingDateKey()`；盲测选对默认日期、离线会诊应验截止日、首页今日气象、八字大运/流年当前年份与账号导出文件名统一按 `Asia/Shanghai` 换日，不再在 00:00–08:00 之间受 UTC 或服务器时区影响。`formatDateTime` 复用缓存的 formatter 并使用 `hourCycle: 'h23'`。
+- **数据与统计一致性**：Drizzle `schema` 对象补全漏掉的 `aiConsults`、`libraryShelves`、`chapterAnnotations`；已存盘面列表上限由 30 修正为 50，与保存上限共用 `SAVED_CHART_LIMIT`；管理后台 AI 复盘队列的 `pending/reviewed` 统计覆盖扫描到的全部差评消息，不再被返回条数 `limit` 截断；应验簿回填权限改用统一的 `isAdminRole`（admin / owner / operator）。
+- **用生态库替换手写逻辑**：AI 会诊 Markdown 标题大纲改用 `marked` 词法分析（缩进代码块、`~~~` 围栏不再误提取标题，支持行内加粗与链接文字）；附件二进制控制字符检测改为字符码判断；滑动窗口限流桶达到 `maxKeys` 时按插入顺序硬淘汰最老活跃桶，保证内存有硬上限。
+- **静态检查**：`oxlint --deny correctness` 清零（299 个文件 0 warning / 0 error），清理未使用导入与变量、多余正则转义，补齐脚本正则转义写法。
+- **回归**：`npm run check` 通过 **460 tests（core 234 / web 166 / agent 60）** + typecheck + 边界/内容门禁 + build；本地生产构建 Playwright 回归 18 路由桌面 + 390px 全部通过（详见 `docs/QUALITY-AUDIT.md` 第 33 节）。
 
 ## v2.5.1 · 字体子集与跳转链接收口（2026-12-31）
 

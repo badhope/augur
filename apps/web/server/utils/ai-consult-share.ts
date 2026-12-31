@@ -282,24 +282,27 @@ export async function createReadingAiConsultShare(
   } catch {
     apiFail(400, 'INVALID_INPUT', '会诊快照无法序列化')
   }
-  if (serialized.length > MAX_SNAPSHOT_BYTES) {
+  if (Buffer.byteLength(serialized, 'utf8') > MAX_SNAPSHOT_BYTES) {
     apiFail(413, 'SHARE_TOO_LARGE', '会诊快照过大，请精简对话后再分享')
   }
   const now = new Date()
   const expiresAt = input.ttlHours > 0 ? new Date(now.getTime() + input.ttlHours * 3600_000) : null
   const id = newId('acs')
-  db.delete(aiConsultShares).where(eq(aiConsultShares.readingId, row.id)).run()
-  db.insert(aiConsultShares)
-    .values({
-      id,
-      readingId: row.id,
-      userId: user?.id ?? null,
-      visitorId,
-      payloadEnc: encryptJson(snapshot),
-      createdAt: now,
-      expiresAt,
-    })
-    .run()
+  // 删除旧快照与写入新快照必须原子完成，避免并发分享或中途失败导致旧链接丢失/新链接未生成
+  db.transaction((tx) => {
+    tx.delete(aiConsultShares).where(eq(aiConsultShares.readingId, row.id)).run()
+    tx.insert(aiConsultShares)
+      .values({
+        id,
+        readingId: row.id,
+        userId: user?.id ?? null,
+        visitorId,
+        payloadEnc: encryptJson(snapshot),
+        createdAt: now,
+        expiresAt,
+      })
+      .run()
+  })
   return { id, path: `/consult/s/${id}`, createdAt: now.toISOString(), expiresAt: expiresAt?.toISOString() ?? null }
 }
 

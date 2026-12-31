@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { createStep, createWorkflow } from '@mastra/core/workflows'
 import { z } from 'zod'
+import { BirthSchema, CalendarDateSchema, ClockTimeSchema } from '@augur/shared'
 import {
   SafetyBlockError,
   checkSafety,
@@ -25,12 +26,6 @@ import { recordConsultRun } from './metrics.ts'
 
 const DomainSchema = z.enum(['career', 'love', 'study', 'health', 'wealth', 'family', 'general'])
 const MasterSchema = z.enum(['ziping', 'meihua', 'ziwei', 'qimen', 'liuren', 'xiangfa'])
-const BirthSchema = z.object({
-  date: z.string(),
-  time: z.string(),
-  gender: z.enum(['male', 'female', 'unknown']).default('unknown'),
-  longitude: z.number().optional(),
-})
 const PassageSchema = z.object({
   book: z.string(),
   loc: z.string(),
@@ -71,17 +66,17 @@ export const ConsultUiRequestSchema = ConsultInputSchema.extend({
   rewriteSource: z.string().max(12_000).optional(),
 })
 
+const RequestBirthSchema = z.object({
+  date: CalendarDateSchema,
+  time: ClockTimeSchema,
+  gender: z.enum(['male', 'female', 'unknown']).optional(),
+  longitude: z.number().min(70).max(140).optional(),
+})
+
 const RequestSchema = z.object({
   question: z.string(),
   domain: DomainSchema,
-  birth: z
-    .object({
-      date: z.string(),
-      time: z.string(),
-      gender: z.enum(['male', 'female', 'unknown']).optional(),
-      longitude: z.number().optional(),
-    })
-    .optional(),
+  birth: RequestBirthSchema.optional(),
   askedAt: z.number(),
 })
 

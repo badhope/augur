@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { beijingWallClock, toBeijingWallClockDate } from '@/core/beijingTime'
+import { beijingDateKey, beijingWallClock, toBeijingWallClockDate } from '@/core/beijingTime'
 import { calculateQimen } from '@/core/qimen'
 import { calculateLiuren } from '@/core/liuren'
 import { calculateXiangfa } from '@/core/xiangfa'
@@ -14,6 +14,9 @@ describe('北京时间墙钟换算', () => {
     expect(beijingWallClock(ts)).toMatchObject({ year: 2024, month: 1, day: 1, hour: 0, minute: 30 })
     const local = toBeijingWallClockDate(ts)
     expect([local.getFullYear(), local.getMonth(), local.getDate(), local.getHours(), local.getMinutes()]).toEqual([2024, 0, 1, 0, 30])
+    expect(beijingDateKey(ts)).toBe('2024-01-01')
+    expect(beijingDateKey(Date.UTC(2024, 0, 1, 15, 59, 0))).toBe('2024-01-01')
+    expect(beijingDateKey(Date.UTC(2024, 0, 1, 16, 1, 0))).toBe('2024-01-02')
   })
 })
 

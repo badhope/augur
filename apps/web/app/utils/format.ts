@@ -27,23 +27,43 @@ export function masterMeta(id: string): MasterMeta {
   return MASTER_META[id] ?? { name: id, school: '未知门派', glyph: '师', title: '', classKey: 'other' }
 }
 
+const DATE_TIME_FORMATTER = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+const DATE_FORMATTER = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
+
+const BEIJING_DATE_PARTS_FORMATTER = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
 export function formatDateTime(input: string | number | Date): string {
   const date = new Date(input)
   if (Number.isNaN(date.getTime())) return '—'
-  return new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date)
+  return DATE_TIME_FORMATTER.format(date)
 }
 
 export function formatDate(input: string | number | Date): string {
   const date = new Date(input)
   if (Number.isNaN(date.getTime())) return '—'
-  return new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
+  return DATE_FORMATTER.format(date)
+}
+
+/** 东八区日期键 YYYY-MM-DD：用于导出文件名等需要固定按北京时间换日的场景 */
+export function dateKeyBeijing(input: string | number | Date = new Date()): string {
+  const date = new Date(input)
+  if (Number.isNaN(date.getTime())) return ''
+  const parts = BEIJING_DATE_PARTS_FORMATTER.formatToParts(date)
+  const pick = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? ''
+  return `${pick('year')}-${pick('month')}-${pick('day')}`
 }
 
 function daysFromNow(input: string | number | Date): number {
