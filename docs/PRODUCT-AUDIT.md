@@ -164,3 +164,4 @@
 | 主题适配 | 浅色宣纸首屏恢复 `hero-copy-rise` 入场；卡片倾斜浅色改为宣纸轻阴影 + 金线柔光、暗色保留玄穹深阴影；触屏与减少动态摘除 `data-tilt` 与常驻 `will-change` |
 | 导航与移动端 | 桌面下拉增加 14px 透明桥接区，慢速下滑不提前收起；390px 首页与 `/me` 0 横向溢出、0 console error、bottom nav 跳转直接归 0 |
 | 质量 | 463 tests（core 234 / web 169 / agent 60）+ typecheck + 边界/内容门禁 + build 全绿；`oxlint --deny correctness` 0 error；本地生产构建真实交互审计通过（详见 QUALITY-AUDIT 第 34 节） |
+| 发布 | PR #194 squash `b6f0274`；GitHub/Gitee/GitCode `main`、tag `v2.5.3`、GitHub Release 与 线上版本一致；线上 smoke 11/11、Playwright 桌面+390px+减少动态复测通过、0 console error；未改动 中转反代与其它实例 |
