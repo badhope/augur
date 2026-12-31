@@ -9,11 +9,15 @@ interface SectionTabItem {
   count?: number
 }
 
-const props = defineProps<{
-  items: SectionTabItem[]
-  modelValue: string
-  ariaLabel?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    items: SectionTabItem[]
+    modelValue: string
+    ariaLabel?: string
+    idPrefix?: string
+  }>(),
+  { ariaLabel: '视图切换', idPrefix: 'section' },
+)
 
 const emit = defineEmits<{
   'update:modelValue': [value: string]
@@ -41,12 +45,14 @@ function onTabKeydown(event: KeyboardEvent, index: number) {
 </script>
 
 <template>
-  <div ref="tablistRef" class="section-tabs" role="tablist" :aria-label="ariaLabel || '视图切换'">
+  <div ref="tablistRef" class="section-tabs" role="tablist" :aria-label="ariaLabel">
     <button
       v-for="(item, index) in items"
+      :id="`${idPrefix}-tab-${item.id}`"
       :key="item.id"
       type="button"
       class="section-tab"
+      :aria-controls="`${idPrefix}-panel-${item.id}`"
       :class="{ active: modelValue === item.id }"
       role="tab"
       :aria-selected="modelValue === item.id"

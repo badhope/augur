@@ -85,6 +85,7 @@ function rateText(rate: number | null) {
       </p>
 
       <SectionTabs
+        id-prefix="masters"
         :model-value="activeView"
         :items="viewTabs"
         aria-label="六师视图"
@@ -94,7 +95,13 @@ function rateText(rate: number | null) {
 
     <!-- 六师介绍 -->
     <template v-if="activeView === 'intro'">
-      <section class="section-tight masters-view-panel" style="padding-top: 0">
+      <section
+        id="masters-panel-intro"
+        class="section-tight masters-view-panel"
+        role="tabpanel"
+        aria-labelledby="masters-tab-intro"
+        style="padding-top: 0"
+      >
         <div class="master-profile-grid">
           <article v-for="master in active" :key="master.id" class="master-profile">
             <div class="master-profile-head">
@@ -139,7 +146,14 @@ function rateText(rate: number | null) {
     </template>
 
     <!-- 公开榜单 -->
-    <section v-else class="section-tight masters-view-panel" style="padding-top: 0">
+    <section
+      v-else
+      id="masters-panel-ranking"
+      class="section-tight masters-view-panel"
+      role="tabpanel"
+      aria-labelledby="masters-tab-ranking"
+      style="padding-top: 0"
+    >
       <div class="section-head">
         <div>
           <p class="eyebrow">公开榜单 · 共 {{ totalVotes }} 票</p>

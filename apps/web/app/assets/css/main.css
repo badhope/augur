@@ -72,6 +72,33 @@ body {
   background: rgba(164, 58, 44, 0.18);
 }
 
+/* 跳到主要内容：仅键盘聚焦时出现，避免绕过顶部导航的长链路 */
+.skip-link {
+  position: fixed;
+  top: -64px;
+  left: 16px;
+  z-index: 10000;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--shadow);
+  transition: top 0.18s ease;
+}
+
+.skip-link:focus {
+  top: 12px;
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.site-main:focus {
+  outline: none;
+}
+
 h1,
 h2,
 h3,

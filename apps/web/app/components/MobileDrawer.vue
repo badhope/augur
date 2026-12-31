@@ -198,7 +198,7 @@ onBeforeUnmount(() => {
             </div>
 
             <footer class="drawer-foot">
-              <button type="button" class="drawer-theme-toggle" :aria-pressed="isLight" @click="toggleTheme()">
+              <button type="button" class="drawer-theme-toggle" @click="toggleTheme()">
                 <AugurIcon :name="isLight ? 'moon' : 'sun'" />
                 <span>{{ isLight ? '切换到暗色 · 玄穹观星台' : '切换到亮色 · 宣纸青岚' }}</span>
               </button>
