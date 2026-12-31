@@ -1733,7 +1733,7 @@ html[data-theme='dark'] .cloud-ribbon {
   line-height: 1.3;
 }
 
-/* ── 首页：三套系统 ───────────────────────────────────────── */
+/* ── 首页：六套系统 ───────────────────────────────────────── */
 
 .systems-grid {
   display: grid;
@@ -1897,7 +1897,7 @@ html[data-theme='dark'] .cloud-ribbon {
 .system-link svg { width: 16px; height: 16px; transition: transform 0.2s ease; }
 .system-card:hover .system-link svg { transform: translateX(4px); }
 
-/* ── 首页：三师、底稿、边界 ─────────────────────────────── */
+/* ── 首页：六师、底稿、边界 ─────────────────────────────── */
 
 .library-foot {
   display: flex;
@@ -2645,7 +2645,7 @@ html[data-theme='dark'] .cloud-ribbon {
   100% { box-shadow: 0 0 0 0 rgba(177, 70, 50, 0); }
 }
 
-/* ── 三套系统卡内嵌图谱：随主题切换 ───────────────────────── */
+/* ── 六套系统卡内嵌图谱：随主题切换 ───────────────────────── */
 .system-art .art-cell { fill: var(--card-strong); stroke: var(--line); }
 .system-art .art-label { fill: var(--muted); }
 .system-art .art-glyph { fill: var(--ink); }
@@ -2656,6 +2656,11 @@ html[data-theme='dark'] .cloud-ribbon {
 .system-art .art-line.accent { fill: var(--red); }
 .system-art .art-dot.red { fill: var(--red); }
 .system-art .art-dot.jade { fill: var(--jade); }
+.system-art .art-dot.gold { fill: var(--gold); }
+.system-art .art-cell.is-active { fill: var(--gold-soft); stroke: var(--gold); }
+.system-art .art-path { fill: none; stroke: var(--gold); stroke-width: 1; stroke-dasharray: 3 5; opacity: 0.55; }
+.system-art .art-path.is-dim { opacity: 0.28; }
+.system-art .art-stroke { stroke: var(--ink); stroke-width: 1; opacity: 0.45; }
 
 /* ── 五行面板：保证图例排在面板内部，不被 overflow 裁掉 ───── */
 .mystic-panel:has(.wuxing-orbit) { display: flex; flex-direction: column; }
@@ -2698,7 +2703,7 @@ html[data-theme='dark'] .cloud-ribbon {
   }
 }
 
-/* ── 手机首页减负：三副镜片 / 三师改为横向滑动，玄览图谱改为移动端页签 ── */
+/* ── 手机首页减负：六副镜片 / 六师改为横向滑动，玄览图谱改为移动端页签 ── */
 .home-swipe-hint { display: none; }
 .mystic-mobile-tabs { display: none; }
 

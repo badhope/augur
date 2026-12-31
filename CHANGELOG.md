@@ -2,9 +2,19 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v2.2.0**（2026-12-31）
+当前正式版本：**v2.3.0**（2026-12-31）
 
 ---
+
+## v2.3.0 · 代码体检、六系统补齐与样式模块化（2026-12-31）
+
+- **首页六副镜片补齐**：v2.2.0 首页文案已写「六套语言」，但 `systems` 仍只有八字/紫微/梅花三张卡；现补齐奇门遁甲、大六壬、相法观察三张体系卡，新增 `SystemArt.vue` 为六个体系各绘一幅主题感知 SVG 小景（奇门九宫、六壬四课三传、相法七类观察点），桌面两行三列、移动端横向滑动；首页步骤与 OG 描述同步六系统口径。
+- **关于页对齐六系统**：默认引擎由四项改为六项（八字/紫微/梅花/奇门/六壬/相法文字观察），问事步骤、能力清单、AI 会诊说明更新为六师选对与文字观察边界；`steps-grid-six` 桌面三列、平板两列、手机单列。
+- **版本单一真源**：`@augur/shared` 新增 `AUGUR_VERSION`；Web `/api/health`、Agent `/health` 与 `/api/harness/metrics`（原硬编码 2.0.1）、页脚、关于页统一读取；根包与五个 workspace 版本同步 2.3.0；边界门禁改查共享常量与禁止版本字面量。
+- **旧代码清理**：移除 Web 旧代理 `POST /api/consult`、`POST /api/consult/stream` 与 Agent 旧 NDJSON 路由 `POST /api/consult/stream`（内部 `createConsultStream` 管线保留供 UIMessage Stream 适配层使用）；边界门禁禁止旧端点回流；清理 `main.css` 中旧版会诊结果块 `.agent-result*` / `.agent-point*` / `.agent-sources*` / `.ai-thinking-note` / `.ai-tool-list` 共 41 条死规则。
+- **样式模块化**：`main.css` 从 9,812 行拆为 `main.css`（基础/首页/问事/排盘/文章/应验簿/响应式与打印）、`report.css`（报告事实卡/后台用户/应验簿/个人中心）、`knowledge.css`（知识库/典籍阅览/Agent 观测）、`reader.css`（报告与章节目录）、`ai-consult-v2.css`（AI 会诊 v2/双模型对照/长期背景）五个模块，保持原加载顺序不变，降低单文件维护成本。
+- **结构回归测试**：新增 `apps/web/tests/structure.test.ts` 5 例（版本单一真源与六包一致、首页六系统与六插图、关于页六系统、旧会诊端点移除、CSS 拆分与死样式清除）；Agent `app.test.ts` 更新版本断言并验证旧 `/api/consult/stream` 返回 404。
+- **验收**：`npm run check` 通过（测试数见 QUALITY-AUDIT 第 29 节）+ typecheck + 边界/内容门禁 + build；本地生产构建 Playwright 验证首页 6 卡/6 SVG/无横向溢出、关于页 6 默认引擎与 v2.3.0、旧端点 404；线上部署后 `/api/health`、Agent `/health` 与 `/api/harness/metrics` 均为 2.3.0，smoke 11/11，并补拍线上截图。
 
 ## v2.2.0 · 六师全量：奇门遁甲、大六壬、相法观察启用与遗留清零（2026-12-31）
 

@@ -20,6 +20,9 @@
       ],
       "@augur/core": [
         "packages/core/src/index.ts"
+      ],
+      "@augur/shared": [
+        "packages/shared/src/index.ts"
       ]
     }
   },

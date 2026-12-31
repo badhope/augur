@@ -5,7 +5,7 @@ useHead({
   title: '先算事实，再谈选择',
   meta: [
     { property: 'og:title', content: 'Augur · 先算事实，再谈选择' },
-    { property: 'og:description', content: '把正在权衡的事写下来：排盘给事实，两师给视角，古籍给依据，应验簿长期校准。' },
+    { property: 'og:description', content: '把正在权衡的事写下来：六师排盘给事实，选对两师给视角，古籍给依据，应验簿长期校准。' },
   ],
 })
 
@@ -102,7 +102,7 @@ const steps = [
     sub: '把事实摆在桌上',
     icon: 'compass' as const,
     title: '先算清，再讨论',
-    text: '写下问题与出生信息，系统先算四柱、十二宫或梅花卦。盘面事实，是后面所有讨论的起点。',
+    text: '写下问题与出生信息，系统先算四柱、十二宫、梅花卦、奇门九宫、六壬四课三传或文字观察信号。盘面事实，是后面所有讨论的起点。',
     points: ['确定性排盘内核', '出生信息可选', '约 30 秒'],
     visual: 'board',
   },
@@ -112,7 +112,7 @@ const steps = [
     sub: '各说各的，不串词',
     icon: 'chat' as const,
     title: '两种视角，一起看',
-    text: '两位不同门派的大师独立解读同一张盘。先看分歧，再决定哪一句更贴近你的处境。',
+    text: '从六位先生中随机请出两位不同门派者独立解读同一张盘。先看分歧，再决定哪一句更贴近你的处境。',
     points: ['独立解读', '不争谁最准', '可继续追问 AI'],
     visual: 'masters',
   },
@@ -152,7 +152,27 @@ onBeforeUnmount(() => {
   if (stepTimer) clearInterval(stepTimer)
 })
 
-const systems = [
+const baziStems = [
+  { label: '年', value: '乙', element: '木' },
+  { label: '月', value: '甲', element: '木' },
+  { label: '日', value: '己', element: '土' },
+  { label: '时', value: '辛', element: '金' },
+]
+
+interface SystemCard {
+  glyph: string
+  accent: 'red' | 'jade' | 'gold'
+  art: 'bazi' | 'ziwei' | 'meihua' | 'qimen' | 'liuren' | 'xiangfa'
+  index: string
+  title: string
+  oneLine: string
+  pills: string[]
+  detail: string
+  link: string
+  cta: string
+}
+
+const systems: SystemCard[] = [
   {
     glyph: '命',
     accent: 'red',
@@ -189,16 +209,43 @@ const systems = [
     link: '/chart?tab=meihua',
     cta: '起一卦看当下',
   },
+  {
+    glyph: '局',
+    accent: 'red',
+    art: 'qimen',
+    index: '肆 · 奇门遁甲',
+    title: '看局势与窗口',
+    oneLine: '此刻局面里，哪一格是枢纽，哪一步宜缓宜进。',
+    pills: ['时家转盘', '九宫八门', '值符值使'],
+    detail: '以起局时刻定阴阳遁与局数，排九宫、八门、九星、八神与值符值使，读的是局势结构与行动窗口；只呈盘面结构，不给绝对吉凶判词。',
+    link: '/chart?tab=qimen',
+    cta: '打开奇门排盘',
+  },
+  {
+    glyph: '课',
+    accent: 'jade',
+    art: 'liuren',
+    index: '伍 · 大六壬',
+    title: '看四课三传',
+    oneLine: '事情从何处起，向何处去，哪一环最费力气。',
+    pills: ['天地盘', '四课', '三传'],
+    detail: '以月将加时布天地盘，取四课、发三传，配十二天将；四课看事情四方的牵涉，三传看起承转合的线索。盘面事实与古籍引文分开核验。',
+    link: '/chart?tab=liuren',
+    cta: '打开六壬排盘',
+  },
+  {
+    glyph: '观',
+    accent: 'gold',
+    art: 'xiangfa',
+    index: '陆 · 相法观察',
+    title: '看行动与处境',
+    oneLine: '只读你写下的自述，梳理当下行动、资源与压力。',
+    pills: ['文字自述', '七类信号', '观行不观相'],
+    detail: '不接图像、不做人脸识别，只从你主动写下的文字里提取行动、处境、资源、压力、约束、支持与节奏七类信号，帮你看清已经掌握的条件与下一步。',
+    link: '/chart?tab=xiangfa',
+    cta: '查看相法观察',
+  },
 ]
-
-const baziStems = [
-  { label: '年', value: '乙', element: '木' },
-  { label: '月', value: '甲', element: '木' },
-  { label: '日', value: '己', element: '土' },
-  { label: '时', value: '辛', element: '金' },
-]
-const ziweiPalaces = ['命', '兄', '夫', '子', '财', '疾', '迁', '友', '官', '田', '福', '父']
-const meihuaLines = [1, 1, 0, 1, 0, 0]
 
 const todayExpanded = ref(false)
 const todayParts = computed(() => {
@@ -519,7 +566,7 @@ const bookSeals = ['三', '滴', '紫', '梅']
       </div>
     </section>
 
-    <!-- 三套系统 -->
+    <!-- 六套系统 -->
     <section class="section" data-reveal>
       <div class="container">
         <div class="home-head-center">
@@ -528,42 +575,8 @@ const bookSeals = ['三', '滴', '紫', '梅']
           <p class="section-desc">不是六张彩票。先固定每套系统算出来的事实，再讨论怎么读。奇门、大六壬与相法观察也已开放。</p>
         </div>
         <div class="systems-grid">
-          <article v-for="item in systems" :key="item.title" class="system-card" :data-glyph="item.glyph" :data-accent="item.accent" data-tilt>
-            <div class="system-art" aria-hidden="true">
-              <!-- 八字：四柱 -->
-              <svg v-if="item.art === 'bazi'" viewBox="0 0 280 120">
-                <circle cx="140" cy="60" r="52" fill="none" stroke="#b28a48" stroke-width="1" stroke-dasharray="3 6" opacity="0.55" />
-                <circle cx="140" cy="60" r="40" fill="none" stroke="#2e6c59" stroke-width="1" opacity="0.35" />
-                <g v-for="(col, i) in baziStems" :key="col.label">
-                  <rect class="art-cell" :x="18 + i * 62" y="24" width="48" height="72" rx="12" />
-                  <text :x="42 + i * 62" y="40" text-anchor="middle" font-size="10" class="art-label">{{ col.label }}</text>
-                  <text :x="42 + i * 62" y="70" text-anchor="middle" font-size="30" font-family="'LXGW WenKai', serif" class="art-glyph">{{ col.value }}</text>
-                  <text :x="42 + i * 62" y="88" text-anchor="middle" font-size="10" class="art-accent">{{ col.element }}</text>
-                </g>
-              </svg>
-              <!-- 紫微：十二宫 -->
-              <svg v-else-if="item.art === 'ziwei'" viewBox="0 0 280 120">
-                <g v-for="(palace, i) in ziweiPalaces" :key="palace">
-                  <rect class="art-cell" :x="12 + (i % 4) * 64" :y="10 + Math.floor(i / 4) * 34" width="54" height="26" rx="8" />
-                  <text :x="39 + (i % 4) * 64" :y="27 + Math.floor(i / 4) * 34" text-anchor="middle" font-size="12" font-family="'LXGW WenKai', serif" class="art-glyph-soft">{{ palace }}</text>
-                </g>
-              </svg>
-              <!-- 梅花：卦象 -->
-              <svg v-else viewBox="0 0 280 120">
-                <circle class="art-ring" cx="140" cy="60" r="54" stroke-width="1" stroke-dasharray="4 6" opacity="0.5" />
-                <g v-for="(line, i) in meihuaLines" :key="`line-${i}`">
-                  <template v-if="line === 1">
-                    <rect class="art-line" x="100" :y="22 + i * 13" width="80" height="7" rx="3.5" opacity="0.84" />
-                  </template>
-                  <template v-else>
-                    <rect class="art-line" x="100" :y="22 + i * 13" width="34" height="7" rx="3.5" opacity="0.84" />
-                    <rect class="art-line accent" x="146" :y="22 + i * 13" width="34" height="7" rx="3.5" opacity="0.95" />
-                  </template>
-                </g>
-                <circle class="art-dot red" cx="236" cy="40" r="4" />
-                <circle class="art-dot jade" cx="42" cy="78" r="4" />
-              </svg>
-            </div>
+          <article v-for="item in systems" :key="item.title" class="system-card" :data-glyph="item.glyph" :data-accent="item.accent" :data-art="item.art" data-tilt>
+            <SystemArt :art="item.art" />
             <span class="system-index">{{ item.index }}</span>
             <h3>{{ item.title }}</h3>
             <p class="system-one-line">{{ item.oneLine }}</p>
@@ -651,7 +664,7 @@ const bookSeals = ['三', '滴', '紫', '梅']
       </div>
     </section>
 
-    <!-- 三师 -->
+    <!-- 六师 -->
     <section class="section" data-reveal>
       <div class="container">
         <div class="home-head-center">

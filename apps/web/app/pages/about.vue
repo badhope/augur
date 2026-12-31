@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { AUGUR_VERSION } from '@augur/shared'
+
 useHead({
   title: '关于 Augur · 做什么与不做什么',
   meta: [{ name: 'description', content: 'Augur 是以传统文化研究为底座的问事会诊平台：确定性排盘、六师选对盲测会诊、古籍引文回查、应验簿校准与可替换 Agent 模块。' }],
@@ -8,22 +10,24 @@ const stacks = [
   { label: '平台底座', value: 'Nuxt 4 全栈（Vue 3 + Nitro）', note: 'SSR 首屏、文件路由与一体化 API，不依赖独立后端服务即可部署' },
   { label: '数据层', value: 'SQLite + Drizzle ORM', note: '开箱即用；契约层可迁移至 PostgreSQL / libSQL' },
   { label: '账号体系', value: 'Better Auth', note: '邮箱密码、会话管理与角色字段，无需第三方登录' },
-  { label: '排盘内核', value: '@augur/core 本地计算', note: '八字、紫微、梅花与历法/安全网关，纯确定性 TypeScript' },
+  { label: '排盘内核', value: '@augur/core 本地计算', note: '八字、紫微、梅花、奇门、大六壬、相法观察与历法/安全网关，纯确定性 TypeScript' },
   { label: '会诊模块', value: 'Mastra Agent（可替换）', note: '可选服务；未配置模型密钥时使用本地规则回答，平台照常工作' },
   { label: '内容底座', value: '12 部公版古籍全文', note: '约 187 万字，支持繁简归一检索与章节引文回查' },
 ]
 
 const defaults = [
-  { tag: '历法', title: '四柱干支', text: '公历转农历、节气定月、日柱时柱；给经度时先做真太阳时校正。' },
+  { tag: '八字', title: '四柱干支', text: '公历转农历、节气定月、日柱时柱；给经度时先做真太阳时校正。' },
   { tag: '紫微', title: '十二宫盘', text: '十二宫、五行局、主辅星、四化与大限，全部按公历生辰排定。' },
   { tag: '梅花', title: '本互变三卦', text: '按起卦时刻定本卦、互卦、变卦、动爻与体用生克，不靠随机。' },
-  { tag: '典籍', title: '引文回查', text: '12 部公版古籍全文与 14 条可回查知识词条，每句引文逐字回到原书。' },
+  { tag: '奇门', title: '九宫转盘', text: '按起局时刻定阴阳遁与局数，排九宫、八门、九星、八神、值符值使与旬空驿马。' },
+  { tag: '六壬', title: '四课三传', text: '以月将加时布天地盘，取四课、发三传、配十二天将，四课三传逐项可回查。' },
+  { tag: '相法', title: '文字观察', text: '只读你主动写下的自述，梳理行动、处境、资源、压力、约束、支持、节奏七类信号；不接图像，不做人脸识别。' },
 ]
 
 const flow = [
   { step: '01', title: '写清问题', text: '时间范围、现实约束与可选生辰。太笼统或要求替代医疗、法律、投资决策的问题会被拦截或提醒。' },
-  { step: '02', title: '确定盘面', text: '有生辰排八字或紫微，无生辰则按时刻起梅花。盘面由本地内核计算，不让模型编造。' },
-  { step: '03', title: '两师盲测', text: '两位大师各自基于自己的体系与古籍作答：先给盘面事实，再给解读与可验证断言，彼此看不到对方答案。' },
+  { step: '02', title: '确定盘面', text: '有生辰可排八字与紫微，无生辰按时刻起梅花、奇门、大六壬或做文字观察。盘面由本地内核计算，不让模型编造。' },
+  { step: '03', title: '两师盲测', text: '从六位先生中选对，两位各自基于本门体系与古籍作答：先给盘面事实，再给解读与可验证断言，彼此看不到对方答案。' },
   { step: '04', title: '投票与应验', text: '读者投票选更贴近处境的一方，系统记入 ELO 榜单；报告里的断言自动登记到应验簿，到期由本人回填。' },
 ]
 </script>
@@ -44,7 +48,7 @@ const flow = [
           <p class="eyebrow">我们会做</p>
           <h2 style="font-family: var(--font-serif); font-size: 24px; letter-spacing: 0.05em; margin: 6px 0 12px">Augur 做什么</h2>
           <ul class="prose-list">
-            <li>用确定性程序排八字、紫微斗数、梅花易数，算出什么就展示什么。</li>
+            <li>用确定性程序排八字、紫微斗数、梅花易数、奇门遁甲与大六壬，相法观察只读文字自述；算出什么就展示什么。</li>
             <li>让不同门派基于自己的古籍与体系分别作答，观点并排呈现。</li>
             <li>所有引文可点回原书章节，用户能自己读懂出处。</li>
             <li>把报告中的可验证断言收进应验簿，事后按时间回填。</li>
@@ -71,11 +75,11 @@ const flow = [
           <p class="eyebrow">默认引擎 · 离线可用</p>
           <h2 class="section-title">不接智能体，也能完整问一次</h2>
           <p class="section-desc">
-            历法、天干地支、五行、排盘与门派读象都由本机确定性算法给出，同样的时间与生辰永远得到同一份盘；引文只列本次盘面或本门方法论实际用到的原文，用不到的不挂名。大模型只是可选的第四席整理者；不配置、超时或报错时自动回到本地规则，报告照常完整。
+            历法、天干地支、五行、排盘与门派读象都由本机确定性算法给出，同样的时间与生辰永远得到同一份盘；引文只列本次盘面或本门方法论实际用到的原文，用不到的不挂名。大模型只是可选的独立整理者；不配置、超时或报错时自动回到本地规则，报告照常完整。
           </p>
         </div>
       </div>
-      <div class="steps-grid">
+      <div class="steps-grid steps-grid-six">
         <article v-for="item in defaults" :key="item.tag" class="step-card">
           <span class="step-num">{{ item.tag }}</span>
           <h3>{{ item.title }}</h3>
@@ -154,7 +158,7 @@ const flow = [
         <p class="eyebrow">AI 会诊说明与隐私</p>
         <h2 style="font-family: var(--font-serif); font-size: 24px; letter-spacing: 0.05em; margin: 6px 0 12px">会诊模型如何工作，以及你的对话放在哪里</h2>
         <div class="about-ai-help">
-          <p><strong>会诊依据：</strong>先由确定性内核排盘、生成两师会诊与古籍检索，再把完整问题、补充上下文、附件纯文本与证据预算送入已配置的会诊模型；模型只读工具复核盘面与古籍，不修改盘面事实，也不替代两师报告。</p>
+          <p><strong>会诊依据：</strong>先由确定性内核排盘、生成本次选对两位先生的会诊与古籍检索，再把完整问题、补充上下文、附件纯文本与证据预算送入已配置的会诊模型；模型只读工具复核盘面与古籍，不修改盘面事实，也不替代两师报告。</p>
           <p><strong>不是专业意见：</strong>AI 会诊只供传统文化研究与个人反思，不构成医疗、法律、投资或人身安全结论；涉及现实风险请优先寻求相应专业人员与身边支持。</p>
           <p><strong>隐藏推理：</strong>模型内部思考过程不发送到浏览器、不写入缓存与导出；页面只展示思考状态、耗时、隐藏字数与可核对结论及工具步骤。</p>
           <p><strong>反馈、导出与分享：</strong>全部问答、反馈与历史版本默认仅本人账号/当前访客可见并加密保存；导出文件由浏览器本地生成；只读快照必须显式勾选确认后才会生成随机链接，默认不含出生日期、反馈、历史版本与账号信息，可随时撤销。</p>
@@ -172,7 +176,7 @@ const flow = [
       <div class="card card-pad" style="display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap">
         <div>
           <h3 style="font-family: var(--font-serif); font-size: 22px; letter-spacing: 0.04em">从读一本书，或者问一件具体的事开始</h3>
-          <p class="form-hint" style="margin-top: 4px">当前为 Augur v2.2.0 正式版，核心功能免费，不设付费排序。</p>
+          <p class="form-hint" style="margin-top: 4px">当前为 Augur v{{ AUGUR_VERSION }} 正式版，核心功能免费，不设付费排序。</p>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap">
           <NuxtLink to="/divine" class="btn btn-primary">开始问事 →</NuxtLink>

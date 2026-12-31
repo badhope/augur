@@ -1193,7 +1193,7 @@ html[data-theme='dark'] .boundary-item span {
   color: #aaa7ad;
 }
 
-/* ── 问事、报告、排盘、典籍、三师等内页 ─────────────────── */
+/* ── 问事、报告、排盘、典籍、六师等内页 ─────────────────── */
 
 html[data-theme='dark'] .divine-layout {
   gap: 30px;
@@ -1506,7 +1506,7 @@ html[data-theme='dark'] .chapter-pager a, html[data-theme='dark'] .chapter-pager
   color: #d9c49d;
 }
 
-/* 三师 */
+/* 六师 */
 html[data-theme='dark'] .master-profile {
   border-radius: var(--radius-lg);
 }

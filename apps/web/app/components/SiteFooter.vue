@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AUGUR_VERSION } from '@augur/shared'
 import { NAV_GROUPS } from '~/utils/navigation'
 
 const group = (id: string) => NAV_GROUPS.find((item) => item.id === id)!
@@ -38,7 +39,7 @@ const canonAndJournal = computed(() => [...group('canon').items, ...group('journ
         </div>
       </div>
       <div class="footer-bottom">
-        <span>© 2026 Augur · v2.2.0 · 传统文化研究与问事会诊工具，不构成医疗、法律或投资建议。</span>
+        <span>© 2026 Augur · v{{ AUGUR_VERSION }} · 传统文化研究与问事会诊工具，不构成医疗、法律或投资建议。</span>
         <span>古籍原文为公版文献，仅作文化研究；报告由本地规则与可选 AI 会诊生成，请理性参考。</span>
       </div>
     </div>
