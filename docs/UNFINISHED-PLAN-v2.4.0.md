@@ -2,7 +2,7 @@
 
 > 起点：v2.3.0（2026-12-31）。原则：只处理本轮真实体验审计发现的缺陷与低风险高价值打磨；不加门派、不改数据/接口边界、不重构视觉体系；不把计划勾完当作质量完成，以生产构建与线上实测为准。
 >
-> **状态：进行中（2026-12-31）。A/B/C 与本地验收已完成，待提交、部署与线上复核后收口。**
+> **状态：全部完成（2026-12-31）。v2.4.0 已发布上线，三端同步、tag/Release、生产环境部署与线上验收通过，证据见 `docs/QUALITY-AUDIT.md` 第 30 节。**
 
 ## A. 真实缺陷修复
 
@@ -26,9 +26,9 @@
 
 - [x] D1 本地生产构建 Playwright：14 个公开路由 0 console/page error、0 横向溢出；首页无 hydration 告警、统计条 6 套；验证键盘方向键 / Home / End 在典籍页签、六师榜页签、排盘七页签切换并聚焦；典籍点「全文检索」→ 输入「体用」→ 19 处命中覆盖 7 部书；摇签流程正常；390px 移动端无横向溢出。
 - [x] D2 截图复核亮/暗首页、书签检索结果、排盘页签与 390px 首页；截图存 `Augur全计划验收/local-v240/`（不入库）。
-- [ ] D3 提交 PR、CI 通过、合入 `main`，三端（GitHub/Gitee/GitCode）同步并打 `v2.4.0` tag / GitHub Release。
-- [ ] D4 生产环境 `/srv/augur/app` 拉 Gitee main → `npm ci` → `npm run build` → 重启 `augur-web`/`augur-agent`；不动 中转反代与其它实例，清理临时部署日志。
-- [ ] D5 线上 `/api/health`、Agent `/health`、`/api/harness/metrics` 均 2.4.0；`npm run smoke` 11/11；线上 Playwright 复核 0 error / 0 溢出 / 水合干净 / 键盘页签 / 统计 6 套并补拍线上截图；更新 QUALITY-AUDIT 第 30 节、PRODUCT-AUDIT 第 8 节与记忆卡。
+- [x] D3 提交 PR、CI 通过、合入 `main`，三端（GitHub/Gitee/GitCode）同步并打 `v2.4.0` tag / GitHub Release。
+- [x] D4 生产环境 `/srv/augur/app` 拉 Gitee main → `npm ci` → `npm run build` → 重启 `augur-web`/`augur-agent`；不动 中转反代与其它实例，清理临时部署日志。
+- [x] D5 线上 `/api/health`、Agent `/health`、`/api/harness/metrics` 均 2.4.0；`npm run smoke` 11/11；线上 Playwright 复核 0 error / 0 溢出 / 水合干净 / 键盘页签 / 统计 6 套并补拍线上截图；更新 QUALITY-AUDIT 第 30 节、PRODUCT-AUDIT 第 8 节与记忆卡。
 
 ## E. 明确不做
 

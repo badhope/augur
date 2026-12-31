@@ -108,3 +108,15 @@
 | 旧代码 | 删除 Web 旧 `/api/consult`、`/api/consult/stream` 代理与 Agent 旧 NDJSON 路由；删除 41 条旧版会诊结果死 CSS |
 | 样式 | `main.css` 按域拆为 5 个样式模块，原加载顺序不变 |
 | 质量 | 450 tests + typecheck + 边界/内容门禁 + build 全绿；`structure.test.ts` 5 例防回归；本地生产构建 Playwright 与线上验收通过（详见 QUALITY-AUDIT 第 29 节） |
+
+---
+
+## 8. v2.4.0 体验收口与可访问性
+
+| 项 | 结果 |
+| --- | --- |
+| 首页水合 | 根因 `vue-sonner` Toaster SSR 输出错位属性空 div；`app.vue` 包入 `<ClientOnly>`，SSR 不再输出，生产/线上 0 hydration 告警 |
+| 首页口径 | `stat-strip` 排盘内核由「3 套」更正为「6 套」，与六系统全量一致 |
+| 键盘可访问性 | `SectionTabs`（典籍/六师榜）与 `/chart` 七页签方向键循环、Home/End 首尾、`tabindex` 漫游、切换聚焦并同步 URL；典籍检索结果加 `aria-live` |
+| 质量 | 452 tests（core 233 / web 159 / agent 60）+ typecheck + 边界/内容门禁 + build 全绿；本地 + 线上 Playwright 14 路由 0 error / 0 溢出，smoke 11/11（详见 QUALITY-AUDIT 第 30 节） |
+
