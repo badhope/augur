@@ -292,6 +292,19 @@ function switchTab(next: TabId, syncUrl = true) {
   if (syncUrl) router.replace({ query: next === 'bazi' ? {} : { tab: next } })
 }
 
+function onTabKeydown(event: KeyboardEvent, index: number) {
+  let next = -1
+  if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % tabs.length
+  else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + tabs.length) % tabs.length
+  else if (event.key === 'Home') next = 0
+  else if (event.key === 'End') next = tabs.length - 1
+  const target = next >= 0 ? tabs[next] : undefined
+  if (!target) return
+  event.preventDefault()
+  switchTab(target.id)
+  nextTick(() => document.getElementById(`chart-tab-${target.id}`)?.focus())
+}
+
 function applyQueryTab() {
   const queryTab = String(route.query.tab ?? '')
   const next: TabId =
@@ -537,14 +550,17 @@ async function removeSaved(id: string) {
       <aside class="panel chart-form-panel">
         <div class="chart-tabs" role="tablist" aria-label="排盘类型">
           <button
-            v-for="item in tabs"
+            v-for="(item, index) in tabs"
+            :id="`chart-tab-${item.id}`"
             :key="item.id"
             type="button"
             class="chart-tab"
             :class="{ active: tab === item.id }"
             role="tab"
             :aria-selected="tab === item.id"
+            :tabindex="tab === item.id ? 0 : -1"
             @click="switchTab(item.id)"
+            @keydown="onTabKeydown($event, index)"
           >
             {{ item.label }}
           </button>

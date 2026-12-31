@@ -4,7 +4,7 @@ import { findNavGroupForPath, isNavItemActive } from '~/utils/navigation'
 const route = useRoute()
 const linksRef = ref<HTMLElement | null>(null)
 const rawGroup = computed(() => findNavGroupForPath(route.path, route.query))
-// 排盘页内部已有同步 URL 的三套页签，不再叠加第二条频道栏，避免两排相同入口同时出现。
+// 排盘页内部已有同步 URL 的六套体系与合盘页签，不再叠加第二条频道栏，避免两排相同入口同时出现。
 const group = computed(() => (rawGroup.value?.id === 'chart' ? null : rawGroup.value))
 
 /** 窄屏二级频道栏可横向滚动：把当前激活项滚到可视区中央，避免「知识图谱」等靠右入口被裁掉 */

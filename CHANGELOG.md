@@ -2,9 +2,18 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v2.3.0**（2026-12-31）
+当前正式版本：**v2.4.0**（2026-12-31）
 
 ---
+
+## v2.4.0 · 体验收口：水合修复、首页口径与键盘可访问性（2026-12-31）
+
+- **修复首页水合不一致**：根因是 `vue-sonner` 的 `<Toaster>` 在 SSR 阶段被渲染成带 `position/theme/...` 属性的空 `<div>`，客户端却挂载真实 toaster，Nuxt 报 `Hydration completed but contains mismatches`。`apps/web/app/app.vue` 将 `<Toaster>` 包入 `<ClientOnly>`，SSR 不再输出错位节点，本地生产构建 0 console warning / error。
+- **首页统计条更正**：首页 `stat-strip` 仍写「3 套确定性排盘内核」，改为「6 套确定性排盘内核」，与六系统全量一致。
+- **键盘可访问性**：`SectionTabs`（典籍书目 / 全文检索、六师榜页签）与 `/chart` 七页签补齐 WAI-ARIA tablist 键盘漫游：左右/上下方向键循环、Home/End 到首尾，仅当前页签 `tabindex=0`，切换后焦点跟随；典籍检索结果区加 `aria-live="polite"`。
+- **文案与注释清理**：`ChannelBar.vue` 中过期注释「三套页签」改为「六套体系与合盘页签」，并在结构测试中防止旧口径回流。
+- **回归测试**：`structure.test.ts` 5 → 7 例（新增 Toaster 客户端挂载 / 首页六套 / 键盘页签与 `aria-live` 断言）；`npm run check` 通过 **452 tests（core 233 / web 159 / agent 60）** + typecheck + 边界/内容门禁 + build。
+- **验收**：本地生产构建与线上 Playwright 复核 14 个公开路由 0 console/page error、0 横向溢出；`/` 水合告警消失、统计条显示 6 套；键盘方向键可切换典籍检索页签、六师榜页签与排盘七页签；典籍检索「体用」命中 19 处覆盖 7 部书、摇签流程正常；390px 移动端无溢出；线上 `smoke` 11/11（详见 QUALITY-AUDIT 第 30 节）。
 
 ## v2.3.0 · 代码体检、六系统补齐与样式模块化（2026-12-31）
 

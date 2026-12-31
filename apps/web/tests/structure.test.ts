@@ -8,9 +8,9 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const repo = resolve(root, '../..')
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8')
 
-describe('v2.3.0 结构收口：版本单一真源与六系统全量', () => {
+describe('v2.4.0 体验收口：版本单一真源、六系统全量与交互回归', () => {
   it('版本号在 Web / Agent / 页脚 / 关于页共用 AUGUR_VERSION，不再写死旧版本', () => {
-    expect(AUGUR_VERSION).toBe('2.3.0')
+    expect(AUGUR_VERSION).toBe('2.4.0')
     for (const file of ['package.json', 'apps/web/package.json', 'apps/agent/package.json', 'packages/core/package.json', 'packages/shared/package.json', 'packages/db/package.json']) {
       const pkg = JSON.parse(readFileSync(resolve(repo, file), 'utf8')) as { version: string }
       expect(pkg.version, file).toBe(AUGUR_VERSION)
@@ -79,5 +79,28 @@ describe('v2.3.0 结构收口：版本单一真源与六系统全量', () => {
       expect(allCss, dead).not.toContain(dead)
     }
     expect(existsSync(resolve(root, 'app/components/SystemArt.vue'))).toBe(true)
+  })
+
+
+  it('v2.4.0 修复：Toaster 只在客户端挂载，首页统计为六套内核', () => {
+    const app = read('app/app.vue')
+    expect(app).toMatch(/<ClientOnly>\s*<Toaster/)
+    expect(app).not.toMatch(/<MotionConfig[^>]*>\s*<Toaster/)
+    const page = read('app/pages/index.vue')
+    expect(page).toContain('<div class="stat-value">6<span>套</span></div>')
+    expect(page).not.toContain('<div class="stat-value">3<span>套</span></div>')
+    expect(read('app/components/ChannelBar.vue')).toContain('六套体系与合盘页签')
+  })
+
+  it('v2.4.0 交互：页签支持方向键/Home/End 漫游焦点，检索结果区有 aria-live', () => {
+    const tabs = read('app/components/SectionTabs.vue')
+    for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End', ':tabindex']) {
+      expect(tabs, key).toContain(key)
+    }
+    const chart = read('app/pages/chart.vue')
+    for (const key of ['onTabKeydown', 'ArrowRight', 'ArrowLeft', 'Home', 'End', ':tabindex="tab === item.id ? 0 : -1"']) {
+      expect(chart, key).toContain(key)
+    }
+    expect(read('app/pages/library/index.vue')).toContain('aria-live="polite"')
   })
 })
