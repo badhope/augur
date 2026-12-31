@@ -26,7 +26,22 @@ export default defineNuxtPlugin((nuxtApp) => {
     '.kb-side-card',
   ].join(',')
 
+  function clearTilt() {
+    // SSR 模板里静态写了 data-tilt：挂载后统一摘除，避免触屏/减少动态下残留倾斜与合成层
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-tilt]'))) {
+      el.classList.remove('is-tilting')
+      el.removeAttribute('data-tilt')
+      el.style.removeProperty('--tilt-ry')
+      el.style.removeProperty('--tilt-rx')
+    }
+  }
+
   function enhanceCards() {
+    // 触屏与减少动态偏好下不挂倾斜：避免给整页卡片常驻 will-change 合成层，滚动手感更轻
+    if (reduceMotion || coarsePointer) {
+      clearTilt()
+      return
+    }
     for (const el of Array.from(document.querySelectorAll<HTMLElement>(AUTO_TILT_SELECTOR))) {
       if (!el.hasAttribute('data-tilt')) el.setAttribute('data-tilt', '')
     }

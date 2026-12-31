@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useWindowScroll, useWindowSize } from '@vueuse/core'
 import { ArrowUp } from 'lucide-vue-next'
+import { smoothScrollToY } from '~/utils/motion'
 
 const { y } = useWindowScroll()
 const { height } = useWindowSize()
@@ -17,8 +18,7 @@ const progress = computed(() => {
 const ringLength = 2 * Math.PI * 16
 
 function scrollTop() {
-  const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
+  smoothScrollToY(0)
 }
 </script>
 

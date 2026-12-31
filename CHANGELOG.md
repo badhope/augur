@@ -2,9 +2,17 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v2.5.2**（2026-12-31）
+当前正式版本：**v2.5.3**（2026-12-31）
 
 ---
+
+## v2.5.3 · 滚动与动效收口：换页即时归位、短时回顶与主题适配（2026-12-31）
+
+- **换页不再缓慢上滑**：移除 `main.css` 与 `report.css` 的全局 `html { scroll-behavior: smooth }`。此前 Nuxt 路由切换调用 `window.scrollTo({top:0})` 会继承 CSS 平滑滚动，实测从首页底部跳 `/about` 先停在 ~4283 再滑 1–2 秒才到顶；现新页 1–2 帧内直接归零。跨页锚点 `/about#boundary` 同步改为即时定位。
+- **统一滚动工具 `utils/motion.ts`**：`smoothScrollToY(targetY, 460)` 使用 requestAnimationFrame + easeOutCubic，减少动态偏好或距离 <1px 时 `instant` 直达；监听 `wheel`/`touchstart`（passive once）用户一滚动就让出控制；重复调用会取消上一段动画。`clampScrollTarget` 钳制可滚动区间。回到顶部由原生 smooth（实测约 2.75 秒）缩短为 460ms；报告页三处追问/标题/最新跳转、排盘载入存盘后回顶、问事安全阻断回顶统一接入；图谱移动端 `scrollIntoView` 尊重减少动态偏好。
+- **主题适配**：浅色「宣纸青岚」首屏恢复入场动效（`hero-copy-rise` 与 `stat-strip` 不再只限暗色）；`[data-tilt].is-tilting` 浅色悬停改为宣纸轻阴影 + 金线柔光，暗色保留玄穹深阴影；减少动态规则同步去掉暗色前缀。
+- **触屏与导航**：`cosmic-effects` 在触屏/减少动态下不再给卡片挂 `data-tilt`，避免整页常驻 `will-change: transform` 合成层；桌面导航 `.nav-group::after` 增加 14px 透明桥接区覆盖触发器与下拉面板的 12px 间距，慢速下滑时菜单不提前收起。
+- **回归**：新增 `apps/web/tests/motion.test.ts`（2 例）与结构断言（1 例）；`npm run check` 通过 **463 tests（core 234 / web 169 / agent 60）** + typecheck + 边界/内容门禁 + build；本地与线上 Playwright 复测见 `docs/QUALITY-AUDIT.md` 第 34 节。
 
 ## v2.5.2 · 全量代码扫描：缺陷修复与手写实现替换（2026-12-31）
 

@@ -22,6 +22,7 @@ import type {
   KnowledgeGraphPayload,
 } from '@augur/shared'
 import type { GraphLayoutKey } from '~/components/KnowledgeGraphCanvas.client.vue'
+import { prefersReducedMotion } from '~/utils/motion'
 
 useHead({
   title: '知识图谱 · 词条、典籍、六师与文章的关系网络',
@@ -186,7 +187,8 @@ function selectNode(id: string | null, focus = false) {
   selectedId.value = id
   if (id && focus) void focusSelected(id)
   if (id && typeof window !== 'undefined' && window.innerWidth < 1024) {
-    void nextTick(() => panelRef.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
+    const behavior = prefersReducedMotion() ? 'auto' : 'smooth'
+    void nextTick(() => panelRef.value?.scrollIntoView({ behavior, block: 'nearest' }))
   }
 }
 

@@ -151,3 +151,16 @@
 | 质量 | **460 tests**（core 234 / web 166 / agent 60）+ typecheck + 边界/内容门禁 + build 全绿；`oxlint --deny correctness` 0 error；本地生产构建 17 路由桌面+390px 全部通过、0 error/0 溢出（详见 QUALITY-AUDIT 第 33 节） |
 | 依赖审计 | `npm audit` 14 个传递漏洞集中在 Nuxt/nitro 构建链，跨大版本升级风险高，记录待后续专项处理 |
 | 发布 | PR #192 squash `925cbda`；GitHub/Gitee/GitCode `main`、tag `v2.5.2`、GitHub Release 与 线上版本一致；线上 smoke 11/11、Playwright 17 路由桌面+390px 通过（详见 QUALITY-AUDIT 第 33 节）；未改动 中转反代与其它实例 |
+
+---
+
+## 11. v2.5.3 滚动与动效体验收口
+
+| 项 | 结果 |
+| --- | --- |
+| 换页滚动 | 移除 `main.css` / `report.css` 全局 `scroll-behavior: smooth`；`/` 底部跳 `/about` 由「停 4283 后滑 1–2 秒」改为新页提交后直接归 0；移动端 `/` → `/me` 同理 |
+| 跨页与同页锚点 | `/about#boundary` 由旧构建缓慢滑行改为直接定位最终 3141（目标 offset 3237，`scroll-margin-top:96px`），滚动事件仅两步无中间帧 |
+| 回到顶部与页内跳转 | 新增 `utils/motion.ts`：460ms easeOutCubic + rAF + 用户滚轮/触摸接管取消 + 减少动态即时；BackToTop 与报告/排盘/问事页跳转统一接入；不再使用原生 2.75 秒 smooth |
+| 主题适配 | 浅色宣纸首屏恢复 `hero-copy-rise` 入场；卡片倾斜浅色改为宣纸轻阴影 + 金线柔光、暗色保留玄穹深阴影；触屏与减少动态摘除 `data-tilt` 与常驻 `will-change` |
+| 导航与移动端 | 桌面下拉增加 14px 透明桥接区，慢速下滑不提前收起；390px 首页与 `/me` 0 横向溢出、0 console error、bottom nav 跳转直接归 0 |
+| 质量 | 463 tests（core 234 / web 169 / agent 60）+ typecheck + 边界/内容门禁 + build 全绿；`oxlint --deny correctness` 0 error；本地生产构建真实交互审计通过（详见 QUALITY-AUDIT 第 34 节） |

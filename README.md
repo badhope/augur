@@ -9,14 +9,14 @@
 
 <p align="center">
   <a href="https://github.com/badhope/augur/actions/workflows/ci.yml"><img src="https://github.com/badhope/augur/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/badhope/augur/releases/tag/v2.5.2"><img src="https://img.shields.io/badge/version-2.5.2-c0392b" alt="version"></a>
+  <a href="https://github.com/badhope/augur/releases/tag/v2.5.3"><img src="https://img.shields.io/badge/version-2.5.3-c0392b" alt="version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2c6e49" alt="license"></a>
   <img src="https://img.shields.io/badge/Nuxt-4.x-00DC82" alt="Nuxt 4">
   <img src="https://img.shields.io/badge/Agent-Mastra-111827" alt="Mastra">
   <a href="https://augur.badhope.top"><img src="https://img.shields.io/badge/online-augur.badhope.top-d8b36b" alt="online"></a>
 </p>
 
-**当前版本：** `v2.5.2` · **运行环境：** Node.js ≥ 22.5 · **在线入口：** <https://augur.badhope.top>
+**当前版本：** `v2.5.3` · **运行环境：** Node.js ≥ 22.5 · **在线入口：** <https://augur.badhope.top>
 
 Augur 名字取自古罗马的「观兆者」。它把传统术数放回可核对、可讨论、可被证伪的位置：**盘面由确定性程序计算，观点由不同门派分别给出，引文逐字回到古籍原文，判断交给时间和应验簿检验。**
 
@@ -36,6 +36,8 @@ Augur 名字取自古罗马的「观兆者」。它把传统术数放回可核�
 - **v2.3.0 结构收口**：首页「六副镜片」补齐奇门遁甲、大六壬、相法观察三张体系卡与六套独立 SVG 插图；关于页同步六系统默认引擎与问事流程；全站版本号收敛为 `@augur/shared` 的 `AUGUR_VERSION` 单一真源（Web `/api/health`、Agent `/health`、页脚、关于页）；移除旧 `/api/consult`、`/api/consult/stream` 代理与 Agent 旧 NDJSON 路由，只保留 UIMessage Stream；清理旧版会诊结果死 CSS，`main.css` 按域拆分为 `main / report / knowledge / reader / ai-consult-v2` 五个样式模块。
 
 - **v2.4.0 体验收口**：修复首页水合不一致（Toaster 改为客户端挂载，SSR 不再输出错位属性 div）；首页统计条从 3 套更正为 6 套排盘内核；典籍 / 六师榜页签与排盘七页签支持方向键、Home、End 键盘漫游焦点与 `aria-selected` / `tabindex` 管理；典籍检索结果区增加 `aria-live` 播报。
+
+- **v2.5.3 滚动与动效收口**：移除全局 CSS `scroll-behavior: smooth`，换页与跨页锚点改为即时归位，不再保留旧滚动位置缓慢上滑；新增 `motion.ts` 统一页面内滚动（easeOutCubic 460ms、尊重减少动态偏好、用户滚轮/触摸即时让出控制）；回到顶部与报告/排盘/问事页跳转统一接入；浅色主题首屏恢复入场动效并改用宣纸轻阴影的卡片倾斜；触屏不再挂 `data-tilt` 合成层；导航下拉补 14px 透明桥接区避免慢速下滑提前收起。
 
 - **v2.5.2 全量代码扫描与修复**：日期/时间校验改用 Zod 内置 ISO 校验（拒绝 2023-02-29、24:00 等非法值，共享到 Web 与 Agent）；检索高亮先定位原文再分段转义，关键词 amp/quot 不再破坏 HTML 实体；投票、书架、AI 会诊、反馈复盘改用原子 upsert，分享令牌、快照替换、追问/盘面/划线上限与清空操作改为事务；盲测选对、离线截止日、今日气象、八字流年与账号导出统一按北京时间换日；补全 Drizzle schema 漏导出的三张表，已存盘面列表与保存统一为 50 张上限；AI 会诊大纲改用 marked 词法分析；限流桶达到 maxKeys 时硬淘汰最老活跃桶；oxlint correctness 清零。
 
