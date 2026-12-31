@@ -14,7 +14,7 @@
 - **旧代码清理**：移除 Web 旧代理 `POST /api/consult`、`POST /api/consult/stream` 与 Agent 旧 NDJSON 路由 `POST /api/consult/stream`（内部 `createConsultStream` 管线保留供 UIMessage Stream 适配层使用）；边界门禁禁止旧端点回流；清理 `main.css` 中旧版会诊结果块 `.agent-result*` / `.agent-point*` / `.agent-sources*` / `.ai-thinking-note` / `.ai-tool-list` 共 41 条死规则。
 - **样式模块化**：`main.css` 从 9,812 行拆为 `main.css`（基础/首页/问事/排盘/文章/应验簿/响应式与打印）、`report.css`（报告事实卡/后台用户/应验簿/个人中心）、`knowledge.css`（知识库/典籍阅览/Agent 观测）、`reader.css`（报告与章节目录）、`ai-consult-v2.css`（AI 会诊 v2/双模型对照/长期背景）五个模块，保持原加载顺序不变，降低单文件维护成本。
 - **结构回归测试**：新增 `apps/web/tests/structure.test.ts` 5 例（版本单一真源与六包一致、首页六系统与六插图、关于页六系统、旧会诊端点移除、CSS 拆分与死样式清除）；Agent `app.test.ts` 更新版本断言并验证旧 `/api/consult/stream` 返回 404。
-- **验收**：`npm run check` 通过（测试数见 QUALITY-AUDIT 第 29 节）+ typecheck + 边界/内容门禁 + build；本地生产构建 Playwright 验证首页 6 卡/6 SVG/无横向溢出、关于页 6 默认引擎与 v2.3.0、旧端点 404；线上部署后 `/api/health`、Agent `/health` 与 `/api/harness/metrics` 均为 2.3.0，smoke 11/11，并补拍线上截图。
+- **验收**：`npm run check` 通过 **450 tests（core 233 / web 157 / agent 60）** + typecheck + 边界/内容门禁 + build；本地生产构建 Playwright 验证首页 6 卡/6 SVG/无横向溢出、关于页 6 默认引擎与 v2.3.0、11 个公开路由无溢出、旧端点 404；线上部署后 `/api/health`、Agent `/health` 与 `/api/harness/metrics` 均为 2.3.0，`npm run smoke` **11/11**，线上 Playwright 0 console/page error 并实拍六卡亮/暗、关于六引擎与移动端截图（详见 QUALITY-AUDIT 第 29 节）。
 
 ## v2.2.0 · 六师全量：奇门遁甲、大六壬、相法观察启用与遗留清零（2026-12-31）
 
