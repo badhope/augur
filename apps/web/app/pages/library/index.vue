@@ -389,7 +389,7 @@ onMounted(() => {
       <p v-if="searchError" class="status-message error" style="margin-top: 12px">{{ searchError }}</p>
 
       <!-- 搜索结果 -->
-      <div v-if="hasSearched" style="margin-top: 26px">
+      <div v-if="hasSearched" style="margin-top: 26px" aria-live="polite">
         <div class="section-head" style="margin-bottom: 14px">
           <div>
             <p class="eyebrow">检索结果</p>

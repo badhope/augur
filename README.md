@@ -9,14 +9,14 @@
 
 <p align="center">
   <a href="https://github.com/badhope/augur/actions/workflows/ci.yml"><img src="https://github.com/badhope/augur/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/badhope/augur/releases/tag/v2.3.0"><img src="https://img.shields.io/badge/version-2.3.0-c0392b" alt="version"></a>
+  <a href="https://github.com/badhope/augur/releases/tag/v2.4.0"><img src="https://img.shields.io/badge/version-2.4.0-c0392b" alt="version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2c6e49" alt="license"></a>
   <img src="https://img.shields.io/badge/Nuxt-4.x-00DC82" alt="Nuxt 4">
   <img src="https://img.shields.io/badge/Agent-Mastra-111827" alt="Mastra">
   <a href="https://augur.badhope.top"><img src="https://img.shields.io/badge/online-augur.badhope.top-d8b36b" alt="online"></a>
 </p>
 
-**当前版本：** `v2.3.0` · **运行环境：** Node.js ≥ 22.5 · **在线入口：** <https://augur.badhope.top>
+**当前版本：** `v2.4.0` · **运行环境：** Node.js ≥ 22.5 · **在线入口：** <https://augur.badhope.top>
 
 Augur 名字取自古罗马的「观兆者」。它把传统术数放回可核对、可讨论、可被证伪的位置：**盘面由确定性程序计算，观点由不同门派分别给出，引文逐字回到古籍原文，判断交给时间和应验簿检验。**
 
@@ -34,6 +34,8 @@ Augur 名字取自古罗马的「观兆者」。它把传统术数放回可核�
 - **玄穹观星台 3D · 17 张高清 PBR 贴图、刚体物理与仿真环境**：首页实时 Three.js 场景（古铜铭文浑天仪、太极日食、观星台、双阁、云海星河、PMREM 环境反射）；首帧后异步升级 17 张高清贴图——古铜 albedo/bump/roughness/normal 法线、金饰 albedo/rough、木柱木纹、琉璃瓦、青苔铺地石板、宣纸灯笼、星云全景与云海 alpha 贴图；`cannon-es` 物理引擎驱动檐角悬灯单摆刚体、浑天仪飞轮角动量与双阁檐角铜风铃 `DistanceConstraint` 链（点击共振同步施力，轻量档回退解析风摆）；天穹大气 shader 极光/高层云缓慢流动，多层仿真云海漂移、远景孔明灯升空、山腰萤火浮尘游走；按设备能力分 `ultra / high / lite` 三档（超清 HDR Bloom + 2048 实时软阴影 + 2x DPR；高画质 1024 阴影 + 全量贴图 + 物理；轻量低模 30fps），运行期帧率不足按 `ultra → high → lite` 自动降档，无 WebGL / 减少动态偏好回退 3D 实拍图。
 - **AI 流式会诊**：报告页进入后自动触发独立 Mastra Agent，完整读取问题与追问上下文（问题 4000 字 / 追问 1000 字），结合确定性盘面与古籍检索思考并调用只读工具（复核八字、紫微、梅花、奇门、六壬、相法，查阅古籍原文）；后端经 AI SDK v7 UIMessage Stream（SSE + 心跳）输出，前端使用官方 `@ai-sdk/vue` `useChat`，按 text / tool parts 渲染 Markdown 正文与可展开的工具复核卡（状态徽章、传入参数、结果摘要/古籍原文）；隐藏思考块自动展开并在完成后收起，显示耗时与隐藏字数；支持停止生成、复制会诊意见/全文、重新会诊、**多轮 AI 追问、编辑追问重发、追问建议、选中回答文字「引用追问」**、**会诊模型偏好选择（自动/指定候选，失败仍回退）**、**浏览器中文语音输入追问**；展示**本次证据清单（盘面事实/两师摘要/古籍片段/上下文）与上下文预算**；每条回答支持**复制 / 有用 / 需要改进反馈**；支持**导出会诊记录（Markdown / JSON，可选是否包含工具参数与证据）**与**回到最新**；**服务端加密保存完整多轮对话与反馈**（跨标签页恢复，刷新与重新打开不重复请求）；**v2.0.0 全计划收口**：会话内查找（Ctrl/⌘+F、命中高亮与计数）、长回答大纲、四种快捷改写（更简洁/更展开/行动清单/只留验证点）、引用扩展至证据与历史回答、TXT/MD 背景资料附件（≤20KB）、会话摘要与主题标签、多标签页实时同步、移动端底部快捷条、可打印 HTML 与全版本导出、流式追问排队、重新会诊 8 秒撤销、断线恢复、失败回滚旧回答、发送幂等与软限流、上下文预算强制压缩、模型健康冷却与 `/admin` 观测/脱敏反馈复盘、Prompt v1/v2 与 A/B、黄金评测与 Playwright E2E 脚本；官方 `@mastra/ai-sdk` `handleChatStream` 提供可切换通道（默认仍走自有适配层，失败自动回退）；**v2.1.0 跨项目吸收**：模型下拉显示来自真实请求的实测均耗时/成功率（无样本不虚报）、有 ≥2 模型时提供「模型对照」双模型并排流式比较（不覆盖当前会诊、不进快照）、追问草稿刷新恢复与流式离开确认、本机「长期背景速记」（≤8 条×500 字，启用后进入会诊 context 与证据面板，仅存本机浏览器、不进公开快照）；支持主备模型回退与会话缓存，失败时保留两位先生的确定性会诊。
 - **v2.3.0 结构收口**：首页「六副镜片」补齐奇门遁甲、大六壬、相法观察三张体系卡与六套独立 SVG 插图；关于页同步六系统默认引擎与问事流程；全站版本号收敛为 `@augur/shared` 的 `AUGUR_VERSION` 单一真源（Web `/api/health`、Agent `/health`、页脚、关于页）；移除旧 `/api/consult`、`/api/consult/stream` 代理与 Agent 旧 NDJSON 路由，只保留 UIMessage Stream；清理旧版会诊结果死 CSS，`main.css` 按域拆分为 `main / report / knowledge / reader / ai-consult-v2` 五个样式模块。
+
+- **v2.4.0 体验收口**：修复首页水合不一致（Toaster 改为客户端挂载，SSR 不再输出错位属性 div）；首页统计条从 3 套更正为 6 套排盘内核；典籍 / 六师榜页签与排盘七页签支持方向键、Home、End 键盘漫游焦点与 `aria-selected` / `tabindex` 管理；典籍检索结果区增加 `aria-live` 播报。
 
 ---
 

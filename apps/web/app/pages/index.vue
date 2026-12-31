@@ -371,7 +371,7 @@ const bookSeals = ['三', '滴', '紫', '梅']
             <div class="stat-label">逐字可检索、可回查</div>
           </div>
           <div class="stat-cell">
-            <div class="stat-value">3<span>套</span></div>
+            <div class="stat-value">6<span>套</span></div>
             <div class="stat-label">确定性排盘内核</div>
           </div>
           <div class="stat-cell">
