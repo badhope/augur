@@ -553,6 +553,7 @@ async function removeSaved(id: string) {
             v-for="(item, index) in tabs"
             :id="`chart-tab-${item.id}`"
             :key="item.id"
+            :aria-controls="`chart-panel-${item.id}`"
             type="button"
             class="chart-tab"
             :class="{ active: tab === item.id }"
@@ -735,7 +736,13 @@ async function removeSaved(id: string) {
         </div>
       </aside>
 
-      <section class="chart-result">
+      <section
+        :id="`chart-panel-${tab}`"
+        class="chart-result"
+        role="tabpanel"
+        :aria-labelledby="`chart-tab-${tab}`"
+        aria-live="polite"
+      >
         <div v-if="loading" class="empty-state">
           <strong>正在计算盘面…</strong>
           <p>历法与星曜安放都在本地确定性计算。</p>

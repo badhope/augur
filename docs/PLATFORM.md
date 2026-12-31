@@ -1,6 +1,6 @@
 # Augur 平台设计
 
-> 状态：v2.4.0 正式版（2026-12-31）· 在线入口 <https://augur.badhope.top>
+> 状态：v2.5.0 正式版（2026-12-31）· 在线入口 <https://augur.badhope.top>
 
 Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的先生各自给出本门读象，标注分歧、古籍引证与可验证断言；报告就绪后自动由独立 Mastra AI 会诊模块读取完整问题与上下文，真实思考、调用只读工具并以 Markdown 流式输出独立的会诊意见。
 
@@ -145,7 +145,7 @@ HTTP：`GET /health`（版本、模式、模型候选、工具、步数、协议
 ```bash
 npm run typecheck        # core / shared / db / agent / web 全部类型检查
 npm run check:boundaries # 客户端越权、机器人渠道、密钥、安全网关、版本号与文档版本一致性
-npm run test             # core 233 + web 159 + agent 60 = 452 条单测
+npm run test             # core 233 + web 161 + agent 60 = 454 条单测
 npm run check:content    # 文章字数、结构、引用与禁用词门禁
 npm run build            # 构建 Web 与 Agent
 npm run check            # 以上全部串行执行，CI 必需检查

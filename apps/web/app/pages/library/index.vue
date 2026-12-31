@@ -244,6 +244,7 @@ onMounted(() => {
       </div>
 
       <SectionTabs
+        id-prefix="library"
         :model-value="activeView"
         :items="viewTabs"
         aria-label="典籍阅览方式"
@@ -252,7 +253,14 @@ onMounted(() => {
     </div>
 
     <!-- 书目总览 -->
-    <section v-if="activeView === 'books'" class="library-view-panel" style="padding-bottom: 64px">
+    <section
+      v-if="activeView === 'books'"
+      id="library-panel-books"
+      class="library-view-panel"
+      role="tabpanel"
+      aria-labelledby="library-tab-books"
+      style="padding-bottom: 64px"
+    >
       <section v-if="hasShelf" class="library-shelf-strip" aria-label="我的书架">
         <div class="library-shelf-head">
           <div>
@@ -353,8 +361,15 @@ onMounted(() => {
     </section>
 
     <!-- 全文检索 -->
-    <section v-else class="library-view-panel library-search-box" style="margin-bottom: 64px">
-      <form class="library-search" style="margin-top: 0" @submit.prevent="runSearch()">
+    <section
+      v-else
+      id="library-panel-search"
+      class="library-view-panel library-search-box"
+      role="tabpanel"
+      aria-labelledby="library-tab-search"
+      style="margin-bottom: 64px"
+    >
+      <form class="library-search" role="search" aria-label="典籍全文检索" style="margin-top: 0" @submit.prevent="runSearch()">
         <input
           ref="searchInput"
           v-model="q"
