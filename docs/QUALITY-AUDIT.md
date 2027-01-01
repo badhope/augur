@@ -1,4 +1,4 @@
-# Augur 全仓质量审计（v0.16.0 → v1.4.1）
+# Augur 全仓质量审计（v0.16.0 → v3.0.0）
 
 > 审计日期：2026-12-28（v1.0.0 收尾）/ 2026-12-29（v1.1.0 生态替换、v1.2.0 体验升级、v1.3.0 亮色主题与知识图谱、v1.3.1 亮色 3D 回归与物理渲染、v1.3.2 亮色响应式 Hero 文案与 3D 贴合修复、v1.4.0 移动端 3D 凸显/高清贴图/风铃物理/仿真环境、v1.4.1 全站巡检打磨，见第 7、8、9、10、11、12、13 节）· 正式入口 https://augur.badhope.top
 
@@ -460,3 +460,17 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 - **本地生产构建验收（`Augur全计划验收/local-v253/`，不入库）**：`npm run check` 全绿（463 tests + typecheck + 边界/内容门禁 + build）；`oxlint --deny correctness` 改动 9 文件 0 warning / 0 error；本地 Web `/api/health` 与 Agent `/health` 均为 2.5.3；桌面与移动端 0 console/page error；截图 `local-v253-home-light.png`、`local-v253-tilt-light.png`、`local-v253-about-boundary.png`、`local-v253-home-mobile-light.png`、`local-v253-nav-open.png`、`local-v253-about-after-nav.png`。
 - **发布与线上验收**：PR #194 CI `Type check & build` pass，squash 合入 `b6f0274`；GitHub/Gitee/GitCode `main` 三端同步，tag `v2.5.3` 三端同步，GitHub Release 已发布。腾讯云 GZ `/opt/augur/app` 部署 `b6f0274` 并重启 `augur-web`/`augur-agent`（均 active）；Web `/api/health`=2.5.3、Agent `/health`=2.5.3；`AUGUR_SMOKE_BASE=https://augur.badhope.top npm run smoke` **11/11**。
   - 线上 Playwright（`ignoreHTTPSErrors`，1440×900 + 390×844 + 减少动态）：默认浅色首页 `hero-copy-rise` 生效、`scrollBehavior=auto`、桌面 17 张倾斜卡片；浅色悬停阴影 `rgba(72,48,20,0.12) 0 20px 52px, rgb(246,236,216) 0 0 30px`；首页底部点 `/about` 滚动事件 `6364(旧页过渡) → 4283(新页 clamp) → 0`，61ms 内归 0 无缓慢滑行；首页底部点 `/about#boundary` 事件仅 `4283 → 3141` 两步；回到顶部最终到 0；减少动态偏好倾斜 0、`heroAnim=none`、回顶 250ms 内为 0；390px 移动端倾斜 0、横向溢出 0、底部导航 `/` → `/me` 事件 `1348 → 0`；桌面与移动端 0 console/page error。截图 `Augur全计划验收/online-v253/online-v253-home-light.png`、`online-v253-home-mobile-light.png`、`online-v253-about-boundary.png`、`online-v253-about.png`（不入库）。未改动 HK 反代与其它实例。
+
+## 35. v3.0.0 收官门面与发布验收（2027-01-01）
+
+- **版本与边界**：六包与 `package-lock.json` workspace 条目统一 `3.0.0`，`packages/shared/src/index.ts` 的 `AUGUR_VERSION = '3.0.0'`；root description 更新为品牌定位语。`npm run check` 通过 **463 tests（core 234 / web 169 / agent 60）** + typecheck + 边界/内容门禁 + build。
+- **品牌资产**：四份 1200×320 SVG banner（`banner.svg`/`banner-en.svg`/`banner-ja.svg`/`banner-ko.svg`）在真实浏览器逐张渲染检查，主副标题与 `v3.0.0 · augur.badhope.top` 无溢出；`apps/web/public/images/og-cover.jpg` 更新为 v3.0.0 暗色首页实拍裁切（1200×630）。
+- **README 四语**：`README.md` 全量重写，新增 `README.en.md`、`README.ja.md`、`README.ko.md`；四语切换链接互通，统一包含品牌 banner、在线体验、动态演示、六项核心能力、九图实拍、快速开始、架构、质量与文档索引、边界声明。删除旧版「433 tests」「排盘四页签」「v2.0–v2.5 历史流水账」等过时口径。
+- **实拍素材（v3.0.0 本地生产构建，1440×900；移动 390×844 DPR2）**：
+  1. `home-light.jpg` / `home-dark.jpg`：默认亮色与切换暗色的首页，3D 观星台、今日历法 HUD 与问事入口正常，暗色切换后无旧版残留。
+  2. `chart-qimen.jpg`：`/chart?tab=qimen` 点「此刻起一局」后完整九宫盘面；`chart-liuren.jpg`：`/chart?tab=liuren` 点「此刻排一课」后四课三传/天地盘。
+  3. `graph.jpg`：`/graph` 力导向图 39 节点 / 94 关系与右侧概览；`library-search.jpg`：`/library?view=search&q=体用` 命中 19 处、`<mark>` 23 个。
+  4. `reading.jpg`：本地匿名报告头部与盘面速览；`reading-ai-online.jpg`：线上 `https://augur.badhope.top` 匿名报告 `rd_Uz7W5QbmI_cQ3neY` 真实模型 `agnes-3.0-flash-AG` 6.4s 完成会诊实拍（无本地 fallback、0 console/page error）。
+  5. `mobile-home.jpg`：390×844 DPR2 亮色首页，0 横向溢出、触屏倾斜卡片 0。
+- **动态演示**：Playwright + CDP `Page.startScreencast` 真实录屏，分段剪辑首页 3D、六卡与下拉导航、奇门九宫、大六壬四课三传、知识图谱；`augur-demo.gif` 800×500、10fps、12.4 秒、约 3.7MB，抽帧检查 16 帧画面连续、无空白加载帧。
+- **清理**：旧 7 张 `docs/assets/screenshots/*.jpg`、旧版 `banner.svg`、4 份 `docs/UNFINISHED-PLAN-*.md` 删除；本地 11 个 squash 遗留旧分支删除；文档无过时版本号与测试口径。

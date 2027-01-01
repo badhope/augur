@@ -1,9 +1,9 @@
 {
   "name": "augur-platform",
-  "version": "2.5.3",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
-  "description": "Augur Web 平台：传统文化研究、确定性术数内核与 AI 会诊",
+  "description": "Augur 观兆问事：先算事实，再谈选择 —— 确定性排盘、两师独立会诊、古籍原文可核与 AI 流式会诊的传统文化研究平台",
   "homepage": "https://github.com/badhope/augur",
   "repository": {
     "type": "git",
