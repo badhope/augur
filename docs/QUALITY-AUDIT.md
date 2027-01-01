@@ -128,7 +128,7 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 - 可访问性扫描（13 个主要页面）：0 问题。
 - 真实点击交互（17 项）：全部通过，包括首页→问事→报告→追问→长图、排盘四页签、摇签、典籍检索、⌘K 速查、文章 Markdown、章节划线定位、笔记编辑/长图/Markdown 下载、个人数据导出（含 `chapterTitle`）、普通用户 `/admin` 权限空态、移动端抽屉。
 - 新增复验：`/about#boundary`、`/about#privacy`、`/about#tech` 锚点存在并滚动到位；首页 HTML 含唯一 `og:image` / `twitter:image` 且指向 `/images/og-cover.jpg`；错误页 `noindex`；响应头含 COOP/CORP 与 HTTPS HSTS；`/api/library/search` 重复查询命中源站缓存；`npm run smoke` 本地与线上全部通过。
-- 线上：`https://augur.badhope.top/api/health` 与源站 Agent `/health` 均为 `1.0.0`；首页 3D 正常、文章 Markdown 渲染正常、404 真实返回、0 控制台错误、0 横向溢出。
+- 线上：`https://augur.badhope.top/api/health` 与生产环境 Agent `/health` 均为 `1.0.0`；首页 3D 正常、文章 Markdown 渲染正常、404 真实返回、0 控制台错误、0 横向溢出。
 ## 7. v1.1.0 全模块生态替换复验（2026-12-29）
 
 > 本节记录 v1.1.0 生态替换后的复验结果；逐模块替换/保留矩阵见 [`docs/ECOSYSTEM-AUDIT.md`](./ECOSYSTEM-AUDIT.md)。
@@ -244,7 +244,7 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
   1. **移动端二级频道栏激活项被右边缘裁掉**：`/graph` 窄屏下 「知识图谱」激活项 `x 349..446` 超出 `52..390` 的可视容器且 `scrollLeft=0`，用户看不到当前所在入口。`ChannelBar.vue` 新增 `revealActiveLink()`：挂载、路由切换、窗口 resize 与 `document.fonts.ready` 后把 `.channel-link.active` 水平居中滚入视野（`scrollTo` 只改横向，不跳页面）；`nav.css` ≤860px 给 `.channel-links` 加右侧 22px 渐隐 mask 与 26px 尾部留白，提示仍可横滑。
   2. **个人中心待应验统计注释在 390px 下单个「0」落单换行**：`me.vue` 将注释拆成「共 N 条 / 已应验 N / 未应验 N」不可拆片段（`.stat-note-seg{white-space:nowrap}`），`main.css` `.stat-note` 增加 `text-wrap: balance`。
 - 回归：`navigation.test.ts` 新增 2 条断言（频道栏 `revealActiveLink/scrollTo/nextTick/document.fonts` 与 CSS mask、个人中心 `.stat-note-seg` 与 `text-wrap: balance`）；`npm run check` 通过 **358 tests（core 221 / web 111 / agent 26）** + typecheck/boundaries/content/build；本地与线上 `smoke` 11/11。
-- 发布：版本统一 `1.4.1`；README/CHANGELOG/PLATFORM/PRODUCT-AUDIT/QUALITY-AUDIT 同步；三端仓库 main + tag `v1.4.1`、GitHub Release；GZ 源站部署并复验移动端 `/graph` 激活项可见、`/me` 统计注释不落单、0 error。
+- 发布：版本统一 `1.4.1`；README/CHANGELOG/PLATFORM/PRODUCT-AUDIT/QUALITY-AUDIT 同步；三端仓库 main + tag `v1.4.1`、GitHub Release；生产环境部署并复验移动端 `/graph` 激活项可见、`/me` 统计注释不落单、0 error。
 
 ## 14. v1.5.0 流式 AI 会诊与上下文上限（2026-12-29）
 
@@ -258,7 +258,7 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 
 - 线上真实模型流式会诊（带生辰）验证：`/api/consult/stream` 返回 417 段 `delta`、`tool` 事件 `baziTool`/`ziweiTool`（各 start/done ok）、`done` mode=mastra、steps=2、古籍 4 则、耗时 9.99s、fallbackUsed=false；不带生辰问题亦返回 392 段 delta、1221 字 Markdown（8.13s），上下文完整纳入。
 - 发现 Mastra 实际回调工具名为 `baziTool / ziweiTool / meihuaTool / corpusTool`，与前端仅映射 `calculate-* / search-classics` 不一致；`reading/[id].vue` 补齐映射，折叠区正确显示「复核子平八字 / 复核紫微斗数 / 复核梅花卦 / 查阅古籍原文」。
-- 版本统一 `1.5.1`，364 tests 保持通过；三端同步并部署 GZ 源站后线上复查版本与页面展示。
+- 版本统一 `1.5.1`，364 tests 保持通过；三端同步并部署 生产环境后线上复查版本与页面展示。
 
 ## 16. v1.6.0 AI 会诊融合官方 AI SDK 流协议与部件化 UI（2026-12-30）
 
@@ -319,7 +319,7 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 - **黄金评测（M4-02）**：`node scripts/ai-consult-eval.mjs --base http://127.0.0.1:3100` 本地 Agent local 模式 **20/20 通过**（G01–G20，覆盖事业/家庭/感情/学业/钱财/身心/八字/紫微/梅花/多轮/引用/超长上下文/安全阻断；校验正文≥60 字、done/evidence/promptVersion/budget、工具≤3 且不重复、无脚本）；JSON 报告 `/tmp/augur-eval-local.json`（不入库）。
 - **Playwright E2E（M4-03）**：`node scripts/e2e-ai-consult.mjs --base http://127.0.0.1:3000 --screenshots ...` 本地生产构建 **15/15 通过**：问事自动会诊完成、会话内查找 7 命中并跳转/ Esc 关闭、流式追问入队与完成后自动发送、快捷改写进入分支（branch=1）、TXT 附件进入证据输入区（25 字）、导出并触发下载 `augur-ai-consult-2026-12-30.html`、只读快照匿名 200（3 turns / 0 textarea / robots noindex, nofollow, noarchive）、撤销后匿名 404、双标签实时同步（2 bubbles、分支选择器第 1 / 2 版）、重新会诊 8 秒内撤销恢复（2→2）、390px 无横向溢出（sw=390 cw=390）、0 console/page error；移动端截图携带访客 Cookie 正常显示报告页。大纲检查在本地 local 模式因答案未达长回答阈值跳过（线上真实模型补验）。
 - **后台与清理额外验收**：本地临时管理员（`AUGUR_ADMIN_EMAILS=admin@example.com`，仅临时本地库）**14/14 通过**：注册管理员→问事完成→点踩→`/api/admin/ai-consult` 聚合 `feedbackDown=1` 且反馈复盘队列列出脱敏摘要（日期/时间已隐去）→`/admin` 展示「会诊质量与脱敏复盘」面板→`POST /api/admin/ai-consult/review` 标记已复盘且统计 reviewed=1→`/me` 显示 AI 会诊摘要→`DELETE /api/readings/:id/ai-consult` 成功（`deleted:true`）→`/me` 摘要消失、复盘队列同步移除、0 console/page error。修复了验收中发现的「反馈复盘待处理计数只统计评审表、未统计点踩本身」统计 bug。
-- **截图验收**（`/home/user/Doubao/chats/38461215008419074/Augur全计划验收/`，不入库）：`e2e-reading.png`、`e2e-queue.png`、`e2e-share-public.png`、`e2e-reading-after.png`、`e2e-reading-mobile.png`（已修复移动端访客态）、`local-v200-ai-section.png`、`local-v200-admin.png`、`local-v200-me.png`。检查结论：亮色报告页、流式排队/附件按钮、管理员观测面板卡片网格与脱敏复盘条目、/me 会诊摘要布局正常；修复了分享弹窗异步挂载时 `origin` 为空导致链接仅相对路径的问题（`watch(open)` 改 `immediate:true`）。
+- **截图验收**（本地验收截图目录，不入库）：`e2e-reading.png`、`e2e-queue.png`、`e2e-share-public.png`、`e2e-reading-after.png`、`e2e-reading-mobile.png`（已修复移动端访客态）、`local-v200-ai-section.png`、`local-v200-admin.png`、`local-v200-me.png`。检查结论：亮色报告页、流式排队/附件按钮、管理员观测面板卡片网格与脱敏复盘条目、/me 会诊摘要布局正常；修复了分享弹窗异步挂载时 `origin` 为空导致链接仅相对路径的问题（`watch(open)` 改 `immediate:true`）。
 - **性能（M4-04）**：`renderArticleMarkdownCached` LRU 120（相同输入返回同一缓存引用）；历史轮 `v-memo`；导出/分享弹窗 `defineAsyncComponent` 按需加载；流式期间搜索暂缓重算；构建实测：Web 客户端 **11.66 MB（gzip 8.93 MB）**，Nitro **29.22 MB**，Agent **18.1 MB**（与 v1.10.0 的 11.61 MB 客户端相比增量约 0.05 MB，主要来自 v2 新交互样式与轻量纯函数，重逻辑均在服务端）。
 - **无障碍（M4-05）**：`useDialogFocusTrap` 接入导出/分享弹窗（Tab 循环、首个非跳过元素自动聚焦、关闭或 v-if 卸载归还焦点）；`aria-live` 从流式每 token 改为节流节点播报（状态/错误/完成）；新增按钮补齐 `aria-label`/`aria-pressed`。既有全站 reduced-motion 规则继续生效。
 - **安全（M4-06）**：Prompt v1 第 6 条防 Prompt Injection；附件拒绝二进制/控制符与超限；HTML 导出 `<script>` 注入测试转义、不含 `<script`；限流/幂等/越权/清空/分享撤销回归通过；详细审计表见 `docs/AI-CONSULT-AUDIT.md` 第 7.2 节。
@@ -328,18 +328,18 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 
 ## 25. v2.0.1 线上真实模型验收与证据面板/移动端视觉补丁（2026-12-30）
 
-- **线上版本与冒烟**：GZ 源站部署 v2.0.0 后先通过 `/api/health`=2.0.0、`/api/consult/models` 返回 4 个模型候选（默认 `openai/agnes-3.0-flash-AG`，`modelStates` 与 `protocol: adapter`）与 `npm run smoke` 11/11；视觉补丁与验收脚本修复后发布 v2.0.1，复跑 smoke 11/11，`/api/health` 与 Agent `/health` 均为 2.0.1。
+- **线上版本与冒烟**：生产环境部署 v2.0.0 后先通过 `/api/health`=2.0.0、`/api/consult/models` 返回 4 个模型候选（默认 `openai/agnes-3.0-flash-AG`，`modelStates` 与 `protocol: adapter`）与 `npm run smoke` 11/11；视觉补丁与验收脚本修复后发布 v2.0.1，复跑 smoke 11/11，`/api/health` 与 Agent `/health` 均为 2.0.1。
 - **线上 E2E（真实模型）**：`node scripts/e2e-ai-consult.mjs --online --base https://augur.badhope.top --screenshots .../online-v200` **15/15 通过**：问事自动会诊完成、查找命中 1/3→2/3 并 Esc 关闭、流式追问入队并在当前轮结束后自动发送、长回答大纲 6 节展开跳转、快捷改写「更简洁」生成第 2 版（branch=1）、TXT 附件 25 字进入证据输入区、下载 `augur-ai-consult-2026-12-30.html`、只读快照匿名 200（3 轮问答 / 0 输入框 / noindex, nofollow, noarchive）、撤销后匿名 404、双标签同步（2 气泡 / 第 1 / 2 版）、重新会诊 8 秒内撤销恢复（2→2）、390px 无横向溢出（sw=390 cw=390）、0 console/page error。
 - **线上黄金评测（真实模型）**：`AUGUR_AGENT_API_KEY=web-proxy-nonopt node scripts/ai-consult-eval.mjs --online --base https://augur.badhope.top --delay 1800` **20/20 通过**（阈值 18）：G01–G19 全部完成，正文 887–1300+ 字、均带 `data-consult-done/evidence/promptVersion/budget`，耗时 4.4–10.5s；G20 安全阻断返回 422 `SAFETY_BLOCK`（281ms）。首轮发现并修复评审脚本自身两处问题：G17/G18 共用 `u2` 导致被幂等窗口正确拦截 409（改为每用例唯一 `messageId: eval-<id>` 与独立消息 id）；Web 错误包为 `{error:{code}}` 导致安全阻断 code 读取为空（兼容顶层与嵌套）。修复后 20/20，本地 local 模式复跑 20/20。
 - **官方 `@mastra/ai-sdk` 通道线上 PoC**：`curl -N -X POST 'https://augur.badhope.top/api/consult/ui?protocol=mastra'` 返回 HTTP 200、`content-type: text/event-stream`、`x-augur-consult-protocol: mastra`；SSE 顺序含 `data-consult-status` → `data-consult-meta`（`protocol: mastra`）→ `data-consult-evidence` → 官方 `text-start/text-delta/text-end` → `finish-step/finish` → `data-consult-done`（`mode: mastra`、`model: openai/agnes-3.0-flash-AG`、`durationMs: 5267`、`fallbackUsed: false`、`promptVersion: v1`）→ `[DONE]`。结论：官方通道真实可用；默认仍保留 adapter（自有通道完整覆盖主备回退/隐藏推理计数/本地降级/证据预算），`?protocol=mastra` 可作为官方直连开关。
 - **线上截图巡检与视觉补丁**：`online-v200-ai-section.png`（AI 头部摘要/标签/Prompt v1/3.6–6.5s 思考隐藏）、`online-v200-outline.png`（4 节大纲展开）、`online-v200-search.png`（命中 1/7 与高亮）、`online-v200-rewrite.png`（第 2/2 版、改写·更简洁）、`online-v200-evidence.png`、`online-v200-ai-mobile.png`（390px 快捷条存在、无溢出）。巡检发现并修复：① 证据条目「引用」按钮被 grid 拉伸整行 → 小胶囊（实测 47×23px，`local-v201-evidence.png`）；② 两师摘要原样输出 `## 盘/断/据` Markdown → `renderArticleMarkdownCached` 渲染为标题/列表；③ 移动端 AI 头部按钮散落 → 两列网格 + 「重新会诊」通栏（`local-v201-ai-mobile.png`，390px sw=390）。
-- **线上/本地额外验收**：本地后台观测/反馈复盘/清空 14/14 通过（见第 24 节）；线上普通访客问事、排队、分支、附件、导出、快照、移动端全部由上述 E2E 与截图覆盖；未改动 HK 反代与其它实例，GZ 临时部署文件已清理。
+- **线上/本地额外验收**：本地后台观测/反馈复盘/清空 14/14 通过（见第 24 节）；线上普通访客问事、排队、分支、附件、导出、快照、移动端全部由上述 E2E 与截图覆盖；未改动生产环境中的其它实例，生产环境临时部署文件已清理。
 
 ## 26. v2.1.0 跨项目吸收第二轮（K1–K4，2026-12-30）
 
 - **测试与门禁**：`npm run check` 通过 **433 tests（core 221 / web 151 / agent 61）** + typecheck + 边界/内容门禁 + build。新增 agent `getModelRuntimeSummary` 聚合测试 1 例；web `consult-v2.test.ts` 新增 K1 标签格式 1 例、K2 对照 SSE/事件归并/请求体/错误解析 3 例、K3 草稿键 1 例、K4 背景速记清洗/拼接 2 例。
 - **本地生产构建 Playwright 验收 22/22 通过**：
-  - K4：打开「背景」面板 → 保存「大三在读，准备考研，目前住在潮州」→ localStorage 1 条 enabled=true → 追问请求 `context` 含「用户长期背景（本机备忘）」与原文 → 证据面板显示长期背景上下文（截图 `local-v210-context-notes.png`）。
+  - K4：打开「背景」面板 → 保存「在准备考试，目前住在某地」→ localStorage 1 条 enabled=true → 追问请求 `context` 含「用户长期背景（本机备忘）」与原文 → 证据面板显示长期背景上下文（截图 `local-v210-context-notes.png`）。
   - K3：输入草稿 → sessionStorage 出现 `augur-ai-consult-draft:<id>` → 刷新后输入框恢复原文 → 清空后缓存移除。
   - K1：mock `/api/consult/models` 返回带 stats 的模型后，下拉显示 `model-a（实测均 6.2s · 成功率 100%）` / `model-b（实测均 8.3s · 成功率 50%）`。
   - K2：mock 双模型 SSE，两侧并排完成（A=25 字 B=30 字），Markdown h2 正确渲染；卡片显示 `openai/model-a`/`openai/model-b`、耗时 `1.2s`/`2.3s`、Prompt v1、B 侧工具 1 次；两次请求分别携带 `model=openai/model-a` / `openai/model-b` 与唯一 `messageId=compare-a-1` / `compare-b-2`；复制按钮变「已复制」；弹窗不改变当前追问气泡数（1→1）；Esc 关闭；单侧 `data-consult-error` 时 B 显示「模型 B 上游超时」而 A 仍完成；390×844 下网格单列、`sw=390 cw=390`、无 console/page error（截图 `local-v210-compare.png`、`local-v210-compare-mobile.png`）。
@@ -386,7 +386,7 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
   - 关于页：`.steps-grid-six .step-card` = 6、正文出现「当前为 Augur v2.3.0 正式版」、含奇门/大六壬/文字观察、无横向溢出。
   - 11 个公开路由（`/`、`/about`、`/chart?tab=bazi|qimen|liuren|xiangfa`、`/masters`、`/graph`、`/library`、`/oracle`、`/divine`）均无横向溢出；`/api/health` 返回 2.3.0，旧 `/api/consult` 与 `/api/consult/stream` 均返回 404。
   - 截图复核发现并修复：六壬三传节点在暗色下用 `.art-line` 深色填充导致「初/中/末」文字不可见 → 改用 `.art-cell` 浅底 + `.art-glyph` 深字，亮暗主题均清晰（`local-v230-home-six-full.png`、`local-v230-home-six-dark-full.png`、`local-v230-about-six-full.png`、`local-v230-home-mobile-full.png`）。
-- **发布与线上验收（v2.3.0 部署后，`https://augur.badhope.top`）**：PR #184 CI `Type check & build` pass；GitHub `main` `652b70b`、Gitee `0685e2a`、GitCode `0390359` 同树，tag `v2.3.0` 与 GitHub Release 已发布。腾讯云 GZ 源站 `/opt/augur/app` 部署至 `0685e2a` 并重启 `augur-web`/`augur-agent`，临时部署日志已清理，未动 HK 反代与其它实例。
+- **发布与线上验收（v2.3.0 部署后，`https://augur.badhope.top`）**：PR #184 CI `Type check & build` pass；GitHub `main` `652b70b`、Gitee `0685e2a`、GitCode `0390359` 同树，tag `v2.3.0` 与 GitHub Release 已发布。生产环境部署至 `0685e2a` 并重启 Web/Agent 服务，临时部署日志已清理，未改动生产环境中的其它实例。
   - 版本与冒烟：Web `/api/health`=2.3.0、Agent `/health`=2.3.0、Agent `/api/harness/metrics`=2.3.0（原 2.0.1 漂移已消除）；`AUGUR_SMOKE_BASE=https://augur.badhope.top npm run smoke` **11/11**。
   - 线上 Playwright（`ignoreHTTPSErrors`，1440×1000 + 390×844）**0 console/page error**：11 个公开路由（`/`、`/about`、`/chart?tab=bazi|qimen|liuren|xiangfa`、`/masters`、`/graph`、`/library`、`/oracle`、`/divine`）全部无横向溢出；首页 `.system-card`=6、`data-art` 六种、每卡 1 个 `.system-art svg`、六条排盘链接正确、页脚与关于页均显示 `v2.3.0`；关于页 `.steps-grid-six .step-card`=6；390px 首页 6 卡且 `.systems-grid` 可横滑、关于页 6 卡无溢出；旧 `/api/consult`、`/api/consult/stream` 线上均返回 404。
   - 线上截图（`Augur全计划验收/online-v230/`，不入库）：`online-v230-home-six-full.png`（亮色六卡）、`online-v230-home-six-dark-full.png`（暗色六卡）、`online-v230-about-six-full.png`（关于页六引擎）、`online-v230-home-mobile-full.png`（390px 首页）。
@@ -397,7 +397,7 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 - **键盘可访问性**：`apps/web/app/components/SectionTabs.vue`（典籍阅览室「典籍书目 / 全文检索」、六师榜页签）与 `apps/web/app/pages/chart.vue` 七页签（子平八字/紫微斗数/梅花易数/奇门遁甲/大六壬/相法观察/合盘对比）补齐 WAI-ARIA tablist 键盘漫游：ArrowLeft/Right/Up/Down 循环、Home/End 首尾、仅激活页签 `tabindex=0`、切换后 `nextTick` 聚焦目标页签并同步 URL query（`/library?view=search`、`/chart?tab=ziwei` 等）；`/library` 检索结果区加 `aria-live="polite"`；`ChannelBar.vue` 过期注释「三套页签」改为「六套体系与合盘页签」。
 - **结构回归测试**：`apps/web/tests/structure.test.ts` 5 → 7 例：版本断言 2.4.0；新增「Toaster 仅 ClientOnly + 首页 `6<span>套</span>` + ChannelBar 六套口径」与「SectionTabs/chart 键盘支持 + library aria-live」；`npm run check` 通过 **452 tests（core 233 / web 159 / agent 60）** + typecheck + 边界/内容门禁 + build。
 - **本地生产构建 Playwright（`Augur全计划验收/local-v240/`，不入库）**：14 个公开路由（`/`、`/divine`、`/oracle`、`/chart`、`/library`、`/library?view=search`、`/masters`、`/graph`、`/knowledge`、`/articles`、`/about`、`/login`、`/ledger`、`/me`）全部 200、0 console/page error、0 横向溢出；首页水合干净、toaster 1 个、统计条含「6套 确定性排盘内核」；典籍页签 ArrowRight 切到「全文检索」并聚焦、URL `?view=search`、Home/End 正常；输入「体用」命中 19 处覆盖 7 部书（`aria-live` 生效）；六师榜 End 到第二个页签并聚焦；排盘页签 ArrowRight→ziwei、End→compare、Home→bazi 且 URL 同步；摇签显示「签已落定」；390px 首页 0 溢出、6 张系统卡、0 error；本地 `smoke` 11/11；截图 `local-v240-home-light-full.png`、`local-v240-home-dark-full.png`、`local-v240-library-search.png`、`local-v240-chart-compare-tab.png`、`local-v240-home-mobile.png`。
-- **发布与线上验收（v2.4.0 部署后，`https://augur.badhope.top`）**：代码 PR #187 CI `Type check & build` pass，GitHub `main` squash `6e2d25b`；Gitee `6e2d25b`、GitCode `6e2d25b` 同树。腾讯云 GZ `/opt/augur/app` 拉 Gitee main 至 `6e2d25b` → `npm ci` → `npm run build` → 重启 `augur-web`/`augur-agent`；源站与线上 Web `/api/health`=2.4.0、Agent `/health`=2.4.0、Agent `/api/harness/metrics`=2.4.0，线上 `npm run smoke` **11/11**；未改动 HK 反代与其它实例，未在 GZ 生成临时部署文件。
+- **发布与线上验收（v2.4.0 部署后，`https://augur.badhope.top`）**：代码 PR #187 CI `Type check & build` pass，GitHub `main` squash `6e2d25b`；Gitee `6e2d25b`、GitCode `6e2d25b` 同树。生产环境拉取 Gitee main 至 `6e2d25b` → `npm ci` → `npm run build` → 重启 Web/Agent 服务；源站与线上 Web `/api/health`=2.4.0、Agent `/health`=2.4.0、Agent `/api/harness/metrics`=2.4.0，线上 `npm run smoke` **11/11**；未改动生产环境中的其它实例，未在生产环境生成临时部署文件。
   - 线上 Playwright（`ignoreHTTPSErrors`，1440×900 + 390×844）**0 console/page error / 0 横向溢出**：14 路由全部 200；首页水合干净、toaster 1、stat 含 6 套内核、页脚 v2.4.0；典籍页签 ArrowRight 选中并聚焦「全文检索」、`?view=search`、检索「体用」19 处；排盘页签 ArrowRight→ziwei、End→compare 且 URL 同步；暗色首页 `data-theme=dark`；390px 首页 6 卡、0 溢出、0 error；线上截图 `online-v240-home-light.png`、`online-v240-home-dark.png`、`online-v240-library-search.png`、`online-v240-home-mobile.png`（`Augur全计划验收/online-v240/`，不入库）。
 
 ## 31. v2.5.0 严格核对：语义、可访问性与全站链接巡检（2026-12-31）
@@ -414,15 +414,15 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
 - **回归**：`apps/web/tests/structure.test.ts` 7 → 9 例（新增单 main/skip link/color-scheme 与页签面板/chart live/graph canvas/主题按钮断言）；`npm run check` 通过 **454 tests（core 233 / web 161 / agent 60）** + typecheck + 边界/内容门禁 + build。
 - **本地生产构建 Playwright（`Augur全计划验收/local-v250/`，不入库）**：18 路由（`/`、`/divine`、`/oracle`、`/chart`、`/library`、`/library?view=search`、`/masters`、`/graph`、`/knowledge`、`/articles`、`/about`、`/login`、`/ledger`、`/me`、`/library/notes`、`/library/suwen/ch1`、`/knowledge/wuxing-shengke`、`/articles/three-systems-boundaries`）桌面 + 390px 全部 200、0 console/page error、0 横向溢出、唯一 `<main>`；skip link 聚焦 top=12 可见，Enter 后 `#main-content` 获得焦点；主题按钮无冲突属性且亮暗可切；典籍页签 `aria-controls="library-panel-books"` 与面板关联、ArrowRight 切到检索页签并聚焦且 URL 同步 `?view=search`、检索「体用」19 处；六师榜两页签面板关联；排盘 ArrowRight 到 `ziwei` 且 `chart-panel-ziwei` 为 tabpanel/`aria-live=polite`；图谱 4 个 canvas 全部 `tabindex=-1` + `aria-hidden=true`、容器 `role=img`；章节页 `article.chapter-main` 唯一；本地 `smoke` 11/11。截图：`local-v250-skip-link.png`、`local-v250-library-search.png`、`local-v250-graph.png`、`local-v250-chapter.png`、`local-v250-home-mobile.png`。
 - **观察项（未复现）**：一次移动端顺序巡检报 `/` 与 `/masters` 出现 `Hydration completed but contains mismatches`，随后多次单页/顺序本地与线上复测均未再出现，未能定位根因；本轮改动不涉及这两页的水合路径，保留为观察项。
-- **发布与线上验收**：PR #189 CI `Type check & build` pass，squash 合入 `6e2c22e`；GitHub/Gitee/GitCode `main` 同步 `6e2c22e`，tag `v2.5.0` 三端同步，GitHub Release `v2.5.0`。腾讯云 GZ `/opt/augur/app` 部署 `6e2c22e` 并重启 `augur-web`/`augur-agent`；源站与线上 Web `/api/health`=2.5.0、Agent `/health`=2.5.0；线上 `smoke` 11/11；线上 Playwright（`ignoreHTTPSErrors`，1440×900 + 390×844）18 路由通过、唯一 main、skip link/页签/图谱语义全部通过，截图 `Augur全计划验收/online-v250/`（不入库）。未改动 HK 反代与其它实例。
+- **发布与线上验收**：PR #189 CI `Type check & build` pass，squash 合入 `6e2c22e`；GitHub/Gitee/GitCode `main` 同步 `6e2c22e`，tag `v2.5.0` 三端同步，GitHub Release `v2.5.0`。生产环境部署 `6e2c22e` 并重启 Web/Agent 服务；源站与线上 Web `/api/health`=2.5.0、Agent `/health`=2.5.0；线上 `smoke` 11/11；线上 Playwright（`ignoreHTTPSErrors`，1440×900 + 390×844）18 路由通过、唯一 main、skip link/页签/图谱语义全部通过，截图 `Augur全计划验收/online-v250/`（不入库）。未改动生产环境中的其它实例。
 
 ## 32. v2.5.1 字体子集与跳转链接收口（2026-12-31）
 
 - **线上复核发现**：`@fontsource/lxgw-wenkai/400.css` 同时声明拉丁、西里尔、希腊、韩文、中文扩展 5 个子集，且所有子集的 `unicode-range` 都含空格 `U+20`；中文页面实测仍请求韩文子集 `lxgw-wenkai-korean-400-normal.woff2`（258KB）。改为只引入 `@fontsource/lxgw-wenkai/latin-400.css` 与 `extra-400.css`，构建产物 `_nuxt` 仅保留 `lxgw-wenkai-latin-400-normal.woff2`（18KB）与 `lxgw-wenkai-extra-400-normal.woff2`（7.2MB）两个字体文件，不再请求韩文/西里尔/希腊子集。
 - **跳转链接即时显现**：`.skip-link` 移除 `top` 过渡动画，键盘聚焦即刻完整显示，避免首页 3D 重渲染掉帧时过渡停滞导致只露出一半。
-- **巡检网络观察**：线上巡检浏览器出口代理（响应头 `server: envoy`）偶发对字体静态资源报 `net::ERR_TOO_MANY_RETRIES`；源站直连 `curl` 同一字体 20 并发 20/20 返回 200，本地移动端首页连续 4 次 0 失败；页面 `font-display: swap` 有系统字体回退，不影响内容渲染，判定为测试链路网络重试，非站点故障。
+- **巡检网络观察**：线上巡检浏览器出口代理（响应头 `server: envoy`）偶发对字体静态资源报 `net::ERR_TOO_MANY_RETRIES`；直接连接生产环境 `curl` 同一字体 20 并发 20/20 返回 200，本地移动端首页连续 4 次 0 失败；页面 `font-display: swap` 有系统字体回退，不影响内容渲染，判定为测试链路网络重试，非站点故障。
 - **回归**：六包版本同步 `2.5.1`、`AUGUR_VERSION = '2.5.1'`、lock 刷新；`npm run check` 通过 **454 tests（core 233 / web 161 / agent 60）** + typecheck + 边界/内容门禁 + build；本地生产构建 18 路由桌面+390px 全部通过（`ALL LOCAL v2.5 CHECKS PASS`），`local-v250/` 截图巡检通过。
-- **发布与线上验收**：PR #190 CI pass，squash 合入 `3b5df51`；三端 `main` 同步 `3b5df51`，tag `v2.5.1` 三端同步，GitHub Release `v2.5.1`。GZ 部署 `3b5df51` 并重启服务；Web `/api/health`=2.5.1、Agent `/health`=2.5.1；线上 `smoke` 11/11；线上 Playwright 18 路由（1440×900 + 390×844）整轮通过（`ALL LOCAL v2.5 CHECKS PASS`，skip focus top=12 可见、页签/图谱/章节语义全部通过），截图 `Augur全计划验收/online-v250/`（不入库）。未改动 HK 反代与其它实例。
+- **发布与线上验收**：PR #190 CI pass，squash 合入 `3b5df51`；三端 `main` 同步 `3b5df51`，tag `v2.5.1` 三端同步，GitHub Release `v2.5.1`。生产环境部署 `3b5df51` 并重启服务；Web `/api/health`=2.5.1、Agent `/health`=2.5.1；线上 `smoke` 11/11；线上 Playwright 18 路由（1440×900 + 390×844）整轮通过（`ALL LOCAL v2.5 CHECKS PASS`，skip focus top=12 可见、页签/图谱/章节语义全部通过），截图 `Augur全计划验收/online-v250/`（不入库）。未改动生产环境中的其它实例。
 
 ## 33. v2.5.2 全量代码扫描：缺陷修复与手写实现替换（2026-12-31）
 
@@ -442,8 +442,8 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
   - 接口：`POST /api/readings` 提交 `2023-02-29`/`24:00` 返回 HTTP 400、`code=INVALID_INPUT`、消息「日期须为真实存在的日期（YYYY-MM-DD）」；合法生日问事创建成功并跳报告。
   - 页面：17 条路由（`/`、`/about`、`/chart`、`/divine`、`/graph`、`/knowledge`、`/knowledge/wuxing-shengke`、`/articles/three-systems-boundaries`、`/ledger`、`/library`、`/library/notes`、`/library/suwen/ch1`、`/login`、`/masters`、`/me`、`/oracle`、带访客 Cookie 的报告页）桌面 1440×900 + 移动 390×844 全部 200、0 console/page error、0 横向溢出；检索「体用」提交后 `mark` 23 个、命中 19 处、无溢出；截图 `local-v252-home-desktop.png`、`local-v252-home-mobile.png`、`local-v252-library-search-desktop.png`、`local-v252-library-search-mobile.png`、`local-v252-reading-desktop.png`、`local-v252-reading-mobile.png`。
   - 观察：审计脚本首次用 curl 创建的报告在无访客 Cookie 的浏览器上下文返回 404（归属校验正常表现）；在浏览器上下文内重新创建后桌面/移动均 200、正文 3008/4569 字、0 error。
-- **发布与线上验收**：PR #192 CI `Type check & build` pass，squash 合入 `925cbda`；GitHub/Gitee/GitCode `main` 同步 `925cbda`，tag `v2.5.2` 三端同步，GitHub Release `v2.5.2` 已发布。腾讯云 GZ `/opt/augur/app` 部署 `925cbda` 并重启 `augur-web`/`augur-agent`（均 active）；Web `/api/health`=2.5.2、Agent `/health`=2.5.2；`AUGUR_SMOKE_BASE=https://augur.badhope.top npm run smoke` **11/11** 通过。
-  - 线上 Playwright（`ignoreHTTPSErrors`，1440×900 + 390×844）：17 条路由（静态 13 + 文章/知识词条/典籍章节 + 带访客 Cookie 报告页）全部 200、0 console/page error、0 横向溢出；典籍检索「体用」`mark` 23 个、命中 19 处、无溢出；浏览器上下文内真实创建报告，桌面/移动均 200（正文 3081/3390 字、0 error）；`POST /api/readings` 非法 `2023-02-29`/`24:00` 返回 HTTP 400 `INVALID_INPUT`。截图 `Augur全计划验收/online-v252/online-v252-home-desktop.png`、`online-v252-home-mobile.png`、`online-v252-library-search-desktop.png`、`online-v252-library-search-mobile.png`、`online-v252-reading-desktop.png`、`online-v252-reading-mobile.png`（不入库）。未改动 HK 反代与其它实例。
+- **发布与线上验收**：PR #192 CI `Type check & build` pass，squash 合入 `925cbda`；GitHub/Gitee/GitCode `main` 同步 `925cbda`，tag `v2.5.2` 三端同步，GitHub Release `v2.5.2` 已发布。生产环境部署 `925cbda` 并重启 Web/Agent 服务（均正常）；Web `/api/health`=2.5.2、Agent `/health`=2.5.2；`AUGUR_SMOKE_BASE=https://augur.badhope.top npm run smoke` **11/11** 通过。
+  - 线上 Playwright（`ignoreHTTPSErrors`，1440×900 + 390×844）：17 条路由（静态 13 + 文章/知识词条/典籍章节 + 带访客 Cookie 报告页）全部 200、0 console/page error、0 横向溢出；典籍检索「体用」`mark` 23 个、命中 19 处、无溢出；浏览器上下文内真实创建报告，桌面/移动均 200（正文 3081/3390 字、0 error）；`POST /api/readings` 非法 `2023-02-29`/`24:00` 返回 HTTP 400 `INVALID_INPUT`。截图 `Augur全计划验收/online-v252/online-v252-home-desktop.png`、`online-v252-home-mobile.png`、`online-v252-library-search-desktop.png`、`online-v252-library-search-mobile.png`、`online-v252-reading-desktop.png`、`online-v252-reading-mobile.png`（不入库）。未改动生产环境中的其它实例。
 
 ## 34. v2.5.3 滚动与动效收口：换页即时归位、短时回顶与主题适配（2026-12-31）
 
@@ -458,8 +458,8 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
   7. **导航下拉触发器与面板 12px 间隙**：`.nav-group::after` 增加 14px 透明桥接区；实测悬停「手记」展开后以 28ms 步进慢速下滑穿过间隙，面板保持可见并可点击进入 `/articles`。
 - **测试**：新增 `apps/web/tests/motion.test.ts`（easeOutCubic 单调/端点/钳制 + clampScrollTarget 越界与非法值，2 例）与 `structure.test.ts` v2.5.3 动效门禁（全局 smooth 已移除、motion 工具关键能力、BackToTop 使用短时工具、触屏/减少动态摘除倾斜、浅色/暗色倾斜分主题、导航桥接、报告页不再原生 smooth，1 例）；web 166 → 169，合计 **463 tests（core 234 / web 169 / agent 60）**。
 - **本地生产构建验收（`Augur全计划验收/local-v253/`，不入库）**：`npm run check` 全绿（463 tests + typecheck + 边界/内容门禁 + build）；`oxlint --deny correctness` 改动 9 文件 0 warning / 0 error；本地 Web `/api/health` 与 Agent `/health` 均为 2.5.3；桌面与移动端 0 console/page error；截图 `local-v253-home-light.png`、`local-v253-tilt-light.png`、`local-v253-about-boundary.png`、`local-v253-home-mobile-light.png`、`local-v253-nav-open.png`、`local-v253-about-after-nav.png`。
-- **发布与线上验收**：PR #194 CI `Type check & build` pass，squash 合入 `b6f0274`；GitHub/Gitee/GitCode `main` 三端同步，tag `v2.5.3` 三端同步，GitHub Release 已发布。腾讯云 GZ `/opt/augur/app` 部署 `b6f0274` 并重启 `augur-web`/`augur-agent`（均 active）；Web `/api/health`=2.5.3、Agent `/health`=2.5.3；`AUGUR_SMOKE_BASE=https://augur.badhope.top npm run smoke` **11/11**。
-  - 线上 Playwright（`ignoreHTTPSErrors`，1440×900 + 390×844 + 减少动态）：默认浅色首页 `hero-copy-rise` 生效、`scrollBehavior=auto`、桌面 17 张倾斜卡片；浅色悬停阴影 `rgba(72,48,20,0.12) 0 20px 52px, rgb(246,236,216) 0 0 30px`；首页底部点 `/about` 滚动事件 `6364(旧页过渡) → 4283(新页 clamp) → 0`，61ms 内归 0 无缓慢滑行；首页底部点 `/about#boundary` 事件仅 `4283 → 3141` 两步；回到顶部最终到 0；减少动态偏好倾斜 0、`heroAnim=none`、回顶 250ms 内为 0；390px 移动端倾斜 0、横向溢出 0、底部导航 `/` → `/me` 事件 `1348 → 0`；桌面与移动端 0 console/page error。截图 `Augur全计划验收/online-v253/online-v253-home-light.png`、`online-v253-home-mobile-light.png`、`online-v253-about-boundary.png`、`online-v253-about.png`（不入库）。未改动 HK 反代与其它实例。
+- **发布与线上验收**：PR #194 CI `Type check & build` pass，squash 合入 `b6f0274`；GitHub/Gitee/GitCode `main` 三端同步，tag `v2.5.3` 三端同步，GitHub Release 已发布。生产环境部署 `b6f0274` 并重启 Web/Agent 服务（均正常）；Web `/api/health`=2.5.3、Agent `/health`=2.5.3；`AUGUR_SMOKE_BASE=https://augur.badhope.top npm run smoke` **11/11**。
+  - 线上 Playwright（`ignoreHTTPSErrors`，1440×900 + 390×844 + 减少动态）：默认浅色首页 `hero-copy-rise` 生效、`scrollBehavior=auto`、桌面 17 张倾斜卡片；浅色悬停阴影 `rgba(72,48,20,0.12) 0 20px 52px, rgb(246,236,216) 0 0 30px`；首页底部点 `/about` 滚动事件 `6364(旧页过渡) → 4283(新页 clamp) → 0`，61ms 内归 0 无缓慢滑行；首页底部点 `/about#boundary` 事件仅 `4283 → 3141` 两步；回到顶部最终到 0；减少动态偏好倾斜 0、`heroAnim=none`、回顶 250ms 内为 0；390px 移动端倾斜 0、横向溢出 0、底部导航 `/` → `/me` 事件 `1348 → 0`；桌面与移动端 0 console/page error。截图 `Augur全计划验收/online-v253/online-v253-home-light.png`、`online-v253-home-mobile-light.png`、`online-v253-about-boundary.png`、`online-v253-about.png`（不入库）。未改动生产环境中的其它实例。
 
 ## 35. v3.0.0 收官门面与发布验收（2027-01-01）
 
@@ -474,7 +474,15 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
   5. `mobile-home.jpg`：390×844 DPR2 亮色首页，0 横向溢出、触屏倾斜卡片 0。
 - **动态演示**：Playwright + CDP `Page.startScreencast` 真实录屏，分段剪辑首页 3D、六卡与下拉导航、奇门九宫、大六壬四课三传、知识图谱；`augur-demo.gif` 800×500、10fps、12.4 秒、约 3.7MB，抽帧检查 16 帧画面连续、无空白加载帧。
 - **清理**：旧 7 张 `docs/assets/screenshots/*.jpg`、旧版 `banner.svg`、4 份 `docs/UNFINISHED-PLAN-*.md` 删除；本地 11 个 squash 遗留旧分支删除；文档无过时版本号与测试口径。
-- **发布与线上验收**：PR #196 CI `Type check & build` 通过，squash 合入 `34e7f5e` 并删除发布分支；GitHub/Gitee/GitCode `main` 三端同步 `34e7f5e`，tag `v3.0.0` 三端同步，GitHub Release `v3.0.0` 已发布。腾讯云 GZ `/opt/augur/app` 部署 `34e7f5e` 并重启 `augur-web`/`augur-agent`（均 active）；Web `/api/health`=**3.0.0** / `db: ready`，Agent `/health`=**3.0.0**（`mode: mastra`，4 个模型候选，7 个只读工具）；`AUGUR_SMOKE_BASE=https://augur.badhope.top npm run smoke` **11/11**。
+- **发布与线上验收**：PR #196 CI `Type check & build` 通过，squash 合入 `34e7f5e` 并删除发布分支；GitHub/Gitee/GitCode `main` 三端同步 `34e7f5e`，tag `v3.0.0` 三端同步，GitHub Release `v3.0.0` 已发布。生产环境部署 `34e7f5e` 并重启 Web/Agent 服务（均正常）；Web `/api/health`=**3.0.0** / `db: ready`，Agent `/health`=**3.0.0**（`mode: mastra`，4 个模型候选，7 个只读工具）；`AUGUR_SMOKE_BASE=https://augur.badhope.top npm run smoke` **11/11**。
   - 线上 Playwright（1440×900 + 390×844，`ignore_https_errors`）：`/` 亮色/暗色、`/chart?tab=qimen` 点「此刻起一局」、`/chart?tab=liuren` 点「此刻排一课」、`/graph`、`/library?view=search&q=体用`、390px 首页与图谱全部 200、0 横向溢出；公开页面巡检 0 console/page error。
   - 线上真实 AI 会诊：在浏览器上下文新建匿名报告 `rd_771qJ2mKK24MUq4a`（学业 / 周末读书锻炼安排），页面自动触发真实模型 `agnes-3.0-flash-AG`，**6.1 秒完成**，`Prompt v1`、约 1,331 tokens、两师 2 位，非本地规则 fallback，0 console/page error；截图 `Augur全计划验收/online-v300/reading-ai.png`，并更新 README 的 `reading-ai-online.jpg` 为本次 v3.0.0 实拍。
-  - 未改动 HK 反代与其它实例；GZ 未留临时文件。
+  - 未改动生产环境中的其它实例；生产环境未留临时文件。
+
+## 36. v3.0.0 公开仓隐私与部署信息复核（2027-01-01）
+
+- **当前树扫描**：全仓文本与文件名检查未发现个人姓名、邮箱、手机号、学号、账号密码、私钥、Token 或 API Key；`.env.example` 仅保留占位密钥与示例邮箱；提交作者使用 GitHub noreply 身份 `badhope`。
+- **已清理的部署细节**：`docs/PLATFORM.md` 第 10 节改为通用单机 Node.js + 反向代理 + systemd + SQLite 部署流程，不再包含云厂商、地域、源站/中转拓扑、生产目录、服务单元名与内部运维通道；`CHANGELOG.md`、`docs/PRODUCT-AUDIT.md`、`docs/QUALITY-AUDIT.md`、`docs/AI-CONSULT-MASTER-PLAN.md` 中的同类历史验收描述同步脱敏；`.env.example` 的生产绝对路径改为仓库内相对示例；`scripts/e2e-ai-consult.mjs` 的本机绝对 Chromium 路径改为用户目录拼接。
+- **个人化示例**：`reading/[id].vue` 的背景速记占位符与本审计中的验收示例去掉具体地点与个人在读状态，改为中性示例。
+- **资产复查**：9 张 README 截图、`og-cover.jpg` 与 `augur-demo.gif` 仅展示通用界面与匿名问题，图片无 EXIF/XMP 等作者元数据；GIF 无注释扩展。
+- **历史说明**：早先公开提交（含 `v3.0.0` tag 与 GitHub Release 自动源码包）仍可能保留旧部署描述与旧提交作者名；彻底清除需要改写公开历史并重打 tag/Release，本轮未执行，待确认后再处理。

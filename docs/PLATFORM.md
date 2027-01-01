@@ -159,11 +159,11 @@ CI 为 `.github/workflows/ci.yml`，必需检查名 `Type check & build`；`main
 
 ## 10. 线上部署
 
-- **源站**：腾讯云轻量应用服务器（广州七区，Ubuntu 24.04），Node.js 22、Nginx、Certbot；应用 `/opt/augur/app`，SQLite `/var/lib/augur/augur.sqlite`，环境变量 `/etc/augur/augur.env`；systemd 服务 `augur-web`（`127.0.0.1:3000`）与 `augur-agent`（`127.0.0.1:3100`）只监听回环地址。
-- **中转**：`augur.badhope.top` 未在腾讯云备案，域名解析到香港节点，由香港 Nginx 做 443 TLS 终结（Let's Encrypt 自动续期）后回源腾讯云；回源改写 `Host` 并用 `X-Forwarded-Host` 传递原始域名。不要把域名直接解析到腾讯云源站，也不要改动香港反代配置。
-- **发布流程**：GitHub PR + CI → squash 合并 → cherry-pick 同步 Gitee/GitCode `main` → 通过 OpsHub SSH 隧道登录腾讯云源站，在 `/opt/augur/app` 执行 `git fetch gitee main && git reset --hard FETCH_HEAD && npm ci --no-audit --no-fund && npm run build && sudo -n systemctl restart augur-web augur-agent`，后台执行并轮询日志；完成后清理远程临时脚本与日志。
-- **部署后验收**：`npm run smoke` 指向线上；确认源站与线上 `/api/health`、Agent `/health` 版本均为当前版本；必要时用浏览器复验首页 3D、文章 Markdown 渲染、404 与移动端无横向溢出。
-- **回滚**：保留上一版可用构建与 SQLite 备份；数据库迁移仅使用幂等 DDL，回滚只需 `git reset --hard <上一提交>` 后重新构建并重启两项服务。
+- **运行形态**：单机 Node.js 22，反向代理终止 TLS；Web 与 Agent 服务只监听回环地址，SQLite 数据库与服务器私有环境变量文件放在应用目录之外，由 systemd 托管。服务器版本、主机、路径与代理配置只记录在内部运维手册，不随公开仓库发布。
+- **发布流程**：GitHub PR + CI → squash 合并 → 同步 Gitee/GitCode `main` → 在生产环境拉取指定提交，执行 `npm ci --no-audit --no-fund && npm run build` 并重启 Web 与 Agent 服务。
+- **部署后验收**：`AUGUR_SMOKE_BASE=https://augur.badhope.top npm run smoke`；确认 Web `/api/health` 与 Agent `/health` 版本均为当前版本；必要时用浏览器复验首页 3D、文章 Markdown 渲染、404 与移动端无横向溢出。
+- **回滚**：保留上一版可用构建与 SQLite 备份；数据库迁移仅使用幂等 DDL，回滚只需切回上一提交后重新构建并重启两项服务。
+
 ---
 
 ## 11. v2.0.0 AI 会诊全计划收口（2026-12-30）

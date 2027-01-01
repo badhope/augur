@@ -2651,7 +2651,7 @@ function cleanLine(line: string) {
                   v-model="aiConsultContextDraft"
                   type="text"
                   maxlength="500"
-                  placeholder="例如：大三在读，准备考研，目前住在潮州…"
+                  placeholder="例如：在职备考，平时时间有限，目前住在某地…"
                   aria-label="新增背景速记"
                   @keydown.enter.prevent="addAiConsultContextNote"
                 />

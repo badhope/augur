@@ -50,7 +50,7 @@
 - [x] v1.10.0 流式追问排队（M1-06，复用 Badseed 排队设计，最多 3 条可取消/清空自动串行发送）+ 只读会诊快照分享（M3-01，独立 `acs_*` 令牌/加密脱敏快照/TTL/撤销/显式确认/`/consult/s/:token` 只读页，不含出生日期与账号信息）
 - [x] v2.0.0 全计划收口（31/31）：官方 `@mastra/ai-sdk` `handleChatStream` 可切换通道 + 默认适配层保留、滑动窗口限流与幂等、断线恢复与 8 秒撤销、上下文预算压缩、模型健康冷却、查找/大纲/改写/引用/附件/摘要/多标签/移动快捷条、可打印 HTML 与全版本导出、`/me` 会诊管理与清空、后台观测与脱敏反馈复盘、黄金评测 20 例、Playwright E2E 15 项、Markdown 渲染缓存与异步弹窗、焦点陷阱与 aria-live 节流、Prompt v1/v2 与 A/B。
 - [x] v2.1.0 跨项目吸收第二轮（K1–K4）：Astra 模型实测表现进入模型下拉与后台；Badseed 双模型对照会诊（并发流式并排、错误隔离、不覆盖当前会诊）；Badseed 草稿持久化与流式离开保护；Badseed Memory/StudyFlow 长期记忆落地为本机「长期背景速记」（随会诊进入 context 与证据面板，不进公开快照）。
-- 当前质量：`npm run check` **433 tests（core 221 / web 151 / agent 61）** + typecheck + 边界/内容门禁 + build；本地黄金评测 20/20、本地 Playwright E2E 15/15、v2.1.0 本地验收 22/22、后台/清空额外验收 14/14；线上 smoke 11/11；三端同步 + GZ 源站部署。
+- 当前质量：`npm run check` **433 tests（core 221 / web 151 / agent 61）** + typecheck + 边界/内容门禁 + build；本地黄金评测 20/20、本地 Playwright E2E 15/15、v2.1.0 本地验收 22/22、后台/清空额外验收 14/14；线上 smoke 11/11；三端同步 + 生产环境部署。
 
 ---
 
@@ -60,7 +60,7 @@
 2. **不擅自后置**：任何计划内模块不得未经用户同意改为「后置/暂缓/等确认」；若技术评估后不合入生产依赖，也必须完成评估报告并把结论写入本计划（例如 M4-07）。
 3. **单轮闭环**：每项完成需同时满足第 5 节 Definition of Done，完成后把 `[ ]` 改 `[x]`、在第 6 节追加记录，并继续下一项；若本轮仍有上下文/时间，直接继续取下一项。
 4. **只在该停时停**：只有遇到真实外部阻塞（无权限、真实账号/付款/实名、上游服务长期不可用）或不可逆隐私决策时才向用户提问；安全默认已写在各条目里，按默认执行。
-5. **版本节奏**：每个可交付批次升一次语义化版本（如 v2.0.0 / v2.1.0 / v2.2.0），同步 GitHub / Gitee / GitCode 三端、tag + Release、部署腾讯云源站（经 hk2 OpsHub 隧道；HK 反代不动）、线上真实模型/真实页面验收并截图。
+5. **版本节奏**：每个可交付批次升一次语义化版本（如 v2.0.0 / v2.1.0 / v2.2.0），同步 GitHub / Gitee / GitCode 三端、tag + Release、部署生产环境（经内部运维通道；不改动其它实例）、线上真实模型/真实页面验收并截图。
 6. **红线**：不把参考仓/测试数据/密钥/env/用户隐私写进公开仓；taibu 只参考不复制；不引入未经评估的重型生产依赖；AI 会诊记录默认不公开，只读快照必须显式确认且可撤销。
 7. **复用自有项目优先（用户补充指示）**：开工前先检索自有项目（Badseed / Augur 其他模块等）是否已有同类实现，有则按 Augur 命名、数据结构与脱敏边界改写复用（不重复造轮子、不照抄站外代码）；本轮 M1-06/M3-01 已复用 Badseed 排队与只读分享设计，后续 M2/M3 继续先查自有实现。
 
@@ -207,7 +207,7 @@
 | M5-01 Prompt 版本化 | `PROMPT_VERSIONS=['v1','v2']`，`AUGUR_CONSULT_PROMPT_VERSION` 固定或 `AUGUR_CONSULT_PROMPT_AB=0..100` 按 traceId 稳定分流；meta/evidence/done/证据面板/导出/快照/后台聚合返回版本；默认支持一键切回 v1 | `prompts.ts`、`stream.ts`、`metrics.ts`；单测 |
 | M5-02 帮助与隐私 | `/about#ai-consult-help` 补齐会诊依据/非专业建议/隐藏推理/反馈导出分享默认私密/语音与附件/删除方式；报告页提示链接直达；内容门禁通过 | `about.vue`、`reading/[id].vue` |
 | M5-03 反馈复盘队列 | 点踩回答进入后台脱敏复盘队列（日期/时间替换、截断、无用户标识）；支持标记已看/恢复待复盘；清空 AI 会诊与注销同步移除；普通用户 403 | `ai-consult-admin.ts`、`admin/index.vue`；额外验收 14/14 |
-| M5-04 收口发布 | 文档全线刷新至 v2.0.0；`npm run check` 425 tests 全过；本地评测/E2E/额外验收通过；三端同步、tag/Release、GZ 部署与线上真实模型验收 | 本文件第 6 节、CHANGELOG、README、PLATFORM、PRODUCT-AUDIT、QUALITY-AUDIT、AI-CONSULT-AUDIT |
+| M5-04 收口发布 | 文档全线刷新至 v2.0.0；`npm run check` 425 tests 全过；本地评测/E2E/额外验收通过；三端同步、tag/Release、生产环境部署与线上真实模型验收 | 本文件第 6 节、CHANGELOG、README、PLATFORM、PRODUCT-AUDIT、QUALITY-AUDIT、AI-CONSULT-AUDIT |
 
 ### 明确不做 / 产品边界（写清避免反复讨论）
 
@@ -223,9 +223,9 @@
 
 1. **代码**：实现接入真实 API/页面，无 mock 冒充生产；旧兼容逻辑按需清理；涉及数据结构的同步 schema/DDL/迁移/账号导出与注销。
 2. **测试**：新增或更新纯函数单测；涉及页面/流式/数据库的补 Playwright 或接口验证；`npm run check` 全过（含边界门禁与内容门禁）。
-3. **线上**：按版本节奏三端同步（GitHub PR + CI + squash merge、Gitee/GitCode 同树、tag + Release）；部署 GZ `/opt/augur/app`；`/api/health` 与 Agent `/health` 版本一致；`npm run smoke` 11/11；真实模型或真实浏览器验收并截图（按 `show-ui-screenshots-after-delivery` 经验展示）。
+3. **线上**：按版本节奏三端同步（GitHub PR + CI + squash merge、Gitee/GitCode 同树、tag + Release）；部署 生产环境；`/api/health` 与 Agent `/health` 版本一致；`npm run smoke` 11/11；真实模型或真实浏览器验收并截图（按 `show-ui-screenshots-after-delivery` 经验展示）。
 4. **文档与计划**：更新 CHANGELOG / PLATFORM / PRODUCT-AUDIT / QUALITY-AUDIT / AI-CONSULT-AUDIT（按需）；把本计划对应项改 `[x]` 并在第 6 节记录一行（版本、测试数、验收结论、提交/tag、截图路径）。
-5. **清理**：服务器部署临时文件删除；HK 反代与其它实例不动；不提交临时测试数据/账号/密钥；截图放验收目录不入公开仓。
+5. **清理**：服务器部署临时文件删除；生产环境中其它实例不动；不提交临时测试数据/账号/密钥；截图放验收目录不入公开仓。
 
 ---
 
@@ -233,15 +233,15 @@
 
 | 日期 | 计划项 | 版本 | 结果摘要 |
 | --- | --- | --- | --- |
-| 2026-12-30 | 基线 v1.6.0–v1.9.1（第 2 节全部） | v1.6.0–v1.9.1 | 393 tests，全链路验收通过，三端同步 + GZ 部署 |
+| 2026-12-30 | 基线 v1.6.0–v1.9.1（第 2 节全部） | v1.6.0–v1.9.1 | 393 tests，全链路验收通过，三端同步 + 生产环境部署 |
 | 2026-12-30 | 计划书建立 | v1.9.1（文档） | 本文件入库；后续按 M1-01 起自主推进 |
-| 2026-12-30 | M1-06 流式期间追问排队 | v1.10.0 | 复用 Badseed 排队设计；398 tests；本地 Playwright 连续入队 2 条自动顺序发送/清空排队通过；线上真实模型 `agnes-3.0-flash-AG` 首轮 7.0s 完成，流式中入队后当前轮完成自动发送并完成（9s，0 error，`online-v1100-queue.png`）；三端同步 + GZ 部署 + GitHub Release v1.10.0（PR #175 / `39d2e78`） |
-| 2026-12-30 | M3-01 只读会诊快照分享 | v1.10.0 | 复用 Badseed 分享 TTL/撤销设计并按 Augur 脱敏重写；398 tests；本地匿名阅读/撤销 404/证据开关/移动端无溢出通过；线上真实模型快照匿名 200（3 回答块/3 证据面板/0 textarea/noindex/private no-store），撤销后 404（`online-v1100-share-public*.png`）；三端同步 + GZ 部署 + tag `v1.10.0` |
+| 2026-12-30 | M1-06 流式期间追问排队 | v1.10.0 | 复用 Badseed 排队设计；398 tests；本地 Playwright 连续入队 2 条自动顺序发送/清空排队通过；线上真实模型 `agnes-3.0-flash-AG` 首轮 7.0s 完成，流式中入队后当前轮完成自动发送并完成（9s，0 error，`online-v1100-queue.png`）；三端同步 + 生产环境部署 + GitHub Release v1.10.0（PR #175 / `39d2e78`） |
+| 2026-12-30 | M3-01 只读会诊快照分享 | v1.10.0 | 复用 Badseed 分享 TTL/撤销设计并按 Augur 脱敏重写；398 tests；本地匿名阅读/撤销 404/证据开关/移动端无溢出通过；线上真实模型快照匿名 200（3 回答块/3 证据面板/0 textarea/noindex/private no-store），撤销后 404（`online-v1100-share-public*.png`）；三端同步 + 生产环境部署 + tag `v1.10.0` |
 | 2026-12-30 | M1-01–M1-07 协议可靠性与模型层 | v2.0.0 | 官方 `@mastra/ai-sdk` PoC 通道 + 默认 adapter；滑动限流/幂等/断线恢复/历史压缩/模型冷却/失败回滚；agent 60 tests；本地 E2E 网络与恢复相关通过 |
 | 2026-12-30 | M2-01–M2-08 会话交互与内容增强 | v2.0.0 | 查找/大纲/改写/引用来源/文本附件/摘要标签/多标签同步/移动快捷条；web 144 tests；本地 E2E 15/15（`Augur全计划验收/e2e-*.png`） |
 | 2026-12-30 | M3-02–M3-04 导出、/me 管理与撤销 | v2.0.0 | HTML+全版本导出、`DELETE /api/readings/:id/ai-consult`、`/me` 摘要与清空、8 秒撤销；额外验收清理/反馈删除 14/14 |
 | 2026-12-30 | M4-01–M4-07 观测、评测、性能、无障碍、安全与评估 | v2.0.0 | 后台观测与脱敏复盘面板；黄金评测 20/20；E2E 脚本 15/15；Markdown 缓存/异步弹窗/焦点陷阱/安全用例；依赖评估结论写入 AUDIT |
-| 2026-12-30 | M5-01–M5-04 Prompt 版本、帮助、反馈队列、发布收口 | v2.0.0 | Prompt v1/v2 + A/B + 指标聚合；about 隐私说明；脱敏反馈复盘；文档全线刷新，425 tests，三端同步 + tag/Release + GZ 部署 + 线上真实模型验收 |
+| 2026-12-30 | M5-01–M5-04 Prompt 版本、帮助、反馈队列、发布收口 | v2.0.0 | Prompt v1/v2 + A/B + 指标聚合；about 隐私说明；脱敏反馈复盘；文档全线刷新，425 tests，三端同步 + tag/Release + 生产环境部署 + 线上真实模型验收 |
 | 2026-12-30 | 线上真实模型全链路验收 + 视觉/脚本补丁 | v2.0.1 | 线上 E2E 15/15（真实模型 6 节大纲/改写/附件/HTML/快照/多标签/撤销/390px）；黄金评测 20/20（安全阻断 422 281ms）；官方 Mastra 通道线上 PoC 200 + `x-augur-consult-protocol: mastra`（agnes 5267ms）；证据引用按钮/两师 Markdown/移动端操作网格视觉补丁；425 tests；smoke 11/11；截图 `online-v200-*.png` |
 | 2026-12-30 | K1–K4 跨项目吸收第二轮（Astra/Badseed/StudyFlow） | v2.1.0 | K1 模型实测表现（均耗时/成功率进入模型下拉与后台）；K2 双模型对照会诊（并发流式并排/错误隔离/复制/移动单列/不覆盖当前会诊）；K3 追问草稿 sessionStorage 恢复 + 流式 beforeunload/路由离开确认；K4 本机长期背景速记（≤8 条×500 字，启用后进入 context 与证据面板，不进快照）；433 tests；本地验收 22/22（`local-v210-*.png`）；线上真实模型验收 14/14（agnes 冷却/回退 glm 实测统计、背景速记入 context/证据、草稿恢复、双模型 13.5s/1074 字 vs 20.4s/758 字并排，0 error，`online-v210-*.png`）；smoke 11/11 |
 
