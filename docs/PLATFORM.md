@@ -1,6 +1,6 @@
 # Augur 平台设计
 
-> 状态：v2.5.3 正式版（2026-12-31）· 在线入口 <https://augur.badhope.top>
+> 状态：v3.0.0 收官正式版（2027-01-01）· 在线入口 <https://augur.badhope.top>
 
 Augur 是一个以传统文化研究为底座的独立 Web 平台：用确定性程序排盘得到不可篡改的盘面事实，再由两位不同门派的先生各自给出本门读象，标注分歧、古籍引证与可验证断言；报告就绪后自动由独立 Mastra AI 会诊模块读取完整问题与上下文，真实思考、调用只读工具并以 Markdown 流式输出独立的会诊意见。
 
@@ -38,7 +38,7 @@ augur/
 │  │  └─ tests/                # Web 单测（Vitest）
 │  └─ agent/                   # Mastra + Hono 独立 AI 会诊服务
 ├─ packages/
-│  ├─ core/                    # 排盘 / 历法 / 安全网关 / 古籍检索 / 六师读象（233 条单测）
+│  ├─ core/                    # 排盘 / 历法 / 安全网关 / 古籍检索 / 六师读象（234 条单测）
 │  ├─ db/                      # Drizzle schema、幂等 DDL 与管理员脚本
 │  └─ shared/                  # Zod 共享契约、领域常量、14 条知识库词条
 ├─ scripts/                    # 边界门禁、内容门禁、部署后冒烟 smoke.mjs

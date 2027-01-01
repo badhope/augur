@@ -2,9 +2,18 @@
 
 本文件记录 Augur 的主要版本里程碑；README 只保留当前能力与运行方式，不再堆叠历史流水账。
 
-当前正式版本：**v2.5.3**（2026-12-31）
+当前正式版本：**v3.0.0**（2027-01-01）
 
 ---
+
+## v3.0.0 · 收官发布：品牌化四语 README、实拍预览与动态演示（2027-01-01）
+
+- **收官版本**：root、`apps/web`、`apps/agent`、`packages/core`、`packages/db`、`packages/shared` 六个包以及 `package-lock.json` 内 workspace 条目统一升到 **3.0.0**；`AUGUR_VERSION` 同步为 `3.0.0`，root description 更新为「Augur 观兆问事：先算事实，再谈选择 —— 确定性排盘、两师独立会诊、古籍原文可核与 AI 流式会诊的传统文化研究平台」。本版不新增功能，集中完成对外门面、素材与文档的收官。
+- **四语品牌门面**：重做 1200×320 深色星盘日食主视觉 banner，并新增 `banner.svg`（中）、`banner-en.svg`、`banner-ja.svg`、`banner-ko.svg` 四个语言版本，统一标注 `v3.0.0 · augur.badhope.top`；同时用 v3.0.0 暗色首页实拍更新 `apps/web/public/images/og-cover.jpg`（1200×630）。
+- **四语 README**：重写根 `README.md`，删除旧版版本流水账、过时的「433 tests」「排盘四页签」等口径；新增 `README.en.md`、`README.ja.md`、`README.ko.md`，四语顶部互通语言切换，统一结构为品牌 banner、在线入口、动态演示、核心能力、真实截图、快速开始、架构、质量与文档索引。
+- **真实截图与动态演示**：以 v3.0.0 本地生产构建实拍首页亮/暗、奇门九宫、大六壬四课三传、知识图谱、典籍检索、报告页与 390px 移动端共 9 张截图，替换旧 README 的 7 张旧图；AI 会诊截图采用线上 `augur.badhope.top` 匿名报告真实模型完成实拍（`agnes-3.0-flash-AG`，6.4s，无 fallback）。新增 12.4 秒、800×500、10fps 的录屏 GIF `docs/assets/demo/augur-demo.gif`（约 3.7MB），依次展示首页 3D 观星台、六张能力卡与导航、奇门九宫、大六壬四课三传、知识图谱。
+- **清理旧内容**：删除 4 份已完成的阶段计划 `docs/UNFINISHED-PLAN-v2.{2,3,4,5}.0.md`、旧 README 截图 7 张与旧版 banner 文案；清理不再使用的本地旧分支；文档版本标记、审计记录与当前 3.0.0 对齐。
+- **回归**：`npm run check` 通过 **463 tests（core 234 / web 169 / agent 60）** + typecheck + 边界/内容门禁 + build；本地与线上发布验收见 `docs/QUALITY-AUDIT.md` 第 35 节。
 
 ## v2.5.3 · 滚动与动效收口：换页即时归位、短时回顶与主题适配（2026-12-31）
 
