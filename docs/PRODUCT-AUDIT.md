@@ -178,4 +178,5 @@
 | 实拍截图 | 9 张 v3.0.0 本地生产构建真实截图（亮/暗首页、奇门、大六壬、图谱、检索、报告、AI 会诊、移动端）；AI 会诊为线上真实模型实拍；旧 7 张图全部删除 |
 | 动态演示 | `docs/assets/demo/augur-demo.gif`，12.4 秒 / 800×500 / 10fps / 3.7MB，真实录屏剪辑首页 3D、能力卡、奇门、大六壬与知识图谱 |
 | 旧内容清理 | 删除 4 份已完成阶段计划、旧 README 截图与旧版 banner 文案；清理本地 squash 遗留旧分支；文档无过时版本/测试口径 |
-| 质量 | `npm run check` 通过 463 tests（core 234 / web 169 / agent 60）+ typecheck + 边界/内容门禁 + build；发布与线上验收见 `docs/QUALITY-AUDIT.md` 第 35 节 |
+| 质量 | `npm run check` 通过 463 tests（core 234 / web 169 / agent 60）+ typecheck + 边界/内容门禁 + build |
+| 发布 | PR #196 squash `34e7f5e`；GitHub/Gitee/GitCode `main`、tag `v3.0.0`、GitHub Release 一致；GZ 部署 `34e7f5e`，Web/Agent 健康 3.0.0，线上 smoke 11/11，真实 AI 会诊 6.1s 完成，详见 QUALITY-AUDIT 第 35 节 |
