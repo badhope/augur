@@ -13,7 +13,7 @@
 import { createRequire } from 'node:module'
 import { mkdir, writeFile, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const getArg = (name, fallback = '') => {
@@ -43,7 +43,7 @@ function findChromium(playwright) {
   if (process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE) return process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
   const candidates = [
     playwright.chromium.executablePath?.(),
-    '/usr/bin/chromium',
+    join(homedir(), '.cache/ms-playwright/chromium-1260/chrome-linux64/chrome'),
     '/usr/bin/chromium',
     '/usr/bin/chromium-browser',
     '/usr/bin/google-chrome',

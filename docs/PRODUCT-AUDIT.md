@@ -63,7 +63,7 @@
 | 真实问题 | 404 语义、检索参数边界、应验簿全表读取、未发布分类、导出章节标题、首页假数据兜底、robots、空按钮、书架同步竞态、about 锚点与过时文案均已修复 |
 | 文档 | README 品牌化精简（含横幅与实拍截图）；PLATFORM / PRODUCT-AUDIT / QUALITY-AUDIT / CHANGELOG 刷新到 v1.0.0；历史版本流水账移入 CHANGELOG |
 | 仓库与发布 | GitHub PR + CI；Gitee/GitCode 三端 `main` 同步；旧 `v0.0.2` Release/Tag 与旧本地分支清理；`v1.0.0` Release 与仓库描述/主页/topics 刷新 |
-| 发布与验证 | `npm run check` 通过 358 条单测与构建；新增 `npm run smoke`；源站与线上 `/api/health`、Agent `/health` 均为 1.0.0；桌面/移动浏览器巡检与实拍验收通过 |
+| 发布与验证 | `npm run check` 通过 358 条单测与构建；新增 `npm run smoke`；生产环境与线上 `/api/health`、Agent `/health` 均为 1.0.0；桌面/移动浏览器巡检与实拍验收通过 |
 | 明确不在范围 | 多 Agent 并行辩论、跨进程持久化指标、计费/额度系统、IM/社交机器人渠道、国外社交登录、付费排序、医疗/法律/投资结论 |
 
 **后续维护建议**：核心功能进入冻结；只在出现真实缺陷、安全公告或明确的体验问题时做小版本修复（v1.0.x）。CSS 旧主题层已压缩至单入口并保持稳定，后续如要做 token 抽取应单独立项并逐页视觉回归；浏览器 Playwright 巡检脚本目前作为验收工具本机保留，不把重依赖引入仓库。
@@ -134,7 +134,7 @@
 | 主题按钮 | 移除与动态动作标签冲突的 `aria-pressed`；`color-scheme` 改 `light dark` |
 | 字体子集 | 只引入 latin + extra 两个子集，构建产物仅 2 个 woff2，去掉韩文/西里尔/希腊冗余子集（韩文 258KB 不再下载） |
 | 质量 | 454 tests（core 233 / web 161 / agent 60）+ typecheck + 边界/内容门禁 + build 全绿；`structure.test.ts` 9 例防回归；本地 + 线上 Playwright 18 路由桌面+390px 通过，smoke 11/11；102 条站内链接 102/102 返回 200（详见 QUALITY-AUDIT 第 31–32 节） |
-| 发布 | v2.5.0 PR #189 `6e2c22e`、v2.5.1 PR #190 `3b5df51`；三端 `main`、tag `v2.5.0`/`v2.5.1`、GitHub Release 与 线上版本一致；未改动 中转反代与其它实例 |
+| 发布 | v2.5.0 PR #189 `6e2c22e`、v2.5.1 PR #190 `3b5df51`；三端 `main`、tag `v2.5.0`/`v2.5.1`、GitHub Release 与 线上版本一致；未改动生产环境中的其它实例 |
 
 ---
 
@@ -150,7 +150,7 @@
 | 生态替换 | AI 会诊标题提取改 `marked.lexer()`，支持缩进代码块与 `~~~` 围栏，代码内 `#` 不再误判为标题 |
 | 质量 | **460 tests**（core 234 / web 166 / agent 60）+ typecheck + 边界/内容门禁 + build 全绿；`oxlint --deny correctness` 0 error；本地生产构建 17 路由桌面+390px 全部通过、0 error/0 溢出（详见 QUALITY-AUDIT 第 33 节） |
 | 依赖审计 | `npm audit` 14 个传递漏洞集中在 Nuxt/nitro 构建链，跨大版本升级风险高，记录待后续专项处理 |
-| 发布 | PR #192 squash `925cbda`；GitHub/Gitee/GitCode `main`、tag `v2.5.2`、GitHub Release 与 线上版本一致；线上 smoke 11/11、Playwright 17 路由桌面+390px 通过（详见 QUALITY-AUDIT 第 33 节）；未改动 中转反代与其它实例 |
+| 发布 | PR #192 squash `925cbda`；GitHub/Gitee/GitCode `main`、tag `v2.5.2`、GitHub Release 与 线上版本一致；线上 smoke 11/11、Playwright 17 路由桌面+390px 通过（详见 QUALITY-AUDIT 第 33 节）；未改动生产环境中的其它实例 |
 
 ---
 
@@ -164,7 +164,7 @@
 | 主题适配 | 浅色宣纸首屏恢复 `hero-copy-rise` 入场；卡片倾斜浅色改为宣纸轻阴影 + 金线柔光、暗色保留玄穹深阴影；触屏与减少动态摘除 `data-tilt` 与常驻 `will-change` |
 | 导航与移动端 | 桌面下拉增加 14px 透明桥接区，慢速下滑不提前收起；390px 首页与 `/me` 0 横向溢出、0 console error、bottom nav 跳转直接归 0 |
 | 质量 | 463 tests（core 234 / web 169 / agent 60）+ typecheck + 边界/内容门禁 + build 全绿；`oxlint --deny correctness` 0 error；本地生产构建真实交互审计通过（详见 QUALITY-AUDIT 第 34 节） |
-| 发布 | PR #194 squash `b6f0274`；GitHub/Gitee/GitCode `main`、tag `v2.5.3`、GitHub Release 与 线上版本一致；线上 smoke 11/11、Playwright 桌面+390px+减少动态复测通过、0 console error；未改动 中转反代与其它实例 |
+| 发布 | PR #194 squash `b6f0274`；GitHub/Gitee/GitCode `main`、tag `v2.5.3`、GitHub Release 与 线上版本一致；线上 smoke 11/11、Playwright 桌面+390px+减少动态复测通过、0 console error；未改动生产环境中的其它实例 |
 
 ---
 
