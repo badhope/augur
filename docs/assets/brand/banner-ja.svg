@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="Augur 観兆問事 — 伝統文化研究と問いの鑑定プラットフォーム">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#040711"/>
+      <stop offset="0.55" stop-color="#0a1128"/>
+      <stop offset="1" stop-color="#14102a"/>
+    </linearGradient>
+    <radialGradient id="warm" cx="0.84" cy="0.34" r="0.55">
+      <stop offset="0" stop-color="#ff704d" stop-opacity="0.26"/>
+      <stop offset="0.45" stop-color="#d8b36b" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#050812" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="jade" cx="0.12" cy="0.84" r="0.5">
+      <stop offset="0" stop-color="#5fe3c4" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#050812" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7e8c4"/>
+      <stop offset="0.55" stop-color="#d8b36b"/>
+      <stop offset="1" stop-color="#a7773c"/>
+    </linearGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff6e7"/>
+      <stop offset="1" stop-color="#e3c58f"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="320" rx="18" fill="url(#bg)"/>
+  <rect width="1200" height="320" rx="18" fill="url(#warm)"/>
+  <rect width="1200" height="320" rx="18" fill="url(#jade)"/>
+  <rect x="10" y="10" width="1180" height="300" rx="12" fill="none" stroke="#d8b36b" stroke-opacity="0.32" stroke-width="1.5"/>
+
+  <!-- 星轨与星点 -->
+  <g fill="none" stroke="#d8b36b" stroke-opacity="0.26">
+    <ellipse cx="960" cy="160" rx="196" ry="68" transform="rotate(-18 960 160)"/>
+    <ellipse cx="960" cy="160" rx="154" ry="53" transform="rotate(22 960 160)"/>
+    <circle cx="960" cy="160" r="114" stroke-opacity="0.18"/>
+    <path d="M780 208 C870 152 1054 106 1170 140" stroke="#5fe3c4" stroke-opacity="0.32"/>
+  </g>
+  <g fill="#f3d9a0">
+    <circle cx="826" cy="92" r="2.2" opacity="0.75"/>
+    <circle cx="878" cy="62" r="1.5" opacity="0.55"/>
+    <circle cx="1066" cy="76" r="2.4" opacity="0.7"/>
+    <circle cx="1132" cy="160" r="1.8" opacity="0.6"/>
+    <circle cx="1014" cy="242" r="2" opacity="0.55"/>
+    <circle cx="894" cy="228" r="1.4" opacity="0.6"/>
+    <circle cx="1150" cy="108" r="1.2" opacity="0.5"/>
+    <circle cx="764" cy="262" r="1.5" opacity="0.4"/>
+    <circle cx="712" cy="56" r="1.2" opacity="0.35"/>
+  </g>
+  <!-- 日食光晕 -->
+  <g transform="translate(960 160)">
+    <circle r="58" fill="#ff704d" opacity="0.10"/>
+    <circle r="41" fill="none" stroke="#ff8c66" stroke-opacity="0.55" stroke-width="1.5"/>
+    <circle r="29" fill="#0a0e1c" stroke="#ffb078" stroke-width="2"/>
+    <path d="M0-26 A26 26 0 0 1 0 26 A13 26 0 0 0 0-26Z" fill="#f1d9ae" opacity="0.92"/>
+    <circle cx="0" cy="-12" r="3.4" fill="#f1d9ae" opacity="0.85"/>
+  </g>
+
+  <!-- 印章 -->
+  <g transform="translate(64 94)">
+    <rect x="0" y="0" width="112" height="112" rx="16" fill="#b93d2d" stroke="#ff9578" stroke-opacity="0.55" stroke-width="2"/>
+    <rect x="9" y="9" width="94" height="94" rx="10" fill="none" stroke="#fff2df" stroke-opacity="0.55" stroke-width="1.2"/>
+    <text x="56" y="79" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="68" font-weight="700" fill="#fff4e4">A</text>
+  </g>
+
+  <!-- 文案 -->
+  <g>
+    <text x="212" y="118" font-family="Georgia, 'Times New Roman', 'Songti SC', serif" font-size="76" font-weight="700" letter-spacing="6" fill="url(#title)">Augur</text>
+    <text x="218" y="154" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK JP', 'Noto Sans CJK KR', sans-serif" font-size="18" letter-spacing="6" fill="#d8b36b">観兆問事 · AUGUR</text>
+    <line x1="218" y1="172" x2="700" y2="172" stroke="#d8b36b" stroke-opacity="0.38"/>
+    <text x="218" y="212" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK JP', 'Noto Sans CJK KR', sans-serif" font-size="25" font-weight="600" fill="#f4ead7">事実を先に、選択は後に。</text>
+    <text x="218" y="248" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK JP', 'Noto Sans CJK KR', sans-serif" font-size="16" fill="#a9afc3">決定論的排盤 · 二人の独立鑑定 · 12 部の古籍原文を照合 · 検証帳で長期校正</text>
+  </g>
+
+  <!-- 右下角版本签名 -->
+  <text x="1152" y="280" text-anchor="end" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="13" letter-spacing="2" fill="#d8b36b" opacity="0.78">v3.0.0 · augur.badhope.top</text>
+</svg>

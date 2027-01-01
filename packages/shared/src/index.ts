@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /** 全站唯一版本号：Web API、Agent、页脚与关于页统一读取，避免多处硬编码漂移 */
-export const AUGUR_VERSION = '2.5.3'
+export const AUGUR_VERSION = '3.0.0'
 
 /** 问事领域：与内核 ReadingDomain 保持一致，中文标签只在展示层使用 */
 const DOMAIN_IDS = ['career', 'love', 'study', 'health', 'wealth', 'family', 'general'] as const
