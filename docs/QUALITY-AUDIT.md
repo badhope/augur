@@ -470,7 +470,11 @@ v0.16.0 这一轮不是继续堆功能，而是按「模块站位是否合理、
   1. `home-light.jpg` / `home-dark.jpg`：默认亮色与切换暗色的首页，3D 观星台、今日历法 HUD 与问事入口正常，暗色切换后无旧版残留。
   2. `chart-qimen.jpg`：`/chart?tab=qimen` 点「此刻起一局」后完整九宫盘面；`chart-liuren.jpg`：`/chart?tab=liuren` 点「此刻排一课」后四课三传/天地盘。
   3. `graph.jpg`：`/graph` 力导向图 39 节点 / 94 关系与右侧概览；`library-search.jpg`：`/library?view=search&q=体用` 命中 19 处、`<mark>` 23 个。
-  4. `reading.jpg`：本地匿名报告头部与盘面速览；`reading-ai-online.jpg`：线上 `https://augur.badhope.top` 匿名报告 `rd_Uz7W5QbmI_cQ3neY` 真实模型 `agnes-3.0-flash-AG` 6.4s 完成会诊实拍（无本地 fallback、0 console/page error）。
+  4. `reading.jpg`：本地匿名报告头部与盘面速览；`reading-ai-online.jpg`：线上 `https://augur.badhope.top` 匿名报告 `rd_771qJ2mKK24MUq4a` 真实模型 `agnes-3.0-flash-AG` 6.1s 完成会诊实拍（无本地 fallback、0 console/page error）。
   5. `mobile-home.jpg`：390×844 DPR2 亮色首页，0 横向溢出、触屏倾斜卡片 0。
 - **动态演示**：Playwright + CDP `Page.startScreencast` 真实录屏，分段剪辑首页 3D、六卡与下拉导航、奇门九宫、大六壬四课三传、知识图谱；`augur-demo.gif` 800×500、10fps、12.4 秒、约 3.7MB，抽帧检查 16 帧画面连续、无空白加载帧。
 - **清理**：旧 7 张 `docs/assets/screenshots/*.jpg`、旧版 `banner.svg`、4 份 `docs/UNFINISHED-PLAN-*.md` 删除；本地 11 个 squash 遗留旧分支删除；文档无过时版本号与测试口径。
+- **发布与线上验收**：PR #196 CI `Type check & build` 通过，squash 合入 `34e7f5e` 并删除发布分支；GitHub/Gitee/GitCode `main` 三端同步 `34e7f5e`，tag `v3.0.0` 三端同步，GitHub Release `v3.0.0` 已发布。生产环境部署 `34e7f5e` 并重启 `augur-web`/`augur-agent`（均 active）；Web `/api/health`=**3.0.0** / `db: ready`，Agent `/health`=**3.0.0**（`mode: mastra`，4 个模型候选，7 个只读工具）；`AUGUR_SMOKE_BASE=https://augur.badhope.top npm run smoke` **11/11**。
+  - 线上 Playwright（1440×900 + 390×844，`ignore_https_errors`）：`/` 亮色/暗色、`/chart?tab=qimen` 点「此刻起一局」、`/chart?tab=liuren` 点「此刻排一课」、`/graph`、`/library?view=search&q=体用`、390px 首页与图谱全部 200、0 横向溢出；公开页面巡检 0 console/page error。
+  - 线上真实 AI 会诊：在浏览器上下文新建匿名报告 `rd_771qJ2mKK24MUq4a`（学业 / 周末读书锻炼安排），页面自动触发真实模型 `agnes-3.0-flash-AG`，**6.1 秒完成**，`Prompt v1`、约 1,331 tokens、两师 2 位，非本地规则 fallback，0 console/page error；截图 `Augur全计划验收/online-v300/reading-ai.png`，并更新 README 的 `reading-ai-online.jpg` 为本次 v3.0.0 实拍。
+  - 未改动 中转反代与其它实例；生产环境未留临时文件。

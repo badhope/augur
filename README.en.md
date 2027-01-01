@@ -52,7 +52,7 @@
 
 ## Real screenshots
 
-> All screenshots below are from the v3.0.0 production build at a 1440×900 desktop viewport (390×844 DPR2 for mobile). The AI consultation screenshot was captured live on an anonymous report using model `agnes-3.0-flash-AG`, completed in 6.4 seconds.
+> All screenshots below are from the v3.0.0 production build at a 1440×900 desktop viewport (390×844 DPR2 for mobile). The AI consultation screenshot was captured live on an anonymous report using model `agnes-3.0-flash-AG`, completed in 6.1 seconds.
 
 | Home · light «Rice Paper & Mist» | Home · dark «Xuanqiong Observatory» | AI streaming consultation · real model |
 | :---: | :---: | :---: |
