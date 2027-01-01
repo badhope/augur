@@ -134,7 +134,7 @@
 | 主题按钮 | 移除与动态动作标签冲突的 `aria-pressed`；`color-scheme` 改 `light dark` |
 | 字体子集 | 只引入 latin + extra 两个子集，构建产物仅 2 个 woff2，去掉韩文/西里尔/希腊冗余子集（韩文 258KB 不再下载） |
 | 质量 | 454 tests（core 233 / web 161 / agent 60）+ typecheck + 边界/内容门禁 + build 全绿；`structure.test.ts` 9 例防回归；本地 + 线上 Playwright 18 路由桌面+390px 通过，smoke 11/11；102 条站内链接 102/102 返回 200（详见 QUALITY-AUDIT 第 31–32 节） |
-| 发布 | v2.5.0 PR #189 `6e2c22e`、v2.5.1 PR #190 `3b5df51`；三端 `main`、tag `v2.5.0`/`v2.5.1`、GitHub Release 与 线上版本一致；未改动生产环境中的其它实例 |
+| 发布 | v2.5.0 PR #189 `fee4f56`、v2.5.1 PR #190 `a20a794`；三端 `main`、tag `v2.5.0`/`v2.5.1`、GitHub Release 与 线上版本一致；未改动生产环境中的其它实例 |
 
 ---
 
@@ -150,7 +150,7 @@
 | 生态替换 | AI 会诊标题提取改 `marked.lexer()`，支持缩进代码块与 `~~~` 围栏，代码内 `#` 不再误判为标题 |
 | 质量 | **460 tests**（core 234 / web 166 / agent 60）+ typecheck + 边界/内容门禁 + build 全绿；`oxlint --deny correctness` 0 error；本地生产构建 17 路由桌面+390px 全部通过、0 error/0 溢出（详见 QUALITY-AUDIT 第 33 节） |
 | 依赖审计 | `npm audit` 14 个传递漏洞集中在 Nuxt/nitro 构建链，跨大版本升级风险高，记录待后续专项处理 |
-| 发布 | PR #192 squash `925cbda`；GitHub/Gitee/GitCode `main`、tag `v2.5.2`、GitHub Release 与 线上版本一致；线上 smoke 11/11、Playwright 17 路由桌面+390px 通过（详见 QUALITY-AUDIT 第 33 节）；未改动生产环境中的其它实例 |
+| 发布 | PR #192 squash `4db0b61`；GitHub/Gitee/GitCode `main`、tag `v2.5.2`、GitHub Release 与 线上版本一致；线上 smoke 11/11、Playwright 17 路由桌面+390px 通过（详见 QUALITY-AUDIT 第 33 节）；未改动生产环境中的其它实例 |
 
 ---
 
@@ -164,7 +164,7 @@
 | 主题适配 | 浅色宣纸首屏恢复 `hero-copy-rise` 入场；卡片倾斜浅色改为宣纸轻阴影 + 金线柔光、暗色保留玄穹深阴影；触屏与减少动态摘除 `data-tilt` 与常驻 `will-change` |
 | 导航与移动端 | 桌面下拉增加 14px 透明桥接区，慢速下滑不提前收起；390px 首页与 `/me` 0 横向溢出、0 console error、bottom nav 跳转直接归 0 |
 | 质量 | 463 tests（core 234 / web 169 / agent 60）+ typecheck + 边界/内容门禁 + build 全绿；`oxlint --deny correctness` 0 error；本地生产构建真实交互审计通过（详见 QUALITY-AUDIT 第 34 节） |
-| 发布 | PR #194 squash `b6f0274`；GitHub/Gitee/GitCode `main`、tag `v2.5.3`、GitHub Release 与 线上版本一致；线上 smoke 11/11、Playwright 桌面+390px+减少动态复测通过、0 console error；未改动生产环境中的其它实例 |
+| 发布 | PR #194 squash `4a35c3a`；GitHub/Gitee/GitCode `main`、tag `v2.5.3`、GitHub Release 与 线上版本一致；线上 smoke 11/11、Playwright 桌面+390px+减少动态复测通过、0 console error；未改动生产环境中的其它实例 |
 
 ---
 
@@ -179,4 +179,4 @@
 | 动态演示 | `docs/assets/demo/augur-demo.gif`，12.4 秒 / 800×500 / 10fps / 3.7MB，真实录屏剪辑首页 3D、能力卡、奇门、大六壬与知识图谱 |
 | 旧内容清理 | 删除 4 份已完成阶段计划、旧 README 截图与旧版 banner 文案；清理本地 squash 遗留旧分支；文档无过时版本/测试口径 |
 | 质量 | `npm run check` 通过 463 tests（core 234 / web 169 / agent 60）+ typecheck + 边界/内容门禁 + build |
-| 发布 | PR #196 squash `34e7f5e`；GitHub/Gitee/GitCode `main`、tag `v3.0.0`、GitHub Release 一致；生产环境部署 `34e7f5e`，Web/Agent 健康 3.0.0，线上 smoke 11/11，真实 AI 会诊 6.1s 完成，详见 QUALITY-AUDIT 第 35 节 |
+| 发布 | PR #196 squash `4dccdf3`；GitHub/Gitee/GitCode `main`、tag `v3.0.0`、GitHub Release 一致；生产环境部署 `4dccdf3`，Web/Agent 健康 3.0.0，线上 smoke 11/11，真实 AI 会诊 6.1s 完成，详见 QUALITY-AUDIT 第 35 节 |
